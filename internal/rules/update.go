@@ -183,19 +183,24 @@ func download(ctx context.Context, rawURL string, trusted map[string]ed25519.Pub
 var UpdateURL, UpdateKeyID, UpdatePublicKey string
 
 func Channel() (string, map[string]ed25519.PublicKey, error) {
+	return ParseChannel(UpdateURL, UpdateKeyID, UpdatePublicKey)
+}
+
+// ParseChannel validates release configuration before it is linked into an app.
+func ParseChannel(rawURL, keyID, publicKey string) (string, map[string]ed25519.PublicKey, error) {
 	keys := make(map[string]ed25519.PublicKey)
-	if UpdateKeyID == "" && UpdatePublicKey == "" && UpdateURL == "" {
+	if keyID == "" && publicKey == "" && rawURL == "" {
 		return "", keys, nil
 	}
-	decoded, err := hex.DecodeString(strings.TrimSpace(UpdatePublicKey))
-	if err != nil || len(decoded) != ed25519.PublicKeySize || !identifier(UpdateKeyID) {
+	decoded, err := hex.DecodeString(strings.TrimSpace(publicKey))
+	if err != nil || len(decoded) != ed25519.PublicKeySize || !identifier(keyID) {
 		return "", nil, errors.New("规则更新信任公钥配置无效")
 	}
-	keys[UpdateKeyID] = ed25519.PublicKey(decoded)
-	if UpdateURL != "" {
-		if _, err := updateURL(UpdateURL); err != nil {
+	keys[keyID] = ed25519.PublicKey(decoded)
+	if rawURL != "" {
+		if _, err := updateURL(rawURL); err != nil {
 			return "", nil, err
 		}
 	}
-	return UpdateURL, keys, nil
+	return rawURL, keys, nil
 }

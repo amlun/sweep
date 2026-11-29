@@ -8,7 +8,7 @@ test:
 
 check:
 	go vet ./...
-	@test -z "$$(gofmt -l main.go internal scripts/icon scripts/rules)"
+	@test -z "$$(gofmt -l main.go internal scripts/icon scripts/rules scripts/release)"
 
 build:
 	CGO_ENABLED=0 go build -trimpath -tags mygo_noinspector,mygo_nodownload -ldflags="-s -w -X github.com/egoist/mygo.production=1 $(RULE_LDFLAGS)" -o build/sweep .

@@ -46,6 +46,7 @@ logs/*
 # Build artifacts and macOS metadata
 /build/
 /dist/
+/.mygo/
 .DS_Store
 
 # Local design and validation notes

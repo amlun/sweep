@@ -127,6 +127,7 @@ type app struct {
 	ruleLoading      bool
 	ruleProblem      string
 	ruleCandidate    *rules.Update
+	software         softwareUpdateState
 }
 
 func newApp(home string) *app {
@@ -178,6 +179,7 @@ func Run() error {
 		a.iconStop = stopIcons
 		go a.loadIcons(iconContext)
 		a.win.OnClose(func(*mygo.CloseEvent) {
+			a.stopSoftwareUpdates()
 			a.stopMonitor()
 			if a.cancel != nil {
 				a.cancel()
@@ -192,8 +194,10 @@ func Run() error {
 		a.refreshDisk()
 		a.loadApplicationIndex()
 		a.loadRuleStore()
+		a.startSoftwareUpdates()
 	})
 	mygo.App.OnBeforeQuit(func(*mygo.QuitEvent) {
+		a.stopSoftwareUpdates()
 		a.stopMonitor()
 		if a.cancel != nil {
 			a.cancel()

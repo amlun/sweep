@@ -32,6 +32,25 @@ func TestSaveRoundTripAndPrivatePermissions(t *testing.T) {
 	}
 }
 
+func TestStartupUpdatePreferenceDefaultsAndPersistsOptOut(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "settings.json")
+	if err := os.WriteFile(path, []byte(`{"appearance":"dark"}`), 0600); err != nil {
+		t.Fatal(err)
+	}
+	c, err := Load(path)
+	if err != nil || !c.CheckAppUpdates {
+		t.Fatalf("existing settings lost the startup update default: %+v %v", c, err)
+	}
+	c.CheckAppUpdates = false
+	if err := Save(path, c); err != nil {
+		t.Fatal(err)
+	}
+	c, err = Load(path)
+	if err != nil || c.CheckAppUpdates {
+		t.Fatalf("startup update opt-out was not retained: %+v %v", c, err)
+	}
+}
+
 func TestLoadInvalidValuesAndCorruptJSON(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "settings.json")
 	if err := os.WriteFile(path, []byte("{\"minSizeMB\":-1,\"oldDays\":0,\"cacheDays\":-1}"), 0600); err != nil {

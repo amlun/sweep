@@ -26,7 +26,7 @@ Sweep 是一款开源的 macOS 清理与空间整理工具，用 Go 和 [mygo](h
 | Apple 芯片 | [Sweep-darwin-arm64.dmg](https://github.com/amlun/sweep/releases/latest/download/Sweep-darwin-arm64.dmg) |
 | Intel | [Sweep-darwin-amd64.dmg](https://github.com/amlun/sweep/releases/latest/download/Sweep-darwin-amd64.dmg) |
 
-打开 DMG，把 `Sweep.app` 拖进“应用程序”即可。发布包经过 Developer ID 签名和 Apple 公证；历史版本、ZIP 包和 `SHA256SUMS` 见 [Releases](https://github.com/amlun/sweep/releases)。Sweep 不会自动更新，也不会在后台运行。
+打开 DMG，把 `Sweep.app` 拖进“应用程序”即可。发布包经过 Developer ID 签名和 Apple 公证；历史版本、ZIP 包和 `SHA256SUMS` 见 [Releases](https://github.com/amlun/sweep/releases)。正式发布版在启动时检查新版本，可在设置中关闭；下载更新和重启都由你确认，不常驻后台检查。安装位置不可写时，请手动下载新版。
 
 ## 能做什么
 
@@ -67,7 +67,7 @@ Sweep 是一款开源的 macOS 清理与空间整理工具，用 Go 和 [mygo](h
 
 ## Sweep 不做的事
 
-恶意软件检测、浏览器历史清理、软件自动更新、温度与风扇监控、后台自动扫描。没有遥测。
+恶意软件检测、浏览器历史清理、温度与风扇监控、后台自动扫描。没有遥测。
 
 ## 从源码构建
 
@@ -112,9 +112,9 @@ npm run dev
 
 | 工作流 | 作用 |
 | --- | --- |
-| [CI](.github/workflows/ci.yml) | 推送和 PR 时运行检查与测试，并打一个临时签名的 arm64 包作为 Artifact |
+| [CI](.github/workflows/ci.yml) | 推送和 PR 时分别在 Apple 芯片与 Intel 环境运行检查和测试，上传临时签名的 ZIP 包 |
 | [Website](.github/workflows/website.yml) | `website/` 有改动时 lint 并构建官网 |
-| [Release](.github/workflows/release.yml) | 推送 `v*` 标签时为 Apple 芯片和 Intel 构建、签名、公证，并创建 GitHub Release |
+| [Release](.github/workflows/release.yml) | 推送 `v*` 标签时分别构建两个架构的 DMG、ZIP 和签名更新包，签名、公证及校验通过后发布 |
 
 ```sh
 git tag v0.2.0 && git push origin v0.2.0

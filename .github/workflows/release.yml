@@ -6,7 +6,7 @@ on:
       - 'v*'
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: release-${{ github.ref }}
@@ -17,6 +17,13 @@ jobs:
     name: Validate signing configuration
     runs-on: ubuntu-latest
     steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+
       - name: Require Apple signing and notarization secrets
         env:
           APPLE_CERTIFICATE_P12_BASE64: ${{ secrets.APPLE_CERTIFICATE_P12_BASE64 }}
@@ -37,18 +44,30 @@ jobs:
             fi
           done
           exit "$missing"
-      - name: Require a numeric X.Y.Z tag
-        run: |
-          set -eu
-          version="${GITHUB_REF_NAME#v}"
-          echo "$version" | grep -Eq '^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$' \
-            || { echo "Tag must look like v1.2.3, got $GITHUB_REF_NAME" >&2; exit 1; }
+      - name: Validate tag, update signing keys and optional rules channel
+        env:
+          MYGO_UPDATER_PRIVATE_KEY: ${{ secrets.MYGO_UPDATER_PRIVATE_KEY }}
+          MYGO_UPDATER_PUBLIC_KEY: ${{ vars.MYGO_UPDATER_PUBLIC_KEY }}
+          SWEEP_RULES_KEY_ID: ${{ vars.SWEEP_RULES_KEY_ID }}
+          SWEEP_RULES_PUBLIC_KEY: ${{ vars.SWEEP_RULES_PUBLIC_KEY }}
+          SWEEP_RULES_UPDATE_URL: ${{ vars.SWEEP_RULES_UPDATE_URL }}
+        run: go run ./scripts/release check
 
   build:
-    name: Build, sign and notarize
+    name: Build, sign and notarize (${{ matrix.arch }})
     needs: validate-signing-secrets
-    runs-on: macos-15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: arm64
+            runner: macos-15
+          - arch: amd64
+            runner: macos-15-intel
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 60
+    env:
+      SWEEP_ARCH: ${{ matrix.arch }}
     steps:
       - uses: actions/checkout@v4
 
@@ -70,6 +89,8 @@ jobs:
           APPLE_API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
           APPLE_API_ISSUER_ID: ${{ secrets.APPLE_API_ISSUER_ID }}
           APPLE_API_KEY_P8_BASE64: ${{ secrets.APPLE_API_KEY_P8_BASE64 }}
+          MYGO_UPDATER_PRIVATE_KEY: ${{ secrets.MYGO_UPDATER_PRIVATE_KEY }}
+          MYGO_UPDATER_PUBLIC_KEY: ${{ vars.MYGO_UPDATER_PUBLIC_KEY }}
           # Optional signed-rules channel (Settings → Variables). Leave unset to ship built-in rules only.
           SWEEP_RULES_KEY_ID: ${{ vars.SWEEP_RULES_KEY_ID }}
           SWEEP_RULES_PUBLIC_KEY: ${{ vars.SWEEP_RULES_PUBLIC_KEY }}
@@ -114,35 +135,26 @@ jobs:
             --key "$api_key_path" --key-id "$APPLE_API_KEY_ID" --issuer "$APPLE_API_ISSUER_ID" \
             --keychain "$keychain_path" >/dev/null
 
-          # Stamp the tag version and notarization profile into mygo.json for this build only.
-          jq --arg v "$version" --arg kc "$keychain_path" \
-            '.version = $v | .macos.notarize = {keychainProfile: "sweep-notary", keychain: $kc}' \
-            mygo.json > "$RUNNER_TEMP/mygo.json"
-          mv "$RUNNER_TEMP/mygo.json" mygo.json
-
-          ldflags=""
-          if [ -n "${SWEEP_RULES_KEY_ID:-}" ] || [ -n "${SWEEP_RULES_PUBLIC_KEY:-}" ]; then
-            ldflags="-X github.com/amlun/sweep/internal/rules.UpdateKeyID=$SWEEP_RULES_KEY_ID"
-            ldflags="$ldflags -X github.com/amlun/sweep/internal/rules.UpdatePublicKey=$SWEEP_RULES_PUBLIC_KEY"
-            if [ -n "${SWEEP_RULES_UPDATE_URL:-}" ]; then
-              ldflags="$ldflags -X github.com/amlun/sweep/internal/rules.UpdateURL=$SWEEP_RULES_UPDATE_URL"
-            fi
-          fi
+          # Credentials stay private; app directories and resources need normal read permissions.
+          umask 022
+          ldflags="$(go run ./scripts/release configure mygo.json "$keychain_path")"
 
           CGO_ENABLED=0 MYGO_LDFLAGS="$ldflags" \
-            go tool mygo build -platform darwin/arm64,darwin/amd64 -sign "$identity"
+            go tool mygo build -platform "darwin/$SWEEP_ARCH" -sign "$identity"
 
       - name: Verify and stage release assets
+        env:
+          MYGO_UPDATER_PUBLIC_KEY: ${{ vars.MYGO_UPDATER_PUBLIC_KEY }}
         run: |
           set -eu
           version="${GITHUB_REF_NAME#v}"
           mkdir -p build/release-assets
-          for arch in arm64 amd64; do
+          for arch in "$SWEEP_ARCH"; do
             dir="build/darwin-$arch"
             app="$dir/Sweep.app"
-            dmg="$(find "$dir" -maxdepth 1 -name '*.dmg' | head -n 1)"
+            dmg="$dir/sweep-$version-$arch.dmg"
             test -d "$app" || { echo "missing $app" >&2; exit 1; }
-            test -n "$dmg" || { echo "missing disk image in $dir" >&2; exit 1; }
+            test -f "$dmg" || { echo "missing $dmg" >&2; exit 1; }
 
             codesign --verify --deep --strict --verbose=2 "$app"
             xcrun stapler validate "$app"
@@ -153,36 +165,53 @@ jobs:
             executable="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$app/Contents/Info.plist")"
             actual="$(lipo -archs "$app/Contents/MacOS/$executable")"
             [ "$actual" = "$expected" ] || { echo "$app is $actual, expected $expected" >&2; exit 1; }
+            test "$(stat -f '%Lp' "$app")" = 755 || { echo "unexpected app directory permissions" >&2; exit 1; }
+            test "$(stat -f '%Lp' "$app/Contents/Info.plist")" = 644 || { echo "unexpected app resource permissions" >&2; exit 1; }
 
             cp "$dmg" "build/release-assets/Sweep-darwin-$arch-v$version.dmg"
             cp "$dmg" "build/release-assets/Sweep-darwin-$arch.dmg"
             ditto -c -k --sequesterRsrc --keepParent "$app" "build/release-assets/Sweep-darwin-$arch-v$version.zip"
+            cp "$dir/update-darwin-$arch.json" build/release-assets/
+            cp "$dir/sweep-$version-darwin-$arch.tar.gz" build/release-assets/
+            go run ./scripts/release verify build/release-assets "$arch"
           done
           ls -l build/release-assets
 
       - uses: actions/upload-artifact@v4
         with:
-          name: Sweep-darwin
+          name: Sweep-darwin-${{ matrix.arch }}
           path: build/release-assets/*
           if-no-files-found: error
+          compression-level: 0
 
   publish:
     name: Publish GitHub Release
     needs: build
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
       - uses: actions/download-artifact@v4
         with:
-          name: Sweep-darwin
+          pattern: Sweep-darwin-*
+          merge-multiple: true
           path: release-assets
 
       - name: Build checksum manifest
         working-directory: release-assets
-        run: shasum -a 256 Sweep-* > SHA256SUMS
+        run: sha256sum -- * > SHA256SUMS
 
       - name: Create release and upload assets
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --generate-notes \
-            release-assets/Sweep-* release-assets/SHA256SUMS
+          set -eu
+          # Keep the update feed invisible until every architecture's assets are uploaded.
+          if draft="$(gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft 2>/dev/null)"; then
+            [ "$draft" = true ] || { echo "Release is already public; use a new version tag" >&2; exit 1; }
+            gh release upload "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --clobber release-assets/*
+          else
+            gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag --draft --generate-notes \
+              release-assets/*
+          fi
+          gh release edit "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --draft=false

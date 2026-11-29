@@ -2,12 +2,11 @@ name: CI
 
 on:
   push:
-    branches: [dev, main]
+    branches: [main]
     paths-ignore:
       - 'website/**'
       - '**/*.md'
       - '.github/workflows/website.yml'
-      - '.github/workflows/release.yml'
   pull_request:
     paths-ignore:
       - 'website/**'
@@ -23,9 +22,19 @@ concurrency:
 
 jobs:
   app:
-    name: Check, test and package (unsigned)
-    runs-on: macos-15
+    name: Check, test and package (${{ matrix.arch }}, ad-hoc)
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: arm64
+            runner: macos-15
+          - arch: amd64
+            runner: macos-15-intel
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 45
+    env:
+      SWEEP_ARCH: ${{ matrix.arch }}
     steps:
       - uses: actions/checkout@v4
 
@@ -43,15 +52,15 @@ jobs:
       - name: Package ad-hoc signed app
         run: |
           set -eu
-          make release
-          app=build/darwin-arm64/Sweep.app
+          CGO_ENABLED=0 go tool mygo build -platform "darwin/$SWEEP_ARCH" -sign - -skip-dmg -skip-notarize
+          app="build/darwin-$SWEEP_ARCH/Sweep.app"
           test -d "$app"
           codesign --verify --deep --strict "$app"
-          ditto -c -k --sequesterRsrc --keepParent "$app" "build/Sweep-darwin-arm64-${GITHUB_SHA::7}.zip"
+          ditto -c -k --sequesterRsrc --keepParent "$app" "build/Sweep-darwin-$SWEEP_ARCH-${GITHUB_SHA::7}.zip"
 
       - uses: actions/upload-artifact@v4
         with:
-          name: Sweep-darwin-arm64-unsigned
-          path: build/Sweep-darwin-arm64-*.zip
+          name: Sweep-darwin-${{ matrix.arch }}-ad-hoc
+          path: build/Sweep-darwin-${{ matrix.arch }}-*.zip
           if-no-files-found: error
           retention-days: 14
