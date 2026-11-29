@@ -1,0 +1,494 @@
+package scan
+
+import (
+	"bufio"
+	"bytes"
+	"context"
+	"crypto/sha256"
+	"encoding/json"
+	"errors"
+	"io"
+	"os"
+	"path/filepath"
+	"strings"
+	"time"
+)
+
+const maxAISessionBytes = 8 << 20
+
+var maxAISessionParse int64 = 32 << 20
+
+var errAISessionParseBudget = errors.New("会话元数据解析达到字节上限")
+
+type aiSessionMetadata struct {
+	ID, Project string
+	Updated     time.Time
+	Digest      [32]byte
+}
+
+type aiSessionPolicy struct {
+	tool, root, path, projectRoot, toolRoot string
+	meta                                    aiSessionMetadata
+	cutoff                                  time.Time
+	protected                               []string
+	process                                 func(context.Context, []string) (bool, bool, error)
+	openFile                                func(context.Context, string) (bool, bool, error)
+}
+
+type aiSessionScan struct {
+	ctx       context.Context
+	o         Options
+	r         *Result
+	add       func(Entry) error
+	parsed    int64
+	processes map[string]error
+	openFiles *openFileLookup
+}
+
+// Session discovery keeps parent inventory rows for complete space accounting.
+// Child rows refer to those parents and are the only possible deletion targets.
+func scanAISessions(ctx context.Context, o Options, paths map[string]string, r *Result, tick func(int64), add func(Entry) error) error {
+	if o.Now.IsZero() {
+		o.Now = time.Now()
+	}
+	s := &aiSessionScan{ctx: ctx, o: o, r: r, add: add, processes: map[string]error{}, openFiles: &openFileLookup{}}
+	for _, tool := range []struct{ name, root, dir string }{
+		{"Claude Code", paths["claude"], "projects"},
+		{"Gemini CLI", paths["gemini"], "tmp"},
+		{"Codex", paths["codex"], "sessions"},
+		{"Codex", paths["codex"], "archived_sessions"},
+	} {
+		root := filepath.Join(tool.root, tool.dir)
+		if _, err := os.Lstat(root); errors.Is(err, os.ErrNotExist) {
+			continue
+		}
+		if err := securePath(root); err != nil {
+			r.warnError(err)
+			continue
+		}
+		if err := s.discover(tool.name, tool.root, root, root, "", 0); err != nil {
+			if errors.Is(err, errAISessionParseBudget) {
+				return nil // Other detectors still have their own budgets.
+			}
+			return err
+		}
+	}
+	return nil
+}
+
+func (s *aiSessionScan) discover(tool, toolRoot, root, dir, projectRoot string, depth int) error {
+	if depth > 4 {
+		return nil
+	}
+	device, err := os.Lstat(root)
+	if err != nil {
+		return err
+	}
+	err = eachDir(s.ctx, dir, func(de os.DirEntry) error {
+		if err := aiBudget(s.ctx).take(s.r); err != nil {
+			return err
+		}
+		path := filepath.Join(dir, de.Name())
+		if de.Type()&os.ModeSymlink != 0 {
+			return nil
+		}
+		childInfo, err := os.Lstat(path)
+		if err != nil {
+			s.r.warnError(err)
+			return nil
+		}
+		if differentDevice(device, childInfo) {
+			s.r.warn("会话目录中的跨卷内容已保留：" + path)
+			return nil
+		}
+		if de.IsDir() {
+			nextProject := projectRoot
+			switch tool {
+			case "Claude Code":
+				if depth != 0 {
+					return nil // Same-ID subagent directories stay with their main session.
+				}
+				nextProject = path
+			case "Gemini CLI":
+				if depth == 0 {
+					nextProject = path
+				} else if depth != 1 || de.Name() != "chats" {
+					return nil
+				}
+			case "Codex":
+				if depth >= 3 || !aiDateComponent(de.Name()) {
+					return nil
+				}
+			}
+			return s.discover(tool, toolRoot, root, path, nextProject, depth+1)
+		}
+		matched := tool == "Claude Code" && depth == 1 && strings.HasSuffix(de.Name(), ".jsonl") ||
+			tool == "Gemini CLI" && depth == 2 && strings.HasPrefix(de.Name(), "session-") && strings.HasSuffix(de.Name(), ".json") ||
+			tool == "Codex" && strings.HasPrefix(de.Name(), "rollout-") && strings.HasSuffix(de.Name(), ".jsonl")
+		if !matched {
+			return nil
+		}
+		info, err := os.Lstat(path)
+		if err != nil || !info.Mode().IsRegular() {
+			return nil
+		}
+		if info.Size() > maxAISessionBytes || info.Size() < 1 {
+			return nil // The complete parent inventory still accounts for this file.
+		}
+		if s.parsed > maxAISessionParse-info.Size() {
+			s.r.Truncated = true
+			s.r.warn("会话元数据解析已达到字节上限，其他历史保留在目录盘点中")
+			return errAISessionParseBudget
+		}
+		s.parsed += info.Size()
+		return s.session(tool, toolRoot, root, projectRoot, path)
+	})
+	if err != nil && s.ctx.Err() == nil && !errors.Is(err, errLimit) && !errors.Is(err, errAIMeasureBudget) && !errors.Is(err, errAISessionParseBudget) {
+		s.r.warnError(err)
+		return nil
+	}
+	return err
+}
+
+func aiDateComponent(name string) bool {
+	if len(name) != 2 && len(name) != 4 {
+		return false
+	}
+	for _, r := range name {
+		if r < '0' || r > '9' {
+			return false
+		}
+	}
+	return true
+}
+
+func (s *aiSessionScan) session(tool, toolRoot, root, projectRoot, path string) error {
+	meta, info, err := readAISession(s.ctx, tool, path)
+	if err != nil {
+		if s.ctx.Err() != nil {
+			return s.ctx.Err()
+		}
+		return nil // Unknown formats stay in the inventory without deletion authority.
+	}
+	if tool == "Claude Code" && strings.TrimSuffix(filepath.Base(path), ".jsonl") != meta.ID {
+		return nil
+	}
+	if tool == "Gemini CLI" && meta.Project != filepath.Base(projectRoot) {
+		return nil
+	}
+	parent := root
+	if projectRoot != "" {
+		parent = projectRoot
+	}
+	project := meta.Project
+	if project == "" {
+		project = filepath.Base(projectRoot)
+	}
+	policy := &aiSessionPolicy{tool: tool, root: root, path: path, projectRoot: projectRoot, toolRoot: toolRoot, meta: meta,
+		cutoff: s.o.Now.AddDate(0, 0, -max(90, s.o.CacheDays)), protected: append([]string(nil), s.o.ProtectedPaths...), process: s.o.Process, openFile: s.o.OpenFile}
+	e := Entry{Path: path, Root: root, Name: "会话 " + meta.ID, Category: "会话历史", Size: info.Size(), Modified: info.ModTime(), State: Complete,
+		AI: &AIInfo{Tool: tool, Project: project, Kind: AISession, IncludedIn: parent, SessionID: meta.ID,
+			Impact: "移入废纸篓后，该本地会话无法继续；可在 Finder 恢复文件", Evidence: "已验证会话元数据、会话标识和所属目录"}}
+	e.Allocated, e.AllocatedKnown = fileAllocation(info)
+	if tool == "Codex" {
+		e.Note = "会话可能关联 Codex 索引与其他 rollout，保留并由 Codex 管理"
+		return s.add(e)
+	}
+	hold := policy.evidence(s.ctx)
+	if hold == nil {
+		var ok bool
+		hold, ok = s.processes[tool]
+		if !ok {
+			hold = policy.owner(s.ctx)
+			s.processes[tool] = hold
+		}
+	}
+	if hold == nil {
+		hold = policy.busy(s.ctx, s.openFiles)
+	}
+	if hold != nil {
+		e.Note = hold.Error()
+		return s.add(e)
+	}
+	// Use the ordinary deletion snapshot only after semantic ownership checks.
+	captured, err := Capture(s.ctx, root, path, e.Category)
+	if err != nil {
+		e.Note = "会话在准备期间变化，已保留"
+		return s.add(e)
+	}
+	if !unchanged(info, captured.info) {
+		e.Note = "会话在准备期间变化，已保留"
+		return s.add(e)
+	}
+	captured.AI, captured.Note, captured.State = e.AI, "已超过会话保留期限 · 将移除本地历史", Complete
+	captured.Name = e.Name
+	captured.Allocated, captured.AllocatedKnown = e.Allocated, e.AllocatedKnown
+	captured.AI.Action = AIActionSession
+	captured.aiPolicy = policy
+	return s.add(captured)
+}
+
+func (p *aiSessionPolicy) validate(ctx context.Context, e Entry) error {
+	if e.Path != p.path || e.Root != p.root || e.AI == nil || e.AI.SessionID != p.meta.ID || e.AI.Action != AIActionSession {
+		return errors.New("会话归属已变化，请重新扫描")
+	}
+	if err := p.evidence(ctx); err != nil {
+		return err
+	}
+	if err := p.owner(ctx); err != nil {
+		return err
+	}
+	return p.busy(ctx, nil)
+}
+
+func (p *aiSessionPolicy) evidence(ctx context.Context) error {
+	if IsProtected(p.path, p.protected) {
+		return errors.New("会话已受保护")
+	}
+	meta, info, err := readAISession(ctx, p.tool, p.path)
+	if err != nil || meta.ID != p.meta.ID || meta.Project != p.meta.Project || meta.Digest != p.meta.Digest {
+		return errors.New("会话内容或归属已变化，请重新扫描")
+	}
+	if info.ModTime().After(p.cutoff) || meta.Updated.After(p.cutoff) {
+		return errors.New("会话仍在保留期限内，已保留")
+	}
+	if p.tool == "Claude Code" {
+		if !claudeSessionProjectMatches(p.projectRoot, meta.Project) {
+			return errors.New("会话项目目录编码尚未验证，已保留")
+		}
+		if err := p.claudeTodos(ctx); err != nil {
+			return err
+		}
+	}
+	for _, path := range p.sidecars() {
+		if _, err := os.Lstat(path); !errors.Is(err, os.ErrNotExist) {
+			return errors.New("会话有关联快照、子代理或索引，保留并由原工具管理")
+		}
+	}
+	return nil
+}
+
+// The SDK uses ASCII alphanumerics and '-' for short project paths. Long
+// names have runtime-dependent hash suffixes; keep those histories read-only.
+// https://github.com/anthropics/claude-agent-sdk-python/blob/main/src/claude_agent_sdk/_internal/sessions.py
+func claudeSessionProjectMatches(projectRoot, cwd string) bool {
+	if len(cwd) > 200 {
+		return false
+	}
+	encoded := strings.Map(func(r rune) rune {
+		if r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || r >= '0' && r <= '9' {
+			return r
+		}
+		return '-'
+	}, cwd)
+	return encoded == filepath.Base(projectRoot)
+}
+
+func (p *aiSessionPolicy) claudeTodos(ctx context.Context) error {
+	dir := filepath.Join(p.toolRoot, "todos")
+	before, err := os.Lstat(dir)
+	if errors.Is(err, os.ErrNotExist) {
+		return nil
+	}
+	if err != nil || !before.IsDir() || securePath(dir) != nil {
+		return errors.New("会话待办关联无法确认，已保留")
+	}
+	count := 0
+	err = eachDir(ctx, dir, func(de os.DirEntry) error {
+		count++
+		if count > 4096 {
+			return errors.New("会话待办关联检查达到上限，已保留")
+		}
+		name := strings.ToLower(de.Name())
+		id := strings.ToLower(p.meta.ID)
+		if name == id+".json" || strings.HasPrefix(name, id+"-agent-") && strings.HasSuffix(name, ".json") {
+			return errors.New("会话有关联待办，保留并由 Claude Code 管理")
+		}
+		return nil
+	})
+	if err != nil {
+		return err
+	}
+	after, err := os.Lstat(dir)
+	if err != nil || !unchanged(before, after) {
+		return errors.New("会话待办目录已变化，已保留")
+	}
+	return nil
+}
+
+func (p *aiSessionPolicy) sidecars() []string {
+	id := p.meta.ID
+	if p.tool == "Claude Code" {
+		return []string{filepath.Join(p.projectRoot, id), filepath.Join(p.projectRoot, "sessions-index.json"),
+			filepath.Join(p.toolRoot, "file-history", id), filepath.Join(p.toolRoot, "tasks", id)}
+	}
+	return []string{filepath.Join(p.projectRoot, "logs", "session-"+id+".jsonl"), filepath.Join(p.projectRoot, "tool-outputs", "session-"+id), filepath.Join(p.projectRoot, id), filepath.Join(p.projectRoot, "chats", id)}
+}
+
+func (p *aiSessionPolicy) owner(ctx context.Context) error {
+	probe := p.process
+	if probe == nil {
+		probe = defaultProcess
+	}
+	names := []string{"claude", "Claude"}
+	if p.tool == "Gemini CLI" {
+		names = []string{"gemini"}
+	}
+	running, known, err := probe(ctx, names)
+	if err != nil || !known {
+		return errors.New("无法确认会话工具运行状态，已保留")
+	}
+	if running {
+		return errors.New("会话工具正在运行，已保留")
+	}
+	return nil
+}
+
+func (p *aiSessionPolicy) busy(ctx context.Context, files *openFileLookup) error {
+	probe := p.openFile
+	if probe == nil {
+		if files == nil {
+			files = &openFileLookup{}
+		}
+		probe = files.open
+	}
+	open, known, err := probe(ctx, p.path)
+	if err != nil || !known {
+		return errors.New("无法确认会话文件是否仍在使用，已保留")
+	}
+	if open {
+		return errors.New("会话文件仍在使用，已保留")
+	}
+	return nil
+}
+
+// Only metadata fields are decoded. Message content is never retained or used
+// as a label. A complete bounded read validates format before granting action.
+func readAISession(ctx context.Context, tool, path string) (aiSessionMetadata, os.FileInfo, error) {
+	var meta aiSessionMetadata
+	if err := ctx.Err(); err != nil {
+		return meta, nil, err
+	}
+	if err := securePath(path); err != nil {
+		return meta, nil, err
+	}
+	before, err := os.Lstat(path)
+	if err != nil || !before.Mode().IsRegular() || before.Size() < 1 || before.Size() > maxAISessionBytes {
+		return meta, nil, errors.New("会话文件格式或大小未验证")
+	}
+	f, err := os.Open(path)
+	if err != nil {
+		return meta, nil, err
+	}
+	defer f.Close()
+	opened, err := f.Stat()
+	if err != nil || !unchanged(before, opened) {
+		return meta, nil, errors.New("会话文件在读取前变化")
+	}
+	data, err := io.ReadAll(io.LimitReader(f, maxAISessionBytes+1))
+	if err != nil || len(data) > maxAISessionBytes {
+		return meta, nil, errors.New("会话文件读取失败或超过上限")
+	}
+	if err := ctx.Err(); err != nil {
+		return meta, nil, err
+	}
+	if tool == "Gemini CLI" {
+		var record struct {
+			ID       string          `json:"sessionId"`
+			Project  string          `json:"projectHash"`
+			Start    string          `json:"startTime"`
+			Updated  string          `json:"lastUpdated"`
+			Messages json.RawMessage `json:"messages"`
+		}
+		if err := json.Unmarshal(data, &record); err != nil || !aiSessionID(record.ID) || !aiSessionID(record.Project) || len(record.Messages) == 0 || record.Messages[0] != '[' {
+			return meta, nil, errors.New("未知 Gemini 会话格式")
+		}
+		start, err := time.Parse(time.RFC3339Nano, record.Start)
+		updated, updateErr := time.Parse(time.RFC3339Nano, record.Updated)
+		if err != nil || updateErr != nil || updated.Before(start) {
+			return meta, nil, errors.New("Gemini 会话时间未验证")
+		}
+		meta.ID, meta.Project, meta.Updated = record.ID, record.Project, updated
+	} else {
+		reader := bufio.NewScanner(bytes.NewReader(data))
+		reader.Buffer(make([]byte, 64<<10), maxAISessionBytes)
+		recognized := false
+		for reader.Scan() {
+			if err := ctx.Err(); err != nil {
+				return meta, nil, err
+			}
+			var record struct {
+				Type      string `json:"type"`
+				ID        string `json:"sessionId"`
+				CWD       string `json:"cwd"`
+				Timestamp string `json:"timestamp"`
+				Payload   struct {
+					ID        string `json:"id"`
+					CWD       string `json:"cwd"`
+					Timestamp string `json:"timestamp"`
+				} `json:"payload"`
+			}
+			if len(bytes.TrimSpace(reader.Bytes())) == 0 {
+				continue
+			}
+			if err := json.Unmarshal(reader.Bytes(), &record); err != nil {
+				return meta, nil, errors.New("会话记录格式未验证")
+			}
+			if tool == "Codex" {
+				if record.Type != "session_meta" || meta.ID != "" {
+					continue
+				}
+				record.ID, record.CWD, record.Timestamp = record.Payload.ID, record.Payload.CWD, record.Payload.Timestamp
+				recognized = true
+			} else if record.ID != "" && (record.Type == "user" || record.Type == "assistant" || record.Type == "system") {
+				recognized = true
+			}
+			if record.ID != "" {
+				if !aiSessionID(record.ID) || meta.ID != "" && meta.ID != record.ID {
+					return meta, nil, errors.New("会话标识不一致")
+				}
+				meta.ID = record.ID
+			}
+			if record.CWD != "" {
+				if !filepath.IsAbs(record.CWD) || filepath.Clean(record.CWD) != record.CWD {
+					return meta, nil, errors.New("会话项目路径未验证")
+				}
+				if meta.Project == "" {
+					meta.Project = record.CWD
+				} else if meta.Project != record.CWD {
+					return meta, nil, errors.New("会话跨多个项目，归属无法完整确认")
+				}
+			}
+			if record.Timestamp != "" {
+				stamp, err := time.Parse(time.RFC3339Nano, record.Timestamp)
+				if err != nil {
+					return meta, nil, errors.New("会话时间未验证")
+				}
+				if stamp.After(meta.Updated) {
+					meta.Updated = stamp
+				}
+			}
+		}
+		if reader.Err() != nil || !recognized || meta.ID == "" || meta.Project == "" || meta.Updated.IsZero() {
+			return meta, nil, errors.New("会话元数据不完整")
+		}
+	}
+	after, err := os.Lstat(path)
+	if err != nil || !unchanged(before, after) {
+		return meta, nil, errors.New("会话文件在读取期间变化")
+	}
+	meta.Digest = sha256.Sum256(data)
+	return meta, before, nil
+}
+
+func aiSessionID(id string) bool {
+	if id == "" || len(id) > 160 {
+		return false
+	}
+	for _, r := range id {
+		if !(r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || r >= '0' && r <= '9' || r == '-' || r == '_') {
+			return false
+		}
+	}
+	return !strings.EqualFold(id, "chats") && !strings.EqualFold(id, "logs") && !strings.EqualFold(id, "tool-outputs")
+}

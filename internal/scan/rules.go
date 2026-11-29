@@ -1,0 +1,277 @@
+package scan
+
+import (
+	"context"
+	"errors"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"time"
+
+	"github.com/amlun/sweep/internal/rules"
+)
+
+// cleanupPolicy is immutable after a scan; live checks are cached only while
+// validating one candidate and its retained duplicate.
+type cleanupPolicy struct {
+	scope     rules.Cleanup
+	version   string
+	cutoff    time.Time
+	protected []string
+	exact     string
+	processes []string
+	probe     func(context.Context, []string) (running, known bool, err error)
+	bundles   func(context.Context) (map[string]struct{}, bool, error)
+	idle      bool
+	openFile  func(context.Context, string) (open, known bool, err error)
+	project   *projectCheck
+}
+
+func withRule(e Entry, p *cleanupPolicy) Entry {
+	if p != nil {
+		e.RuleID, e.RuleName, e.RuleVersion = p.scope.ID, p.scope.Name, p.version
+		e.Note = p.scope.Reason + "；请关闭相关应用后清理"
+		e.policy = p
+	}
+	return e
+}
+
+func scanRuleScopes(ctx context.Context, o Options, r *Result, tick func(int64), add func(Entry) error) error {
+	set := o.Rules
+	if set == nil {
+		var err error
+		set, err = rules.Builtin()
+		if err != nil {
+			return err
+		}
+	}
+	scopes, err := set.Cleanup(o.Home, string(o.Mode), o.CacheDays)
+	if err != nil {
+		return err
+	}
+	preserved, err := set.Protected(o.Home, string(o.Mode))
+	if err != nil {
+		return err
+	}
+	// Narrower scopes from every mode own their subtree, so a smart scan never
+	// offers a tool cache whose owner check exists only in deep cleanup.
+	var owned []string
+	for _, mode := range []Mode{Smart, Deep} {
+		all, err := set.Cleanup(o.Home, string(mode), o.CacheDays)
+		if err != nil {
+			return err
+		}
+		for _, scope := range all {
+			owned = append(owned, scope.Root)
+		}
+	}
+	r.RuleVersion = set.Version()
+	o.bundles = &bundleLookup{fn: o.RunningBundles}
+	if o.openFiles == nil {
+		o.openFiles = &openFileLookup{}
+	}
+	for _, scope := range scopes {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		options := o
+		options.CacheDays = scope.MinAgeDays
+		options.ProtectedPaths = slices.Clone(o.ProtectedPaths)
+		for _, item := range preserved {
+			options.ProtectedPaths = append(options.ProtectedPaths, item.Path)
+		}
+		// The narrower scope owns its subtree. Generic scans must not produce
+		// an ancestor candidate that bypasses the more specific policy.
+		for _, root := range owned {
+			if within(scope.Root, root) {
+				options.ProtectedPaths = append(options.ProtectedPaths, root)
+			}
+		}
+		options.policy = &cleanupPolicy{scope: scope, version: set.Version(), cutoff: o.Now.AddDate(0, 0, -scope.MinAgeDays), protected: options.ProtectedPaths, processes: scope.Processes, probe: o.Process, bundles: o.RunningBundles, idle: scope.Idle, openFile: o.OpenFile}
+		if scope.Obsolete {
+			if err := scanObsoleteExtensions(ctx, scope, options, r, add); err != nil {
+				return err
+			}
+			continue
+		}
+		if len(scope.Processes) > 0 {
+			if _, err := os.Lstat(scope.Root); errors.Is(err, os.ErrNotExist) {
+				continue
+			}
+			held, note, err := processHold(ctx, o, scope.Processes)
+			if err != nil {
+				return err
+			}
+			if held {
+				info, err := os.Lstat(scope.Root)
+				if err != nil {
+					r.warnError(err)
+					continue
+				}
+				entry := withRule(Entry{Path: scope.Root, Root: scope.Root, Name: info.Name(), Category: scope.Category, Directory: info.IsDir(), Size: info.Size()}, options.policy)
+				entry.Note = note
+				if err := add(entry); err != nil {
+					return err
+				}
+				continue
+			}
+		}
+		if o.Mode == Smart {
+			if err := scanChildren(ctx, scope.Root, scope.Category, false, options, r, tick, add); err != nil {
+				return err
+			}
+			continue
+		}
+		if _, err := os.Lstat(scope.Root); errors.Is(err, os.ErrNotExist) {
+			continue
+		}
+		if err := securePath(scope.Root); err != nil {
+			r.warnError(err)
+			continue
+		}
+		err := eachDir(ctx, scope.Root, func(de os.DirEntry) error {
+			path := filepath.Join(scope.Root, de.Name())
+			if isCoveredByProtection(path, options.ProtectedPaths) {
+				return nil
+			}
+			depth := 0
+			// An npx entry is an execution environment, not independent cache
+			// fragments. Snapshot it as a whole; never split a recent entry.
+			if npxCacheScope(scope.Root) {
+				if !de.IsDir() || validateNpxCache(ctx, path) != nil {
+					return nil
+				}
+				depth = 2
+			}
+			if len(scope.Extensions) > 0 {
+				if de.IsDir() || !slices.Contains(scope.Extensions, strings.ToLower(filepath.Ext(de.Name()))) {
+					return nil
+				}
+				depth = 2
+			}
+			if hold, note, err := options.holdRunningBundle(ctx, de.Name()); err != nil {
+				return err
+			} else if hold {
+				entry := withRule(Entry{Path: path, Root: scope.Root, Name: de.Name(), Category: scope.Category, Directory: de.IsDir()}, options.policy)
+				entry.Note = note
+				return add(entry)
+			}
+			return deepCandidate(ctx, scope.Root, path, scope.Category, depth, options, r, tick, add)
+		})
+		if err != nil {
+			if ctx.Err() != nil || errors.Is(err, errLimit) {
+				return err
+			}
+			r.warnError(err)
+		}
+	}
+	if o.Mode == Deep {
+		return scanProjects(ctx, o, set, r, tick, add)
+	}
+	return nil
+}
+
+func (p *cleanupPolicy) validate(ctx context.Context, e Entry, snap treeSnapshot, c *recycleChecks) error {
+	if p.project != nil {
+		if err := p.project.validate(ctx, e.Path); err != nil {
+			return err
+		}
+	}
+	if npxCacheScope(p.scope.Root) {
+		if filepath.Dir(e.Path) != p.scope.Root {
+			return errors.New("npx 缓存路径已变化，已保留")
+		}
+		if err := validateNpxCache(ctx, e.Path); err != nil {
+			return err
+		}
+	}
+	if p.scope.Obsolete {
+		if err := validateObsoleteExtension(ctx, p.scope.Root, e.Path); err != nil {
+			return err
+		}
+	}
+	if len(p.processes) > 0 {
+		key := strings.Join(p.processes, "\x00")
+		err, ok := c.owners[key]
+		if !ok {
+			probe := p.probe
+			if probe == nil {
+				probe = defaultProcess
+			}
+			running, known, probeErr := probe(ctx, p.processes)
+			err = probeErr
+			if err == nil && (!known || running) {
+				err = errors.New("属主进程正在运行或无法确认，已保留")
+			}
+			c.owners[key] = err
+		}
+		if err != nil {
+			return err
+		}
+	}
+	// Scan-time holds for running applications are rechecked here. Exact
+	// uninstall snapshots, editor extensions and project artifacts do not use
+	// their first path component as an application's bundle identifier.
+	if p.exact == "" && p.project == nil && !p.scope.Obsolete {
+		if c.bundles == nil {
+			c.bundles = &bundleLookup{fn: p.bundles}
+		}
+		if rel, err := filepath.Rel(p.scope.Root, e.Path); err == nil {
+			name := strings.Split(rel, string(filepath.Separator))[0]
+			if looksLikeBundleID(name) {
+				if _, known, err := c.bundles.get(ctx); err != nil {
+					return err
+				} else if !known {
+					return errors.New("无法确认应用运行状态，已保留")
+				}
+			}
+			if hold, note, err := holdBundle(ctx, c.bundles, name); err != nil {
+				return err
+			} else if hold {
+				return errors.New(note)
+			}
+		}
+	}
+	if p.idle {
+		busy, err := fileBusy(ctx, p, c.openFiles, e.Path)
+		if err != nil {
+			return err
+		}
+		if busy {
+			return errors.New("文件仍在使用或无法确认，已保留")
+		}
+	}
+	if IsProtected(e.Path, p.protected) {
+		return errors.New("条目已受保护")
+	}
+	if e.Root != p.scope.Root || e.RuleID != p.scope.ID || e.RuleVersion != p.version || !p.cutoff.IsZero() && snap.newest.After(p.cutoff) || p.exact != "" && e.Path != p.exact {
+		return errors.New("条目不再符合清理规则，请重新扫描")
+	}
+	if len(p.scope.Extensions) > 0 && (e.Directory || filepath.Dir(e.Path) != p.scope.Root || !slices.Contains(p.scope.Extensions, strings.ToLower(filepath.Ext(e.Path)))) {
+		return errors.New("文件类型不符合清理规则")
+	}
+	return nil
+}
+
+// BindUserProtection copies user-protected paths into an entry's removal policy.
+// A protected descendant blocks recycling its parent. The returned entry does
+// not share policy state with the input.
+func BindUserProtection(e Entry, paths []string) Entry {
+	if e.policy == nil || len(paths) == 0 {
+		return e
+	}
+	policy := *e.policy
+	policy.protected = append(append([]string(nil), e.policy.protected...), paths...)
+	e.policy = &policy
+	return e
+}
+
+// CaptureRelated attaches rule provenance to a fresh, exact uninstall snapshot.
+func CaptureRelated(ctx context.Context, related rules.Related, version string) (Entry, error) {
+	e, err := Capture(ctx, related.Root, related.Path, related.Category)
+	if err != nil {
+		return Entry{}, err
+	}
+	return withRule(e, &cleanupPolicy{scope: rules.Cleanup{ID: related.ID, Name: related.Name, Category: related.Category, Reason: related.Reason, Root: related.Root}, version: version, exact: related.Path}), nil
+}

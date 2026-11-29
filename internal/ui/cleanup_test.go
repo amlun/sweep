@@ -1,0 +1,267 @@
+package ui
+
+import (
+	"fmt"
+	"image/png"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/amlun/sweep/internal/scan"
+
+	native "github.com/egoist/mygo/ui"
+)
+
+func cleanupFixture() (*app, *pageData) {
+	a := newApp("/Users/demo")
+	a.page = page(scan.Deep)
+	d := a.pages[a.page]
+	d.scanned = true
+	d.result.Entries = []scan.Entry{
+		{Path: a.home + "/Library/Caches/com.example.editor", Name: "Editor", Category: "应用缓存", Size: 325_000_000, Removable: true, Directory: true, RuleName: "用户应用缓存", RuleVersion: "2026.11.13.1"},
+		{Path: a.home + "/Library/Caches/com.example.browser", Name: "Browser", Category: "应用缓存", Size: 615_000_000, Removable: true, Directory: true},
+		{Path: a.home + "/Library/Logs/build.log", Name: "build.log", Category: "日志文件", Size: 18_000_000, Removable: true},
+		{Path: a.home + "/.npm/_cacache/old", Name: "npm", Category: "开发缓存", Size: 340_000_000, Removable: true, Directory: true},
+		{Path: a.home + "/Downloads/Editor.dmg", Name: "Editor.dmg", Category: "安装包", Size: 120_000_000, Removable: true},
+	}
+	d.selected = make([]bool, len(d.result.Entries))
+	d.filter()
+	return a, d
+}
+
+func TestRecycleRefreshesTheCurrentResults(t *testing.T) {
+	a, d := cleanupFixture()
+	smart := a.pages[page(scan.Smart)]
+	smart.scanned = true
+	editor, browser := d.result.Entries[0].Path, d.result.Entries[1].Path
+	d.selected[0], d.selected[1] = true, true
+	d.recount()
+	a.recycled(d, scan.RecycleReport{Moved: 1, Removed: []string{editor}, Bytes: 325_000_000, Failed: []string{browser + "：Browser 正在运行，已保留"}})
+	for _, e := range d.result.Entries {
+		if e.Path == editor {
+			t.Fatal("moved entry is still listed")
+		}
+	}
+	// Running failures stay retryable: page stays fresh and the failed item keeps selection.
+	if len(d.result.Entries) != 4 || d.needsRescan() || d.count != 1 || !d.selected[0] || !smart.stale {
+		t.Fatalf("current results not refreshed in place: entries=%d stale=%v count=%d selected=%v smartStale=%v", len(d.result.Entries), d.stale, d.count, d.selected, smart.stale)
+	}
+	if strings.Count(a.message, "请重新扫描") > 0 || !strings.Contains(a.message, "已移入废纸篓 1 项") || !strings.Contains(a.message, "运行中 1") {
+		t.Fatalf("outcome message: %q", a.message)
+	}
+}
+
+func TestRecycleMarksStaleWhenSnapshotMustRefresh(t *testing.T) {
+	a, d := cleanupFixture()
+	editor, browser := d.result.Entries[0].Path, d.result.Entries[1].Path
+	d.selected[0], d.selected[1] = true, true
+	d.recount()
+	a.recycled(d, scan.RecycleReport{Moved: 1, Removed: []string{editor}, Bytes: 325_000_000, Failed: []string{browser + "：文件已变化，请重新扫描"}})
+	if !d.needsRescan() || d.count != 0 || strings.Count(a.message, "请重新扫描") == 0 {
+		t.Fatalf("changed snapshots should block cleanup until rescan: stale=%v count=%d msg=%q", d.stale, d.count, a.message)
+	}
+}
+
+func TestCleanupCountsSeparateKeptEntries(t *testing.T) {
+	a, d := cleanupFixture()
+	d.result.Entries = append(d.result.Entries,
+		scan.Entry{Path: a.home + "/Library/Caches/go-build", Name: "go-build", Category: "开发缓存", Size: 8_300, Directory: true, Note: "go 正在运行，已保留"},
+		scan.Entry{Path: a.home + "/.cache/uv", Name: "uv", Category: "日志文件", Size: 96, Directory: true, Note: "无法确认 uv 是否在运行，已保留"},
+	)
+	d.result.Entries = append(d.result.Entries, scan.Entry{Path: a.home + "/.cargo/registry/cache", Name: "cache", Category: "构建产物", Size: 64, Directory: true, Note: "cargo 正在运行，已保留"})
+	d.selected = make([]bool, len(d.result.Entries))
+	d.filter()
+	d.cleanup.dirty = true
+	v := native.NewTester(a.view, 960, 680)
+	for _, want := range []string{"可清理 5 项 · 保留 3 项", "1 项 · 保留 1 项", "已保留"} {
+		if !v.HasText(want) {
+			t.Fatalf("missing %q in %v", want, v.Texts())
+		}
+	}
+	if v.HasText("8 个项目") {
+		t.Fatal("footer repeated a count that mixes kept and cleanable entries")
+	}
+	if err := v.Click("展开分类 构建产物"); err != nil {
+		t.Fatal(err)
+	}
+	if !v.HasText("cargo 正在运行，已保留") || v.HasText("64 B") {
+		t.Fatalf("kept entry hides its reason or shows a directory node size: %v", v.Texts())
+	}
+	d.result.Entries = d.result.Entries[5:]
+	d.selected = make([]bool, len(d.result.Entries))
+	d.filter()
+	d.cleanup.dirty = true
+	v = native.NewTester(a.view, 960, 680)
+	if state, ok := v.Access("全选"); !ok || !state.Disabled {
+		t.Fatalf("select-all offered with nothing cleanable: %+v", state)
+	}
+}
+
+func TestCleanupGroupSelectionAndDisclosure(t *testing.T) {
+	a, d := cleanupFixture()
+	v := native.NewTester(a.view, 960, 680)
+	if d.count != 0 || v.HasText("com.example.editor") {
+		t.Fatal("cleanup should start collapsed and unselected")
+	}
+	if err := v.Click("选择分类 应用缓存"); err != nil {
+		t.Fatal(err)
+	}
+	if d.count != 2 || d.bytes != 940_000_000 {
+		t.Fatalf("group selection crossed its category: count=%d bytes=%d", d.count, d.bytes)
+	}
+	if err := v.Click("展开分类 应用缓存"); err != nil {
+		t.Fatal(err)
+	}
+	if !v.HasText("Editor") || !v.HasText("Browser") {
+		t.Fatal("disclosure did not reveal group entries")
+	}
+	if err := v.Click("选择 Editor"); err != nil {
+		t.Fatal(err)
+	}
+	state, ok := v.Access("选择分类 应用缓存")
+	if !ok || !state.Mixed || d.count != 1 || d.bytes != 615_000_000 {
+		t.Fatalf("group did not become partly selected: %+v count=%d bytes=%d", state, d.count, d.bytes)
+	}
+	if err := v.Click("选择分类 应用缓存"); err != nil {
+		t.Fatal(err)
+	}
+	state, _ = v.Access("选择分类 应用缓存")
+	if !state.Checked || state.Mixed || d.count != 2 {
+		t.Fatal("clicking mixed category did not select all candidates")
+	}
+	if err := v.Click("展开分类 应用缓存"); err != nil {
+		t.Fatal(err)
+	}
+	if d.count != 2 || v.HasText("Browser") {
+		t.Fatal("collapsing changed selection or left child rows visible")
+	}
+	d.stale = true
+	v.Frame()
+	if state, _ := v.Access("选择分类 应用缓存"); !state.Disabled {
+		t.Fatal("stale group still accepts cleanup selections")
+	}
+}
+
+func TestCleanupSearchKeepsSelectionScopeAndExpansion(t *testing.T) {
+	a, d := cleanupFixture()
+	v := native.NewTester(a.view, 1120, 760)
+	if err := v.Click("选择分类 日志文件"); err != nil {
+		t.Fatal(err)
+	}
+	if err := v.Click("搜索扫描结果"); err != nil {
+		t.Fatal(err)
+	}
+	v.Type("Browser")
+	if !v.HasText("Browser") || !v.HasText("已选 1 项 · 筛选外 1 项") {
+		t.Fatal("search did not reveal matches and account for hidden selection")
+	}
+	if err := v.Click("选择分类 应用缓存"); err != nil {
+		t.Fatal(err)
+	}
+	if d.selected[0] || !d.selected[1] || !d.selected[2] || d.count != 2 {
+		t.Fatal("filtered category selection included a hidden sibling or lost prior selection")
+	}
+	if err := v.Click("展开分类 应用缓存"); err != nil {
+		t.Fatal(err)
+	}
+	if v.HasText("Browser") {
+		t.Fatal("cannot collapse search results")
+	}
+	d.query = ""
+	d.filter()
+	v.Frame()
+	if v.HasText("Browser") || d.count != 2 {
+		t.Fatal("clearing search changed manual expansion state or selection")
+	}
+	d.query = "no-such-result"
+	d.filter()
+	v.Frame()
+	if !v.HasText("没有匹配项目") || !v.HasText("已选 2 项 · 筛选外 2 项") {
+		t.Fatal("empty filter hid selected candidates without explaining them")
+	}
+}
+
+func TestCleanupGroupingHandlesCustomCategoriesAndReadOnlyEntries(t *testing.T) {
+	a, d := cleanupFixture()
+	d.result.Entries = append(d.result.Entries,
+		scan.Entry{Path: a.home + "/custom", Name: "Custom", Category: "自定义缓存", Size: 10, Removable: true},
+		scan.Entry{Path: a.home + "/keep", Name: "Keep", Category: "自定义缓存", Size: 50},
+		scan.Entry{Path: a.home + "/unknown", Name: "Unknown", Size: 20, Removable: true})
+	d.selected = make([]bool, len(d.result.Entries))
+	d.filter()
+	d.prepareCleanup()
+	for _, group := range d.cleanup.groups {
+		d.selectCleanupGroup(group, true)
+	}
+	d.prepareCleanup()
+	if d.selected[6] || d.count != 7 || d.bytes != 1_418_000_030 || d.cleanup.candidateBytes != d.bytes {
+		t.Fatalf("read-only candidate was selectable or counts disagree: count=%d bytes=%d", d.count, d.bytes)
+	}
+}
+
+func TestCleanupLargeGroupRemainsVirtualAndIdle(t *testing.T) {
+	a, d := cleanupFixture()
+	d.result.Entries = make([]scan.Entry, 20000)
+	for i := range d.result.Entries {
+		d.result.Entries[i] = scan.Entry{Path: fmt.Sprintf("%s/Library/Caches/%05d", a.home, i), Name: fmt.Sprintf("cache-%05d", i), Category: "应用缓存", Removable: true, Size: 100}
+	}
+	d.selected = make([]bool, len(d.result.Entries))
+	d.filter()
+	v := native.NewTester(a.view, 960, 680)
+	if err := v.Click("展开分类 应用缓存"); err != nil {
+		t.Fatal(err)
+	}
+	visibleChecks := 0
+	for _, node := range v.AccessAll() {
+		if strings.HasPrefix(node.Name, "选择 cache-") {
+			visibleChecks++
+		}
+	}
+	if visibleChecks == 0 || visibleChecks > 30 {
+		t.Fatalf("large group is not rendering a bounded viewport: %d checks", visibleChecks)
+	}
+	v.Advance(time.Second)
+	if v.FramePending() {
+		t.Fatal("idle results continuously request frames")
+	}
+}
+
+func TestCleanupReviewSnapshots(t *testing.T) {
+	for _, appearance := range []string{"light", "dark"} {
+		for _, width := range []int{960, 1120} {
+			for _, expanded := range []bool{false, true} {
+				a, d := cleanupFixture()
+				a.config.Appearance = appearance
+				d.selected[0] = true
+				d.selected[3] = true
+				d.recount()
+				if expanded {
+					d.cleanup.expanded = map[string]bool{"应用缓存": true}
+				}
+				v := native.NewTester(a.view, width, 680)
+				for _, label := range []string{"搜索扫描结果", "移入废纸篓…", "选择分类 应用缓存"} {
+					r, ok := v.Find(label)
+					if !ok || r.X < 220 || r.X+r.W > float32(width)-28 || r.Y+r.H > 680 {
+						t.Fatalf("%s leaves the result area: %+v", label, r)
+					}
+				}
+				if dir := os.Getenv("SWEEP_SNAPSHOT_DIR"); dir != "" {
+					if err := os.MkdirAll(dir, 0700); err != nil {
+						t.Fatal(err)
+					}
+					f, err := os.Create(filepath.Join(dir, fmt.Sprintf("cleanup-%s-%d-expanded-%t.png", appearance, width, expanded)))
+					if err != nil {
+						t.Fatal(err)
+					}
+					err = png.Encode(f, v.Image())
+					f.Close()
+					if err != nil {
+						t.Fatal(err)
+					}
+				}
+			}
+		}
+	}
+}

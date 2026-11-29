@@ -1,0 +1,136 @@
+package ui
+
+import (
+	"context"
+	"fmt"
+	"os"
+	"path/filepath"
+	"testing"
+	"time"
+
+	"github.com/amlun/sweep/internal/scan"
+	native "github.com/egoist/mygo/ui"
+)
+
+func TestAIScannedSessionCanBeReviewedSelectedAndRecycled(t *testing.T) {
+	home, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("CODEX_HOME", filepath.Join(home, ".codex"))
+	root := filepath.Join(home, ".claude/projects/-Users-demo-project-a")
+	if err := os.MkdirAll(root, 0700); err != nil {
+		t.Fatal(err)
+	}
+	old := time.Now().AddDate(0, 0, -120)
+	for _, id := range []string{"old-session", "recent-session"} {
+		data := fmt.Sprintf(`{"type":"user","uuid":"message-a","sessionId":%q,"cwd":"/Users/demo/project-a","timestamp":%q,"message":{"content":"fixture"}}`+"\n", id, old.UTC().Format(time.RFC3339Nano))
+		path := filepath.Join(root, id+".jsonl")
+		if err := os.WriteFile(path, []byte(data), 0600); err != nil {
+			t.Fatal(err)
+		}
+		if id == "old-session" {
+			if err := os.Chtimes(path, old, old); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	a := newApp(home)
+	a.page = page(scan.AI)
+	d := a.pages[a.page]
+	d.scanned = true
+	d.result = scan.Run(context.Background(), scan.Options{
+		Mode: scan.AI, Home: home,
+		Process:        func(context.Context, []string) (bool, bool, error) { return false, true, nil },
+		OpenFile:       func(context.Context, string) (bool, bool, error) { return false, true, nil },
+		RunningBundles: func(context.Context) (map[string]struct{}, bool, error) { return nil, true, nil },
+	}, nil)
+	d.selected = make([]bool, len(d.result.Entries))
+	d.filter()
+	v := native.NewTester(a.view, 960, 680)
+	if err := v.Click("筛选清理状态"); err != nil {
+		t.Fatal(err)
+	}
+	if err := v.Click("可清理"); err != nil {
+		t.Fatal(err)
+	}
+	if len(d.visible) != 1 || d.count != 0 || d.ai.recycleCount != 1 {
+		t.Fatalf("scanned candidates were hidden or preselected: visible=%v count=%d candidates=%d", d.visible, d.count, d.ai.recycleCount)
+	}
+	i := d.visible[0]
+	if d.result.Entries[i].AI.SessionID != "old-session" {
+		t.Fatal("recent session was offered for cleanup")
+	}
+	if err := v.Click("选择此项"); err != nil {
+		t.Fatal(err)
+	}
+	if d.count != 1 || !d.selected[i] {
+		t.Fatal("detail action did not select the scanned session")
+	}
+	if err := v.Click("取消选择此项"); err != nil {
+		t.Fatal(err)
+	}
+	if d.count != 0 {
+		t.Fatal("detail action did not deselect its item")
+	}
+	if err := v.Click(aiSelectionLabel(d.result.Entries[i])); err != nil {
+		t.Fatal(err)
+	}
+	if d.count != 1 || !d.selected[i] {
+		t.Fatal("list checkbox did not select the scanned session")
+	}
+	if err := v.Click("筛选清理状态"); err != nil {
+		t.Fatal(err)
+	}
+	if err := v.Click("仅查看"); err != nil {
+		t.Fatal(err)
+	}
+	if d.count != 1 || d.ai.hiddenSelected != 1 || !v.HasText("筛选外 1 项") {
+		t.Fatal("readonly filter lost an existing selection")
+	}
+	if _, ok := v.Access("选择此项"); ok {
+		t.Fatal("readonly inventory offered a detail selection action")
+	}
+	for _, index := range d.visible {
+		if aiCanRecycle(d.result.Entries[index]) {
+			t.Fatal("readonly filter includes a recyclable candidate")
+		}
+	}
+	// No system dialog or real trash: exercise the snapshot validation with a
+	// temporary destination after the explicit selection above.
+	destination := filepath.Join(t.TempDir(), "session.jsonl")
+	report := scan.Recycle(context.Background(), []scan.Entry{d.result.Entries[i]}, func(path string) error {
+		return os.Rename(path, destination)
+	})
+	if report.Moved != 1 || len(report.Failed) != 0 {
+		t.Fatalf("selected scan snapshot could not be recycled: %+v", report)
+	}
+	if _, err := os.Stat(filepath.Join(root, "recent-session.jsonl")); err != nil {
+		t.Fatalf("recent session was changed: %v", err)
+	}
+}
+
+func TestAIDetailSelectionRespectsWorkflowGuards(t *testing.T) {
+	for _, guard := range []string{"busy", "stale", "canceled", "configuration"} {
+		t.Run(guard, func(t *testing.T) {
+			a, d := aiFixture()
+			d.ai.availability = "可清理"
+			d.filter()
+			switch guard {
+			case "busy":
+				a.busy = true
+			case "stale":
+				d.stale = true
+			case "canceled":
+				d.result.Canceled = true
+			case "configuration":
+				a.configProblem = "fixture"
+			}
+			v := native.NewTester(a.view, 960, 680)
+			state, ok := v.Access("选择此项")
+			if !ok || !state.Disabled || d.count != 0 {
+				t.Fatal("detail selection bypassed a workflow guard")
+			}
+		})
+	}
+}

@@ -1,0 +1,8 @@
+{
+  "name": "Sweep",
+  "slug": "sweep",
+  "identifier": "app.amlun.sweep",
+  "version": "0.1.0",
+  "license": "MIT",
+  "out": "build"
+}

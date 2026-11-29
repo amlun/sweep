@@ -1,0 +1,142 @@
+@import "tailwindcss";
+@import "shadcn/tailwind.css";
+
+@theme inline {
+  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Helvetica Neue", Arial, sans-serif;
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-border: var(--border);
+  --color-ring: var(--ring);
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+}
+
+/*
+ * The palette follows the app: graphite ink, the brand green and the same
+ * low-saturation semantic hues, set on a warm paper ground instead of grey.
+ */
+:root {
+  color-scheme: light dark;
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Helvetica Neue", Arial, sans-serif;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+
+  --paper: #f6f4ef;
+  --paper-2: #efebe3;
+  --surface: #fffdf9;
+  --ink: #1f2023;
+  --ink-2: #55565d;
+  --ink-3: #8a8a90;
+  --line: rgba(31, 32, 35, 0.1);
+  --line-strong: rgba(31, 32, 35, 0.16);
+  --green: #188438;
+  --green-bright: #30d158;
+  --green-wash: #e3f1e2;
+  --blue: #4267a8;
+  --violet: #735a9f;
+  --amber: #a66a22;
+  --rose: #b95763;
+  --teal: #3d8b80;
+  --graphite: #1c1c1e;
+  --graphite-2: #26262a;
+  --shadow-soft: 0 1px 2px rgba(40, 32, 20, 0.05), 0 12px 32px -12px rgba(40, 32, 20, 0.14);
+  --shadow-deep: 0 2px 4px rgba(40, 32, 20, 0.04), 0 40px 80px -28px rgba(40, 32, 20, 0.32);
+  --mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, monospace;
+
+  --background: var(--paper);
+  --foreground: var(--ink);
+  --primary: var(--green);
+  --primary-foreground: #ffffff;
+  --secondary: var(--paper-2);
+  --secondary-foreground: var(--ink);
+  --muted: var(--paper-2);
+  --muted-foreground: var(--ink-2);
+  --border: var(--line);
+  --ring: var(--green);
+  --radius: 0.75rem;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --paper: #141415;
+    --paper-2: #1c1c1e;
+    --surface: #1f1f22;
+    --ink: #f2f1ee;
+    --ink-2: #b4b3b0;
+    --ink-3: #85858a;
+    --line: rgba(255, 255, 255, 0.09);
+    --line-strong: rgba(255, 255, 255, 0.15);
+    --green: #30d158;
+    --green-bright: #30d158;
+    --green-wash: #1d3324;
+    --blue: #8eb7f0;
+    --violet: #c1a7ec;
+    --amber: #e6b36b;
+    --rose: #f09aa4;
+    --teal: #7fd1c4;
+    --graphite: #1b1b1d;
+    --graphite-2: #242427;
+    --shadow-soft: 0 1px 2px rgba(0, 0, 0, 0.3), 0 12px 32px -12px rgba(0, 0, 0, 0.5);
+    --shadow-deep: 0 2px 4px rgba(0, 0, 0, 0.3), 0 40px 80px -28px rgba(0, 0, 0, 0.7);
+    --primary-foreground: #102116;
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  min-width: 320px;
+  scroll-behavior: smooth;
+  scroll-padding-top: 84px;
+}
+
+body {
+  min-width: 320px;
+  margin: 0;
+  color: var(--ink);
+  background: var(--paper);
+}
+
+body,
+button,
+a {
+  font-family: inherit;
+}
+
+a {
+  color: inherit;
+}
+
+::selection {
+  color: #ffffff;
+  background: var(--green);
+}
+
+:focus-visible {
+  outline: 2px solid var(--green);
+  outline-offset: 3px;
+  border-radius: 6px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

@@ -1,0 +1,272 @@
+package scan
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+)
+
+func sessionFixture(t *testing.T, home, tool, id string) string {
+	t.Helper()
+	stamp := time.Now().AddDate(0, 0, -120).UTC().Format(time.RFC3339Nano)
+	var path, data string
+	switch tool {
+	case "Claude Code":
+		path = filepath.Join(home, ".claude/projects/-Users-demo-project-a", id+".jsonl")
+		data = fmt.Sprintf(`{"type":"user","uuid":"message-a","sessionId":%q,"cwd":"/Users/demo/project-a","timestamp":%q,"message":{"content":"SECRET PROMPT"}}`+"\n", id, stamp)
+	case "Gemini CLI":
+		path = filepath.Join(home, ".gemini/tmp/project-hash/chats", "session-2026-01-01-"+id+".json")
+		data = fmt.Sprintf(`{"sessionId":%q,"projectHash":"project-hash","startTime":%q,"lastUpdated":%q,"messages":[{"id":"message-a","type":"user","content":"SECRET PROMPT"}]}`, id, stamp, stamp)
+	case "Codex":
+		path = filepath.Join(home, ".codex/sessions/2026/01/01", "rollout-2026-01-01-"+id+".jsonl")
+		data = fmt.Sprintf(`{"type":"session_meta","payload":{"id":%q,"cwd":"/Users/demo/project-a","timestamp":%q}}`+"\n", id, stamp)
+	}
+	writeFile(t, path, data)
+	old := time.Now().AddDate(0, 0, -120)
+	if err := os.Chtimes(path, old, old); err != nil {
+		t.Fatal(err)
+	}
+	return path
+}
+
+func sessionOptions(home string) Options {
+	return Options{Mode: AI, Home: home, Process: idleOwners,
+		OpenFile:       func(context.Context, string) (bool, bool, error) { return false, true, nil },
+		RunningBundles: func(context.Context) (map[string]struct{}, bool, error) { return nil, true, nil }}
+}
+
+func sessionRows(r Result) []Entry {
+	var entries []Entry
+	for _, e := range r.Entries {
+		if e.AI != nil && e.AI.SessionID != "" {
+			entries = append(entries, e)
+		}
+	}
+	return entries
+}
+
+func TestAISessionsNormalWorkflowAndDeletion(t *testing.T) {
+	home := testDir(t)
+	claude := sessionFixture(t, home, "Claude Code", "claude-session")
+	gemini := sessionFixture(t, home, "Gemini CLI", "gemini-session")
+	codex := sessionFixture(t, home, "Codex", "codex-session")
+	r := Run(context.Background(), sessionOptions(home), nil)
+	rows := sessionRows(r)
+	if r.Skipped != 0 || r.Canceled || len(rows) != 3 {
+		t.Fatalf("session discovery failed: rows=%+v result=%+v", rows, r)
+	}
+	for _, e := range rows {
+		if e.AI.IncludedIn == "" || e.AI.Evidence == "" || strings.Contains(e.Name+e.AI.Project+e.Note, "SECRET") {
+			t.Fatalf("session labels exposed contents or lacked provenance: %+v", e)
+		}
+		if e.Path == codex {
+			if e.Removable || !strings.Contains(e.Note, "索引") {
+				t.Fatalf("Codex indexed rollout was offered for removal: %+v", e)
+			}
+			continue
+		}
+		if !e.Removable || e.AI.Action != AIActionSession || e.aiPolicy == nil {
+			t.Fatalf("idle standalone session was not manageable: %+v", e)
+		}
+		trash := filepath.Join(testDir(t), filepath.Base(e.Path))
+		report := Recycle(context.Background(), []Entry{e}, func(path string) error { return os.Rename(path, trash) })
+		if report.Moved != 1 {
+			t.Fatalf("session could not be recycled: %+v", report)
+		}
+	}
+	for _, path := range []string{claude, gemini} {
+		if _, err := os.Lstat(path); !os.IsNotExist(err) {
+			t.Fatalf("session source still present: %s err=%v", path, err)
+		}
+	}
+}
+
+func TestAISessionsKeepSidecarsRecentProtectedAndBusyData(t *testing.T) {
+	for _, scenario := range []string{"claude-subagents", "claude-index", "claude-history", "claude-todos", "claude-legacy-todos", "claude-wrong-project", "gemini-subagents", "gemini-log", "gemini-output", "recent", "metadata-recent", "protected", "running", "unknown-owner", "open", "unknown-open", "longer-cache-days"} {
+		t.Run(scenario, func(t *testing.T) {
+			home := testDir(t)
+			tool := "Claude Code"
+			if strings.HasPrefix(scenario, "gemini") {
+				tool = "Gemini CLI"
+			}
+			path := sessionFixture(t, home, tool, "session-one")
+			opts := sessionOptions(home)
+			switch scenario {
+			case "claude-subagents":
+				writeFile(t, filepath.Join(filepath.Dir(path), "session-one/subagents/agent-a.jsonl"), "private")
+			case "claude-index":
+				writeFile(t, filepath.Join(filepath.Dir(path), "sessions-index.json"), "{}")
+			case "claude-history":
+				writeFile(t, filepath.Join(home, ".claude/file-history/session-one/snapshot"), "private")
+			case "claude-todos":
+				writeFile(t, filepath.Join(home, ".claude/todos/session-one-agent-different-id.json"), "[]")
+			case "claude-legacy-todos":
+				writeFile(t, filepath.Join(home, ".claude/todos/session-one.json"), "[]")
+			case "claude-wrong-project":
+				changed := filepath.Join(filepath.Dir(filepath.Dir(path)), "wrong-project", filepath.Base(path))
+				if err := os.MkdirAll(filepath.Dir(changed), 0700); err != nil {
+					t.Fatal(err)
+				}
+				if err := os.Rename(path, changed); err != nil {
+					t.Fatal(err)
+				}
+			case "gemini-subagents":
+				writeFile(t, filepath.Join(home, ".gemini/tmp/project-hash/chats/session-one/agent.json"), "{}")
+			case "gemini-log":
+				writeFile(t, filepath.Join(home, ".gemini/tmp/project-hash/logs/session-session-one.jsonl"), "private")
+			case "gemini-output":
+				writeFile(t, filepath.Join(home, ".gemini/tmp/project-hash/tool-outputs/session-session-one/output"), "private")
+			case "recent":
+				if err := os.Chtimes(path, time.Now(), time.Now()); err != nil {
+					t.Fatal(err)
+				}
+			case "metadata-recent":
+				data, _ := os.ReadFile(path)
+				var record map[string]any
+				json.Unmarshal(data, &record)
+				record["timestamp"] = time.Now().UTC().Format(time.RFC3339Nano)
+				updated, _ := json.Marshal(record)
+				writeFile(t, path, string(updated))
+				old := time.Now().AddDate(0, 0, -120)
+				if err := os.Chtimes(path, old, old); err != nil {
+					t.Fatal(err)
+				}
+			case "protected":
+				opts.ProtectedPaths = []string{path}
+			case "running":
+				opts.Process = func(context.Context, []string) (bool, bool, error) { return true, true, nil }
+			case "unknown-owner":
+				opts.Process = func(context.Context, []string) (bool, bool, error) { return false, false, nil }
+			case "open":
+				opts.OpenFile = func(context.Context, string) (bool, bool, error) { return true, true, nil }
+			case "unknown-open":
+				opts.OpenFile = func(context.Context, string) (bool, bool, error) { return false, false, nil }
+			case "longer-cache-days":
+				opts.CacheDays = 365
+			}
+			rows := sessionRows(Run(context.Background(), opts, nil))
+			if len(rows) != 1 || rows[0].Removable || rows[0].Note == "" {
+				t.Fatalf("%s session was not preserved: %+v", scenario, rows)
+			}
+		})
+	}
+}
+
+func TestAISessionsRevalidateSidecarsIdentityAndOwner(t *testing.T) {
+	for _, scenario := range []string{"sidecar", "todos", "owner", "open", "same-metadata-content", "changed-project"} {
+		t.Run(scenario, func(t *testing.T) {
+			home := testDir(t)
+			path := sessionFixture(t, home, "Claude Code", "session-one")
+			running, open := false, false
+			opts := sessionOptions(home)
+			opts.Process = func(context.Context, []string) (bool, bool, error) { return running, true, nil }
+			opts.OpenFile = func(context.Context, string) (bool, bool, error) { return open, true, nil }
+			rows := sessionRows(Run(context.Background(), opts, nil))
+			if len(rows) != 1 || !rows[0].Removable {
+				t.Fatalf("fixture not removable: %+v", rows)
+			}
+			switch scenario {
+			case "sidecar":
+				writeFile(t, filepath.Join(filepath.Dir(path), "session-one/subagents/agent.jsonl"), "private")
+			case "todos":
+				writeFile(t, filepath.Join(home, ".claude/todos/session-one-agent-other.json"), "[]")
+			case "owner":
+				running = true
+			case "open":
+				open = true
+			default:
+				info, _ := os.Stat(path)
+				data, _ := os.ReadFile(path)
+				if scenario == "changed-project" {
+					data = bytesReplace(data, "project-a", "project-b")
+				} else {
+					data = bytesReplace(data, "SECRET", "PUBLIC")
+				}
+				writeFile(t, path, string(data))
+				if err := os.Chtimes(path, info.ModTime(), info.ModTime()); err != nil {
+					t.Fatal(err)
+				}
+			}
+			report := Recycle(context.Background(), rows, func(string) error { t.Fatal("changed session recycled"); return nil })
+			if report.Moved != 0 || len(report.Failed) != 1 {
+				t.Fatalf("%s: %+v", scenario, report)
+			}
+		})
+	}
+}
+
+func bytesReplace(data []byte, old, updated string) []byte {
+	return []byte(strings.ReplaceAll(string(data), old, updated))
+}
+
+func TestAISessionsRejectUnknownFormatsAndScopeEscapes(t *testing.T) {
+	home, outside := testDir(t), testDir(t)
+	path := sessionFixture(t, home, "Claude Code", "session-one")
+	data, _ := os.ReadFile(path)
+	writeFile(t, filepath.Join(filepath.Dir(path), "other-id.jsonl"), string(data))
+	writeFile(t, filepath.Join(filepath.Dir(path), "random.jsonl"), `{"secret":"not a session"}`)
+	writeFile(t, filepath.Join(filepath.Dir(path), "malformed.jsonl"), string(data)+"invalid")
+	writeFile(t, filepath.Join(outside, "private.jsonl"), string(data))
+	if err := os.Symlink(filepath.Join(outside, "private.jsonl"), filepath.Join(filepath.Dir(path), "linked.jsonl")); err != nil {
+		t.Fatal(err)
+	}
+	rows := sessionRows(Run(context.Background(), sessionOptions(home), nil))
+	if len(rows) != 1 || rows[0].Path != path {
+		t.Fatalf("unknown or linked data became session rows: %+v", rows)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	if r := Run(ctx, sessionOptions(home), nil); !r.Canceled || len(r.Entries) != 0 {
+		t.Fatalf("canceled session scan continued: %+v", r)
+	}
+}
+
+func TestAISessionsRecheckOwnerDuringBatch(t *testing.T) {
+	home := testDir(t)
+	sessionFixture(t, home, "Claude Code", "session-one")
+	sessionFixture(t, home, "Claude Code", "session-two")
+	running := false
+	opts := sessionOptions(home)
+	opts.Process = func(context.Context, []string) (bool, bool, error) { return running, true, nil }
+	rows := sessionRows(Run(context.Background(), opts, nil))
+	if len(rows) != 2 || !rows[0].Removable || !rows[1].Removable {
+		t.Fatalf("fixture not manageable: %+v", rows)
+	}
+	report := Recycle(context.Background(), rows, func(string) error { running = true; return nil })
+	if report.Moved != 1 || report.Unprocessed != 1 || len(report.Failed) != 1 || !strings.Contains(report.Failed[0], "正在运行") {
+		t.Fatalf("batch reused owner state: %+v", report)
+	}
+}
+
+func TestAISessionsKeepLargeAndMismatchedRecordsInInventory(t *testing.T) {
+	home := testDir(t)
+	path := sessionFixture(t, home, "Claude Code", "session-one")
+	data, _ := os.ReadFile(path)
+	writeFile(t, path, string(data)+strings.Repeat(" ", maxAISessionBytes))
+	gemini := sessionFixture(t, home, "Gemini CLI", "gemini-one")
+	gdata, _ := os.ReadFile(gemini)
+	writeFile(t, gemini, strings.ReplaceAll(string(gdata), "project-hash", "other-project"))
+	r := Run(context.Background(), sessionOptions(home), nil)
+	if rows := sessionRows(r); len(rows) != 0 || len(r.Entries) != 2 {
+		t.Fatalf("unverified records gained deletion authority or vanished from inventory: %+v", r)
+	}
+}
+
+func TestAISessionLocalBudgetStillAllowsWorktreeDiscovery(t *testing.T) {
+	home := testDir(t)
+	_, workspace := makeAIWorktree(t, home, filepath.Join(home, ".codex/worktrees/hash"), "budget")
+	sessionFixture(t, home, "Claude Code", "session-one")
+	previous := maxAISessionParse
+	maxAISessionParse = 1
+	t.Cleanup(func() { maxAISessionParse = previous })
+	r := Run(context.Background(), sessionOptions(home), nil)
+	workspaces, _ := aiWorkspaceEntries(r)
+	if !r.Truncated || len(workspaces) != 1 || workspaces[0].Path != workspace || len(sessionRows(r)) != 0 {
+		t.Fatalf("local session budget prevented other detectors: %+v", r)
+	}
+}

@@ -1,0 +1,444 @@
+package rules
+
+import (
+	"encoding/json"
+	"slices"
+	"strings"
+	"testing"
+)
+
+func TestBuiltinPreservesSensitiveCachesAndPersonalDefaults(t *testing.T) {
+	set, err := Builtin()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, mode := range []string{"smart", "deep", "uninstall"} {
+		items, err := set.Protected("/Users/demo", mode)
+		want := 4
+		if mode != "uninstall" {
+			want = 6
+		}
+		if err != nil || len(items) != want {
+			t.Fatalf("missing sensitive cache protection in %s: %+v %v", mode, items, err)
+		}
+	}
+	items, err := set.Uninstall("/Users/demo", "com.example.editor")
+	if err != nil || len(items) != 9 {
+		t.Fatalf("unexpected uninstall rules: %+v %v", items, err)
+	}
+	for _, item := range items {
+		if (strings.Contains(item.Path, "/Application Support/") || strings.Contains(item.Path, "/Preferences/") || strings.Contains(item.Path, "/Containers/") || strings.Contains(item.Path, "/WebKit/") || strings.HasSuffix(item.Path, ".binarycookies")) && !item.Personal {
+			t.Fatalf("personal data selected automatically: %+v", item)
+		}
+	}
+	if _, err := set.Uninstall("/Users/demo", "../escape"); err == nil {
+		t.Fatal("invalid identifier escaped uninstall scope")
+	}
+}
+
+func TestRuleLoaderRejectsCapabilitiesAndUnsupportedFields(t *testing.T) {
+	base := rule{ID: "test.cache", Name: "Test", Kind: "cleanup", Modes: []string{"deep"}, Target: target{"user_caches", "com.example.editor"}, Category: "应用缓存", Reason: "regenerable test cache"}
+	for _, test := range []struct {
+		name string
+		edit func(*rule)
+	}{
+		{"absolute", func(r *rule) { r.Target.Path = "/System" }},
+		{"traversal", func(r *rule) { r.Target.Path = "../../Documents" }},
+		{"unclean", func(r *rule) { r.Target.Path = "app/../other" }},
+		{"glob", func(r *rule) { r.Target.Path = "*" }},
+		{"shell", func(r *rule) { r.Target.Path = "$(env)" }},
+		{"unknown-base", func(r *rule) { r.Target.Base = "system" }},
+		{"personal-cleanup", func(r *rule) { r.Target.Base = "application_support" }},
+		{"unknown-mode", func(r *rule) { r.Modes = []string{"permanent-delete"} }},
+		{"unknown-placeholder", func(r *rule) { r.Target.Path = "{app_name}" }},
+		{"unbound-placeholder", func(r *rule) { r.Target.Path = "{bundle_id}" }},
+		{"unsafe-id", func(r *rule) { r.BundleIDs = []string{"../other"} }},
+		{"ignored-id-condition", func(r *rule) { r.BundleIDs = []string{"com.example.editor"} }},
+		{"download-documents", func(r *rule) { r.Target = target{"downloads", ""}; r.Extensions = []string{".pdf"} }},
+		{"developer-root", func(r *rule) { r.Target = target{"developer_cache", ""} }},
+		{"process-path", func(r *rule) { r.Processes = []string{"../go"} }},
+		{"personal-uninstall", func(r *rule) {
+			r.Kind = "uninstall"
+			r.Modes = []string{"uninstall"}
+			r.Target = target{"preferences", "{bundle_id}.plist"}
+		}},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			r := base
+			test.edit(&r)
+			data, err := json.Marshal(pack{SchemaVersion: 1, Version: "test.1", Rules: []rule{r}})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, err := Load(data); err == nil {
+				t.Fatalf("unsafe rule accepted: %s", data)
+			}
+		})
+	}
+	for _, data := range [][]byte{
+		[]byte(strings.Replace(string(builtin), `"schemaVersion": 1`, `"schemaVersion": 2`, 1)),
+		[]byte(strings.Replace(string(builtin), `"schemaVersion": 1`, `"command": "sh", "schemaVersion": 1`, 1)),
+		append(append([]byte(nil), builtin...), []byte(` {}`)...),
+		make([]byte, maxPackBytes+1),
+	} {
+		if _, err := Load(data); err == nil {
+			t.Fatal("invalid rule pack accepted")
+		}
+	}
+}
+
+func TestRuleResolutionIsImmutableAndBounded(t *testing.T) {
+	set, err := Builtin()
+	if err != nil {
+		t.Fatal(err)
+	}
+	items, err := set.Cleanup("/Users/demo", "deep", 30)
+	if err != nil || len(items) != 28 {
+		t.Fatalf("unexpected cleanup rules: %+v %v", items, err)
+	}
+	roots := map[string]bool{}
+	for _, item := range items {
+		roots[item.Root] = true
+	}
+	for _, path := range []string{"/Users/demo/.cache/go-build", "/Users/demo/Library/Caches/go-build", "/Users/demo/.cache/pip", "/Users/demo/Library/Caches/pip"} {
+		if !roots[path] {
+			t.Fatalf("developer cache missing: %s", path)
+		}
+	}
+	for _, item := range items {
+		if item.ID == "developer.go-build.macos" && (len(item.Processes) != 1 || item.Processes[0] != "go") {
+			t.Fatalf("go cache has no owner process: %+v", item)
+		}
+		// Ruby and JVM tools run under their interpreter's process name.
+		if want := map[string]string{"developer.homebrew-cache": "brew.rb", "developer.gradle-caches": "org.gradle.launcher.daemon.bootstrap.GradleDaemon", "developer.vscode-obsolete": "Electron"}[item.ID]; want != "" && !slices.Contains(item.Processes, want) {
+			t.Fatalf("%s cannot be matched by its arguments: %+v", item.ID, item.Processes)
+		}
+	}
+	for _, item := range items {
+		if item.MinAgeDays < 30 {
+			t.Fatal("rule weakened user retention")
+		}
+		if len(item.Extensions) > 0 {
+			item.Extensions[0] = ".pdf"
+		}
+	}
+	fresh, _ := set.Cleanup("/Users/demo", "deep", 7)
+	if fresh[len(fresh)-1].Extensions[0] != ".dmg" {
+		t.Fatal("resolved values mutated the shared rule set")
+	}
+	for _, home := range []string{"", "/", "relative", "/Users/demo/../other"} {
+		if _, err := set.Cleanup(home, "deep", 7); err == nil {
+			t.Fatalf("unsafe home accepted: %q", home)
+		}
+	}
+	var p pack
+	if err := json.Unmarshal(builtin, &p); err != nil {
+		t.Fatal(err)
+	}
+	p.Rules = append(p.Rules, p.Rules[0])
+	data, _ := json.Marshal(p)
+	if _, err := Load(data); err == nil {
+		t.Fatal("duplicate rule id accepted")
+	}
+	p.Rules[len(p.Rules)-1].ID = "different.id"
+	data, _ = json.Marshal(p)
+	duplicate, err := Load(data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := duplicate.Cleanup("/Users/demo", "deep", 7); err == nil {
+		t.Fatal("duplicate cleanup scope accepted")
+	}
+}
+
+func TestBuiltinProjectRules(t *testing.T) {
+	set, err := Builtin()
+	if err != nil {
+		t.Fatal(err)
+	}
+	projects := set.Projects("deep")
+	if len(projects) != 16 || len(set.Projects("smart")) != 0 {
+		t.Fatalf("unexpected project rules: %d", len(projects))
+	}
+	byArtifact := map[string]Project{}
+	for _, p := range projects {
+		byArtifact[p.Artifact] = p
+	}
+	if p := byArtifact["node_modules"]; p.ID != "project.node-modules" || len(p.Markers) != 1 || p.Markers[0][0] != "package.json" || !p.Idle {
+		t.Fatalf("node_modules rule: %+v", p)
+	}
+	if p := byArtifact["Pods"]; !p.GitIgnored || p.Markers[0][0] != "Podfile.lock" {
+		t.Fatalf("Pods rule must require .gitignore: %+v", p)
+	}
+	if p := byArtifact["__pycache__"]; !p.MarkerInAncestor {
+		t.Fatalf("pycache rule must search ancestors: %+v", p)
+	}
+	for _, name := range []string{".venv", "venv"} {
+		p := byArtifact[name]
+		if len(p.Contains) != 1 || p.Contains[0] != "pyvenv.cfg" || len(p.Markers) != 0 || !p.Idle || !slices.Equal(p.Activity, []string{"pyproject.toml", "requirements.txt", "uv.lock", "poetry.lock", "Pipfile.lock"}) {
+			t.Fatalf("%s rule: %+v", name, p)
+		}
+	}
+	if p := byArtifact[".next"]; len(p.Markers) != 2 {
+		t.Fatalf(".next needs package.json and a Next config: %+v", p)
+	}
+	projects[0].Markers[0][0] = "changed"
+	if set.Projects("deep")[0].Markers[0][0] == "changed" {
+		t.Fatal("Projects exposed shared rule state")
+	}
+	scopes, err := set.Cleanup("/Users/demo", "deep", 7)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, s := range scopes {
+		if s.Root == "/Users/demo" || s.Category == ProjectCategory {
+			t.Fatalf("project rule resolved as a home scope: %+v", s)
+		}
+	}
+}
+
+func TestProjectRuleCapabilities(t *testing.T) {
+	base := rule{ID: "test.node", Name: "Node", Kind: "cleanup", Modes: []string{"deep"}, Target: target{"project_roots", ""}, Category: ProjectCategory, Reason: "rebuilt by npm install", Artifact: "node_modules", Markers: [][]string{{"package.json"}}}
+	data, _ := json.Marshal(pack{SchemaVersion: 1, Version: "test.1", Rules: []rule{base}})
+	if _, err := Load(data); err != nil {
+		t.Fatalf("valid project rule rejected: %v", err)
+	}
+	for _, test := range []struct {
+		name string
+		edit func(*rule)
+	}{
+		{"glob-artifact", func(r *rule) { r.Artifact = "node_*" }},
+		{"nested-artifact", func(r *rule) { r.Artifact = "a/b" }},
+		{"dotdot", func(r *rule) { r.Artifact = ".." }},
+		{"git", func(r *rule) { r.Artifact = ".git" }},
+		{"marker-path", func(r *rule) { r.Markers = [][]string{{"../package.json"}} }},
+		{"empty-group", func(r *rule) { r.Markers = [][]string{{}} }},
+		{"no-evidence", func(r *rule) { r.Markers = nil }},
+		{"ancestor-without-markers", func(r *rule) { r.Markers = nil; r.Contains = []string{"pyvenv.cfg"}; r.MarkerInAncestor = true }},
+		{"smart", func(r *rule) { r.Modes = []string{"smart"} }},
+		{"path", func(r *rule) { r.Target.Path = "src" }},
+		{"age", func(r *rule) { r.MinAgeDays = 3 }},
+		{"category", func(r *rule) { r.Category = "开发缓存" }},
+		{"other-base", func(r *rule) { r.Target.Base = "user_caches"; r.Category = "应用缓存" }},
+		{"artifact-category-elsewhere", func(r *rule) { r.Target.Base = "user_caches"; r.Artifact = ""; r.Markers = nil }},
+		{"artifact-src", func(r *rule) { r.Artifact = "src" }},
+		{"artifact-lib", func(r *rule) { r.Artifact = "lib" }},
+		{"artifact-dist", func(r *rule) { r.Artifact = "dist" }},
+		{"artifact-vendor", func(r *rule) { r.Artifact = "vendor" }},
+		{"kind-uninstall", func(r *rule) { r.Kind = "uninstall" }},
+		{"kind-preserve", func(r *rule) { r.Kind = "preserve" }},
+		{"contains-path", func(r *rule) { r.Contains = []string{"lib/pyvenv.cfg"} }},
+		{"activity-glob", func(r *rule) { r.Activity = []string{"*.lock"} }},
+		{"too-many-groups", func(r *rule) { r.Markers = [][]string{{"a"}, {"b"}, {"c"}, {"d"}} }},
+		{"too-many-contains", func(r *rule) { r.Contains = []string{"a", "b", "c", "d", "e"} }},
+		{"too-many-activity", func(r *rule) { r.Activity = strings.Split("a b c d e f g h i j k l m", " ") }},
+		{"too-many-group-names", func(r *rule) { r.Markers = [][]string{strings.Split("a b c d e f g h i", " ")} }},
+		{"bad-process", func(r *rule) { r.Processes = []string{"npm install"} }},
+		{"gitignored-elsewhere", func(r *rule) {
+			r.Target.Base, r.Category, r.Artifact, r.Markers, r.GitIgnored = "user_caches", "应用缓存", "", nil, true
+		}},
+		{"activity-elsewhere", func(r *rule) {
+			r.Target.Base, r.Category, r.Artifact, r.Markers, r.Activity = "user_caches", "应用缓存", "", nil, []string{"package.json"}
+		}},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			r := base
+			test.edit(&r)
+			data, _ := json.Marshal(pack{SchemaVersion: 1, Version: "test.1", Rules: []rule{r}})
+			if _, err := Load(data); err == nil {
+				t.Fatalf("unsafe project rule accepted: %s", data)
+			}
+		})
+	}
+	plain := base
+	plain.Target.Base, plain.Category, plain.Artifact, plain.Markers = "user_caches", "应用缓存", "", nil
+	data, _ = json.Marshal(pack{SchemaVersion: 1, Version: "test.1", Rules: []rule{plain}})
+	if _, err := Load(data); err != nil {
+		t.Fatalf("plain cache rule rejected, so the elsewhere cases prove nothing: %v", err)
+	}
+	if _, _, err := resolve("/Users/demo", target{"project_roots", ""}, ""); err == nil {
+		t.Fatal("project_roots resolved to a home path")
+	}
+	other := base
+	other.ID = "test.node2"
+	data, _ = json.Marshal(pack{SchemaVersion: 1, Version: "test.1", Rules: []rule{base, other}})
+	if _, err := Load(data); err == nil {
+		t.Fatal("two rules for one artifact name accepted")
+	}
+}
+
+func builtinVersion(t *testing.T) string {
+	t.Helper()
+	set, err := Builtin()
+	if err != nil {
+		t.Fatal(err)
+	}
+	return set.Version()
+}
+
+func TestNpxRuleCannotDropOwnerOrOpenFileChecks(t *testing.T) {
+	base := rule{ID: "test.npx", Name: "npx", Kind: "cleanup", Modes: []string{"deep"}, Target: target{"npm", "_npx"}, Category: "开发缓存", Reason: "complete npx execution environments", Processes: []string{"npm", "npx", "node", "bun"}, Idle: true}
+	for _, state := range []string{"valid", "no-owner", "no-idle", "other-cache-with-idle", "smart", "subtree", "case-subtree", "case-root", "wrong-owner"} {
+		t.Run(state, func(t *testing.T) {
+			r := base
+			switch state {
+			case "no-owner":
+				r.Processes = nil
+			case "no-idle":
+				r.Idle = false
+			case "other-cache-with-idle":
+				r.Target.Path = "_cacache"
+			case "smart":
+				r.Modes = []string{"smart"}
+			case "subtree":
+				r.Target.Path = "_npx/0123456789abcdef/node_modules"
+			case "case-subtree":
+				r.Target.Path = "_NPX/0123456789abcdef"
+			case "case-root":
+				r.Target.Path = "_NPX"
+			case "wrong-owner":
+				r.Processes = []string{"unrelated"}
+			}
+			data, err := json.Marshal(pack{SchemaVersion: 1, Version: "test.1", Rules: []rule{r}})
+			if err != nil {
+				t.Fatal(err)
+			}
+			_, err = Load(data)
+			if (err == nil) != (state == "valid") {
+				t.Fatalf("unexpected rule validation: %v", err)
+			}
+		})
+	}
+}
+
+func TestBuiltinNewCachesKeepNarrowScopesAndProvenance(t *testing.T) {
+	set, err := Builtin()
+	if err != nil {
+		t.Fatal(err)
+	}
+	scopes, err := set.Cleanup("/Users/demo", "deep", 90)
+	if err != nil {
+		t.Fatal(err)
+	}
+	found := false
+	for _, s := range scopes {
+		if s.ID == "developer.npx-cache" {
+			found = true
+			if s.Root != "/Users/demo/.npm/_npx" || !s.Idle || !slices.Contains(s.Processes, "node") || s.MinAgeDays != 90 {
+				t.Fatalf("unsafe npx scope: %+v", s)
+			}
+		}
+		if strings.Contains(s.ID, "uv-cache") {
+			t.Fatalf("uv cache still removable: %+v", s)
+		}
+	}
+	if !found {
+		t.Fatal("missing npx cache")
+	}
+	for _, mode := range []string{"smart", "deep", "uninstall"} {
+		items, err := set.Protected("/Users/demo", mode)
+		if err != nil {
+			t.Fatal(err)
+		}
+		paths := map[string]bool{}
+		for _, p := range items {
+			paths[p.Path] = true
+		}
+		for _, path := range []string{"/Users/demo/.cache/uv", "/Users/demo/Library/Caches/uv"} {
+			if !paths[path] {
+				t.Fatalf("%s does not preserve %s", mode, path)
+			}
+		}
+	}
+	for _, p := range set.Projects("deep") {
+		switch p.Artifact {
+		case ".ruff_cache", ".parcel-cache", ".svelte-kit":
+			if !p.Idle || len(p.Processes) == 0 || len(p.Markers) == 0 || len(p.Contains) == 0 {
+				t.Fatalf("new cache lost semantic/owner/open-file evidence: %+v", p)
+			}
+		}
+	}
+}
+
+func TestBuiltinMoleAlignedPythonCachesHaveOwnerGuardsAndKeepVirtualenvs(t *testing.T) {
+	set, err := Builtin()
+	if err != nil {
+		t.Fatal(err)
+	}
+	scopes, err := set.Cleanup("/Users/demo", "deep", 7)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := map[string][]string{
+		"developer.poetry-artifacts.xdg":   {"poetry", "python", "python3"},
+		"developer.poetry-packages.xdg":    {"poetry", "python", "python3"},
+		"developer.poetry-artifacts.macos": {"poetry", "python", "python3"},
+		"developer.poetry-packages.macos":  {"poetry", "python", "python3"},
+		"developer.ruff-cache":             {"ruff", "ruff-lsp"},
+		"developer.mypy-cache":             {"mypy", "dmypy", "python", "python3"},
+	}
+	for _, scope := range scopes {
+		if owners, ok := want[scope.ID]; ok {
+			delete(want, scope.ID)
+			if !slices.Equal(scope.Processes, owners) || scope.MinAgeDays != 7 {
+				t.Fatalf("Mole-aligned cache lost its owner or age guard: %+v", scope)
+			}
+		}
+	}
+	if len(want) != 0 {
+		t.Fatalf("missing Mole-aligned Python cache rules: %v", want)
+	}
+	for _, mode := range []string{"smart", "deep"} {
+		preserved, err := set.Protected("/Users/demo", mode)
+		if err != nil {
+			t.Fatal(err)
+		}
+		paths := make(map[string]bool, len(preserved))
+		for _, item := range preserved {
+			paths[item.Path] = true
+		}
+		for _, path := range []string{
+			"/Users/demo/Library/Caches/pypoetry/virtualenvs",
+			"/Users/demo/.cache/pypoetry/virtualenvs",
+		} {
+			if !paths[path] {
+				t.Fatalf("%s does not preserve Poetry virtualenvs at %s", mode, path)
+			}
+		}
+	}
+}
+
+func TestProjectCachePacksCannotRemoveLiveUseGuards(t *testing.T) {
+	var p pack
+	if err := json.Unmarshal(builtin, &p); err != nil {
+		t.Fatal(err)
+	}
+	for _, r := range p.Rules {
+		if len(projectCacheOwners[r.Artifact]) == 0 {
+			continue
+		}
+		t.Run(r.Artifact, func(t *testing.T) {
+			for _, state := range []string{"valid", "no-open-check", "no-owner", "wrong-owner"} {
+				t.Run(state, func(t *testing.T) {
+					copyOf := r
+					switch state {
+					case "no-open-check":
+						copyOf.Idle = false
+					case "no-owner":
+						copyOf.Processes = nil
+					case "wrong-owner":
+						copyOf.Processes = []string{"unrelated"}
+					}
+					data, err := json.Marshal(pack{SchemaVersion: 1, Version: "test.safety", Rules: []rule{copyOf}})
+					if err != nil {
+						t.Fatal(err)
+					}
+					_, err = Load(data)
+					if (err == nil) != (state == "valid") {
+						t.Fatalf("unexpected live-use policy acceptance: %v", err)
+					}
+				})
+			}
+		})
+	}
+}

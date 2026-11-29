@@ -1,0 +1,64 @@
+// Package brand shares the lightweight Sweep mark between the UI and app icon.
+package brand
+
+// The mark is a tapered brush sweep on a graphite squircle: a soft green
+// glow sits behind the stroke, a lighter bristle stroke follows it and the
+// sweep throws off a sparkle and fading particles. Everything is vector
+// (gradients and opacity only, no filters) so it stays crisp from the 22px
+// sidebar lockup up to the 1024px app icon.
+const markDefs = `<defs>
+    <linearGradient id="sweep-bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#2E3236"/>
+      <stop offset="1" stop-color="#101113"/>
+    </linearGradient>
+    <radialGradient id="sweep-glow" cx="0.40" cy="0.62" r="0.62">
+      <stop offset="0" stop-color="#30D158" stop-opacity="0.34"/>
+      <stop offset="0.55" stop-color="#30D158" stop-opacity="0.08"/>
+      <stop offset="1" stop-color="#30D158" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="sweep-rim" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FFFFFF" stop-opacity="0.20"/>
+      <stop offset="0.35" stop-color="#FFFFFF" stop-opacity="0.04"/>
+      <stop offset="1" stop-color="#FFFFFF" stop-opacity="0.03"/>
+    </linearGradient>
+    <linearGradient id="sweep-stroke" x1="0.22" y1="0.78" x2="0.78" y2="0.26">
+      <stop offset="0" stop-color="#1BAE4B"/>
+      <stop offset="0.55" stop-color="#30D158"/>
+      <stop offset="1" stop-color="#B9F6D0"/>
+    </linearGradient>
+    <linearGradient id="sweep-bristle" x1="0.3" y1="0.85" x2="0.75" y2="0.45">
+      <stop offset="0" stop-color="#30D158" stop-opacity="0.75"/>
+      <stop offset="1" stop-color="#9BF0BC" stop-opacity="0.15"/>
+    </linearGradient>
+  </defs>`
+
+const markBody = `<rect x="0" y="0" width="1024" height="1024" rx="228" fill="url(#sweep-bg)"/>
+  <rect x="0" y="0" width="1024" height="1024" rx="228" fill="url(#sweep-glow)"/>
+  <rect x="5" y="5" width="1014" height="1014" rx="223" fill="none" stroke="url(#sweep-rim)" stroke-width="5"/>
+  <path d="M 388 820 Q 528 652 748 506 Q 556 676 428 846 A 24 24 0 0 1 388 820 Z" fill="url(#sweep-bristle)"/>
+  <path d="M 253 719 Q 410 470 770 300 Q 460 540 327 765 A 44 44 0 0 1 253 719 Z" fill="url(#sweep-stroke)"/>
+  <path d="M 812 168 C 819 226 832 239 890 246 C 832 253 819 266 812 324 C 805 266 792 253 734 246 C 792 239 805 226 812 168 Z" fill="#DDFBE8"/>
+  <circle cx="882" cy="362" r="17" fill="#30D158" opacity="0.92"/>
+  <circle cx="926" cy="418" r="10" fill="#30D158" opacity="0.55"/>
+  <circle cx="700" cy="206" r="11" fill="#7BE7A4" opacity="0.65"/>
+  <circle cx="642" cy="164" r="6" fill="#7BE7A4" opacity="0.32"/>`
+
+// LogoSVG is the shared Sweep artwork in a 1024 by 1024 coordinate space,
+// drawn edge to edge for in-app use.
+const LogoSVG = `<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  ` + markDefs + `
+  ` + markBody + `
+</svg>`
+
+// AppIconSVG places the same mark on the macOS icon grid: an 824px body
+// inset by 100px with a layered, filter-free contact shadow.
+const AppIconSVG = `<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  ` + markDefs + `
+  <rect x="76" y="110" width="872" height="872" rx="208" fill="#000000" opacity="0.018"/>
+  <rect x="84" y="112" width="856" height="856" rx="200" fill="#000000" opacity="0.028"/>
+  <rect x="92" y="114" width="840" height="840" rx="193" fill="#000000" opacity="0.045"/>
+  <rect x="100" y="116" width="824" height="824" rx="185" fill="#000000" opacity="0.08"/>
+  <g transform="translate(100 100) scale(0.8046875)">
+  ` + markBody + `
+  </g>
+</svg>`

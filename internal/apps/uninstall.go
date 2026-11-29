@@ -1,0 +1,304 @@
+package apps
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
+	"strings"
+	"sync"
+	"sync/atomic"
+
+	"github.com/amlun/sweep/internal/rules"
+	"github.com/amlun/sweep/internal/scan"
+)
+
+// Target is an individually reviewable part of an application uninstall.
+type Target struct {
+	Entry              scan.Entry
+	Selected, Personal bool
+	Protected          bool
+}
+type Group struct {
+	Application scan.Entry
+	BundleID    string
+	Targets     []Target
+	Warnings    []string
+}
+type Plan struct {
+	Groups []Group
+	roots  []string
+}
+type Outcome struct {
+	RemovedApps []string
+	Moved       int
+	Bytes       int64
+	Failed      []string
+	Unprocessed int
+	Canceled    bool
+}
+
+// Prepare recaptures applications, derives exact identifier-based paths and
+// never accepts cached deletion snapshots or fuzzy name matches.
+func Prepare(ctx context.Context, home string, selected []scan.Entry) (Plan, error) {
+	return prepare(ctx, home, selected, []string{"/Applications", filepath.Join(home, "Applications")})
+}
+
+// PrepareWithRules pins the same active rules as cleanup scans for this plan.
+func PrepareWithRules(ctx context.Context, home string, selected []scan.Entry, set *rules.Set, protected []string) (Plan, error) {
+	return prepareWithRules(ctx, home, selected, []string{"/Applications", filepath.Join(home, "Applications")}, set, protected)
+}
+
+func prepare(ctx context.Context, home string, selected []scan.Entry, roots []string) (Plan, error) {
+	set, err := rules.Builtin()
+	if err != nil {
+		return Plan{}, err
+	}
+	return prepareWithRules(ctx, home, selected, roots, set, nil)
+}
+
+func prepareWithRules(ctx context.Context, home string, selected []scan.Entry, roots []string, set *rules.Set, protected []string) (Plan, error) {
+	plan := Plan{roots: append([]string(nil), roots...)}
+	if set == nil {
+		return plan, errors.New("缺少规则快照")
+	}
+	preserved, err := set.Protected(home, "uninstall")
+	if err != nil {
+		return plan, err
+	}
+	owners, ownershipErr := installedOwners(ctx, roots)
+	seen := make(map[string]bool)
+	for _, cached := range selected {
+		if ctx.Err() != nil {
+			return plan, ctx.Err()
+		}
+		if seen[cached.Path] {
+			continue
+		}
+		seen[cached.Path] = true
+		root, allowed := scan.ApplicationRoot(cached.Path, roots)
+		if !allowed {
+			return plan, errors.New("应用不在允许的安装目录中")
+		}
+		app, err := scan.Capture(ctx, root, cached.Path, "应用程序")
+		if err != nil {
+			return plan, fmt.Errorf("%s：%w", cached.Name, err)
+		}
+		if !app.Directory {
+			return plan, errors.New("应用包已变化，请刷新列表")
+		}
+		m, metaErr := readMetadata(ctx, app.Path)
+		if cached.BundleID != "" && (metaErr != nil || m.ID != cached.BundleID) {
+			return plan, errors.New("应用标识已变化，请刷新列表")
+		}
+		if strings.HasPrefix(strings.ToLower(m.ID), "com.apple.") || m.ID == "app.amlun.sweep" {
+			return plan, errors.New("不支持卸载系统应用或 Sweep 自身")
+		}
+		if scan.IsProtected(app.Path, protected) {
+			return plan, fmt.Errorf("%s 已受保护", app.Name)
+		}
+		if executable, err := os.Executable(); err == nil {
+			executable, _ = filepath.EvalSymlinks(executable)
+			if strings.HasPrefix(executable, app.Path+string(filepath.Separator)) {
+				return plan, errors.New("不能卸载当前运行的 Sweep")
+			}
+		}
+		app.Name = strings.TrimSuffix(cached.Name, ".app")
+		app.BundleID = m.ID
+		app.Version = m.Version
+		if m.Name != "" {
+			app.Name = m.Name
+		}
+		group := Group{Application: app, BundleID: m.ID, Targets: []Target{{Entry: app, Selected: true}}}
+		if metaErr != nil {
+			group.Warnings = append(group.Warnings, "无法读取应用标识，仅处理应用本体")
+		} else if ownershipErr != nil {
+			group.Warnings = append(group.Warnings, "无法完整确认应用归属，保留关联文件："+ownershipErr.Error())
+		} else if len(owners[m.ID]) != 1 || owners[m.ID][0] != app.Path {
+			group.Warnings = append(group.Warnings, "发现相同标识的其他应用，保留关联文件")
+		} else {
+			related, err := set.Uninstall(home, m.ID)
+			if err != nil {
+				return plan, err
+			}
+			for _, rule := range related {
+				if _, err := os.Lstat(rule.Path); errors.Is(err, os.ErrNotExist) {
+					continue
+				}
+				kept := false
+				for _, item := range preserved {
+					if scan.IsProtected(rule.Path, []string{item.Path}) {
+						group.Warnings = append(group.Warnings, item.Reason)
+						kept = true
+						break
+					}
+				}
+				if kept {
+					continue
+				}
+				target, err := scan.CaptureRelated(ctx, rule, set.Version())
+				if err != nil {
+					group.Warnings = append(group.Warnings, fmt.Sprintf("%s：%v", rule.Category, err))
+					continue
+				}
+				target = scan.BindUserProtection(target, protected)
+				userProtected := scan.IsProtected(target.Path, protected)
+				if userProtected {
+					target.Category += " · 已保护"
+				}
+				group.Targets = append(group.Targets, Target{Entry: target, Selected: !rule.Personal && !userProtected, Personal: rule.Personal, Protected: userProtected})
+			}
+		}
+		// System-wide services require a vendor-specific workflow. Never remove
+		// them or execute an untrusted uninstaller automatically.
+		for _, dir := range []string{"/Library/LaunchAgents", "/Library/LaunchDaemons"} {
+			if m.ID != "" {
+				if _, err := os.Lstat(filepath.Join(dir, m.ID+".plist")); err == nil {
+					group.Warnings = append(group.Warnings, "检测到系统级启动配置，请同时使用厂商卸载器")
+				}
+			}
+		}
+		plan.Groups = append(plan.Groups, group)
+	}
+	return plan, nil
+}
+
+func installedOwners(ctx context.Context, roots []string) (map[string][]string, error) {
+	var paths []string
+	if err := scan.WalkApplications(ctx, roots, func(_, path string) error {
+		paths = append(paths, path)
+		return nil
+	}); err != nil {
+		return nil, err
+	}
+	ids := make([]string, len(paths))
+	errs := make([]error, len(paths))
+	if len(paths) > 0 {
+		var cursor atomic.Int64
+		var wg sync.WaitGroup
+		workers := min(metadataWorkers, len(paths))
+		wg.Add(workers)
+		for range workers {
+			go func() {
+				defer wg.Done()
+				for {
+					i := int(cursor.Add(1) - 1)
+					if i >= len(paths) || ctx.Err() != nil {
+						return
+					}
+					m, err := readMetadata(ctx, paths[i])
+					ids[i], errs[i] = m.ID, err
+				}
+			}()
+		}
+		wg.Wait()
+	}
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	owners := make(map[string][]string)
+	for i, id := range ids {
+		if errs[i] != nil {
+			return nil, fmt.Errorf("%s：%w", paths[i], errs[i])
+		}
+		if id != "" {
+			owners[id] = append(owners[id], paths[i])
+		}
+	}
+	return owners, nil
+}
+
+func hasRunningBundle(output, bundle string) bool {
+	cleaned := filepath.Clean(bundle)
+	if cleaned == "" || cleaned == "." || cleaned == string(filepath.Separator) {
+		return false
+	}
+	prefix := cleaned + string(filepath.Separator)
+	for _, line := range strings.Split(output, "\n") {
+		if strings.HasPrefix(strings.TrimSpace(line), prefix) {
+			return true
+		}
+	}
+	return false
+}
+
+// Execute applies only checked targets from a reviewed plan. The application
+// bundle must remain selected. A failed/stale bundle blocks its related files.
+func Execute(ctx context.Context, plan Plan, trash func(string) error, running func(string) (bool, error)) Outcome {
+	var out Outcome
+	checkOwnership := false
+	for _, group := range plan.Groups {
+		for i, target := range group.Targets {
+			if target.Selected && !target.Protected {
+				out.Unprocessed++
+				checkOwnership = checkOwnership || i > 0
+			}
+		}
+	}
+	var owners map[string][]string
+	var ownershipErr error
+	if checkOwnership {
+		// A new installation may have appeared while the review was open.
+		owners, ownershipErr = installedOwners(ctx, plan.roots)
+	}
+	for _, group := range plan.Groups {
+		if err := ctx.Err(); err != nil {
+			out.Failed = append(out.Failed, group.Application.Name+"："+err.Error())
+			break
+		}
+		if len(group.Targets) == 0 || !group.Targets[0].Selected {
+			out.Failed = append(out.Failed, group.Application.Name+"：未选择应用本体")
+			continue
+		}
+		if err := scan.Revalidate(ctx, group.Application); err != nil {
+			out.Failed = append(out.Failed, group.Application.Name+"："+err.Error())
+			continue
+		}
+		if running != nil {
+			on, err := running(group.Application.Path)
+			if err != nil || on {
+				message := "请先退出应用"
+				if err != nil {
+					message = "无法确认应用运行状态：" + err.Error()
+				}
+				out.Failed = append(out.Failed, group.Application.Name+"："+message)
+				continue
+			}
+		}
+		// Move the app first. If it cannot be moved, none of its data is touched.
+		r := scan.Recycle(ctx, []scan.Entry{group.Application}, trash)
+		out.Moved += r.Moved
+		out.Bytes += r.Bytes
+		out.Failed = append(out.Failed, r.Failed...)
+		if r.Moved == 0 {
+			continue
+		}
+		out.RemovedApps = append(out.RemovedApps, group.Application.Path)
+		shared := ownershipErr != nil || len(owners[group.BundleID]) != 1 || owners[group.BundleID][0] != group.Application.Path
+		warnedShared := false
+		for _, target := range group.Targets[1:] {
+			if !target.Selected || target.Protected {
+				continue
+			}
+			if shared {
+				if !warnedShared {
+					out.Failed = append(out.Failed, group.Application.Name+"：应用归属已变化或无法确认，关联文件已保留")
+					warnedShared = true
+				}
+				continue
+			}
+			if err := ctx.Err(); err != nil {
+				out.Failed = append(out.Failed, target.Entry.Path+"："+err.Error())
+				break
+			}
+			r = scan.Recycle(ctx, []scan.Entry{target.Entry}, trash)
+			out.Moved += r.Moved
+			out.Bytes += r.Bytes
+			out.Failed = append(out.Failed, r.Failed...)
+		}
+	}
+	out.Unprocessed -= out.Moved
+	out.Canceled = ctx.Err() != nil && out.Unprocessed > 0
+	return out
+}

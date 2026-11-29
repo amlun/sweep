@@ -1,0 +1,130 @@
+package scan
+
+import (
+	"context"
+	"fmt"
+	"regexp"
+	"strings"
+	"sync/atomic"
+	"testing"
+)
+
+func TestAppBundlePathKeepsAbsoluteOutermostBundle(t *testing.T) {
+	for in, want := range map[string]string{
+		"/Applications/Late Editor.app/Contents/MacOS/Late Editor":                      "/Applications/Late Editor.app",
+		"/Applications/Editor.app/Contents/Frameworks/Helper.app/Contents/MacOS/Helper": "/Applications/Editor.app",
+		"/System/Library/CoreServices/Finder.app/Contents/MacOS/Finder":                 "/System/Library/CoreServices/Finder.app",
+		"/usr/libexec/logd": "",
+		"Applications/Relative.app/Contents/MacOS/Relative": "",
+	} {
+		if got := appBundlePath(in); got != want {
+			t.Fatalf("appBundlePath(%q) = %q, want %q", in, got, want)
+		}
+	}
+}
+
+func TestRunningBundleIDsPreferUserApplicationsWithinBound(t *testing.T) {
+	var lines []string
+	for i := range 100 {
+		lines = append(lines, fmt.Sprintf("/System/Library/CoreServices/Agent%d.app/Contents/MacOS/Agent%d", i, i))
+	}
+	lines = append(lines, "/Applications/Editor.app/Contents/MacOS/Editor", "/Applications/Editor.app/Contents/Frameworks/Helper.app/Contents/MacOS/Helper", "/usr/libexec/logd")
+	var calls atomic.Int32
+	read := func(_ context.Context, bundle string) (string, bool) {
+		calls.Add(1)
+		return "com.example." + strings.TrimSuffix(bundle[strings.LastIndex(bundle, "/")+1:], ".app"), true
+	}
+	ids, known := runningBundleIDs(context.Background(), lines, read)
+	if _, ok := ids["com.example.Editor"]; !ok || !known || len(ids) != 101 || calls.Load() != 101 {
+		t.Fatalf("late application missing or bundles read twice: known=%v ids=%d calls=%d", known, len(ids), calls.Load())
+	}
+	for i := range maxRunningBundles {
+		lines = append(lines, fmt.Sprintf("/System/Library/CoreServices/Late%d.app/Contents/MacOS/Late", i))
+	}
+	lines = append(lines, "/Applications/Late Editor.app/Contents/MacOS/Late Editor")
+	ids, known = runningBundleIDs(context.Background(), lines, read)
+	if _, ok := ids["com.example.Late Editor"]; !ok || known || len(ids) != maxRunningBundles {
+		t.Fatalf("user application lost to system agents over the bound: known=%v ids=%d", known, len(ids))
+	}
+}
+
+func TestRunningBundleIDsReportsUnreadableApplications(t *testing.T) {
+	lines := []string{"/Applications/Editor.app/Contents/MacOS/Editor", "/Applications/Missing.app/Contents/MacOS/Missing"}
+	ids, known := runningBundleIDs(context.Background(), lines, func(_ context.Context, bundle string) (string, bool) {
+		if strings.Contains(bundle, "Missing") {
+			return "", false
+		}
+		return "com.example.editor", true
+	})
+	if _, ok := ids["com.example.editor"]; !ok || known {
+		t.Fatalf("partial bundle metadata was treated as complete: ids=%v known=%v", ids, known)
+	}
+	lookup := &bundleLookup{fn: func(context.Context) (map[string]struct{}, bool, error) { return ids, known, nil }}
+	if held, _, err := holdBundle(context.Background(), lookup, "com.example.editor"); err != nil || !held {
+		t.Fatalf("a known running app was lost in a partial list: held=%v err=%v", held, err)
+	}
+}
+
+func TestRunningBundleIDsReportsCanceledCollection(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	if ids, known := runningBundleIDs(ctx, []string{"/Applications/Editor.app/Contents/MacOS/Editor"}, func(context.Context, string) (string, bool) {
+		t.Fatal("read metadata after cancellation")
+		return "", false
+	}); known || len(ids) != 0 {
+		t.Fatalf("canceled collection established completeness: ids=%v known=%v", ids, known)
+	}
+}
+
+func TestProcessPatternMatchesScriptedToolsByArgument(t *testing.T) {
+	cases := []struct {
+		names []string
+		args  string
+		want  bool
+	}{
+		{[]string{"pip", "pip3"}, "/opt/homebrew/Cellar/python@3.12/Frameworks/Python.framework/Versions/3.12/Resources/Python.app/Contents/MacOS/Python /opt/homebrew/bin/pip3 install requests", true},
+		{[]string{"pip", "pip3"}, "python3 -m pip download x", true},
+		{[]string{"npm"}, "npm install", true},
+		{[]string{"npm"}, "node /usr/local/bin/npm ci", true},
+		{[]string{"yarn"}, "node /usr/local/bin/yarn add left-pad", true},
+		{[]string{"brew", "brew.rb"}, "/opt/homebrew/Library/Homebrew/vendor/portable-ruby/current/bin/ruby -W1 --disable=gems,rubyopt /opt/homebrew/Library/Homebrew/brew.rb fetch wget", true},
+		{[]string{"gradle", "org.gradle.launcher.daemon.bootstrap.GradleDaemon"}, "/usr/bin/java -Xmx512m -cp /Users/u/.gradle/wrapper/dists/gradle-8.5/lib/gradle-launcher-8.5.jar org.gradle.launcher.daemon.bootstrap.GradleDaemon 8.5", true},
+		{[]string{"go"}, "/usr/local/go/bin/go build ./...", true},
+		{[]string{"python3"}, "/usr/local/bin/python3.13 -m pytest", true},
+		{[]string{"python3"}, "python3.14 -m mypy", true},
+		{[]string{"python3"}, "python3 -m pytest", true},
+		{[]string{"python", "python3"}, "/Frameworks/Python.framework/Versions/3.13/Python script.py", true},
+		{[]string{"python", "python3"}, "/bin/PythonHelper script.py", false},
+		{[]string{"python3"}, "python3.13-config --includes", false},
+		{[]string{"python3"}, "python3.13foo -m pytest", false},
+		{[]string{"python3"}, "notpython3.13 -m pytest", false},
+		{[]string{"go"}, "vim main.go", false},
+		{[]string{"go"}, "/usr/local/bin/gopls serve", false},
+		{[]string{"brew", "brew.rb"}, "/usr/bin/ruby /tmp/brewXrb", false},
+	}
+	for _, c := range cases {
+		re, err := regexp.Compile(processPattern(c.names))
+		if err != nil {
+			t.Fatalf("%v: %v", c.names, err)
+		}
+		if got := re.MatchString(c.args); got != c.want {
+			t.Fatalf("%v against %q = %v, want %v", c.names, c.args, got, c.want)
+		}
+	}
+}
+
+func TestAppBundlePathPreservesCaseAndComponentBoundaries(t *testing.T) {
+	for input, want := range map[string]string{
+		"/Applications/Editor.APP/Contents/MacOS/Editor":                             "/Applications/Editor.APP",
+		"/Applications/编辑器.App/Contents/Frameworks/Helper.app/Contents/MacOS/Helper": "/Applications/编辑器.App",
+		"/Applications/Editor.application/Helper.APP/Contents/MacOS/Helper":          "/Applications/Editor.application/Helper.APP",
+		"/Applications/Editor.application/Contents/MacOS/Editor":                     "",
+		"/Applications/Editor.APP":                                                   "/Applications/Editor.APP",
+		"Applications/Relative.APP/Contents/MacOS/Relative":                          "",
+		"/usr/libexec/logd": "",
+	} {
+		if got := appBundlePath(input); got != want {
+			t.Fatalf("appBundlePath(%q) = %q, want %q", input, got, want)
+		}
+	}
+}

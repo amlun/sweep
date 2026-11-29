@@ -1,0 +1,26 @@
+.PHONY: dev test check build release benchmark snapshots icon
+
+dev:
+	go tool mygo dev
+
+test:
+	go test -race -count=1 ./...
+
+check:
+	go vet ./...
+	@test -z "$$(gofmt -l main.go internal scripts/icon scripts/rules)"
+
+build:
+	CGO_ENABLED=0 go build -trimpath -tags mygo_noinspector,mygo_nodownload -ldflags="-s -w -X github.com/egoist/mygo.production=1 $(RULE_LDFLAGS)" -o build/sweep .
+
+release:
+	CGO_ENABLED=0 go tool mygo build -platform darwin/arm64 -skip-dmg -skip-notarize
+
+benchmark:
+	go test ./internal/scan -run '^$$' -bench . -benchmem
+
+snapshots:
+	SWEEP_SNAPSHOT_DIR="$(CURDIR)/build/previews" go test ./internal/ui -run TestDesignSnapshots -count=1
+
+icon:
+	go run ./scripts/icon

@@ -1,0 +1,57 @@
+name: CI
+
+on:
+  push:
+    branches: [dev, main]
+    paths-ignore:
+      - 'website/**'
+      - '**/*.md'
+      - '.github/workflows/website.yml'
+      - '.github/workflows/release.yml'
+  pull_request:
+    paths-ignore:
+      - 'website/**'
+      - '**/*.md'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  app:
+    name: Check, test and package (unsigned)
+    runs-on: macos-15
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Vet and format
+        run: make check
+
+      - name: Test
+        run: make test
+
+      - name: Package ad-hoc signed app
+        run: |
+          set -eu
+          make release
+          app=build/darwin-arm64/Sweep.app
+          test -d "$app"
+          codesign --verify --deep --strict "$app"
+          ditto -c -k --sequesterRsrc --keepParent "$app" "build/Sweep-darwin-arm64-${GITHUB_SHA::7}.zip"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Sweep-darwin-arm64-unsigned
+          path: build/Sweep-darwin-arm64-*.zip
+          if-no-files-found: error
+          retention-days: 14

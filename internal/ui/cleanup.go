@@ -1,0 +1,335 @@
+package ui
+
+import (
+	"fmt"
+	"slices"
+	"strings"
+
+	"github.com/amlun/sweep/internal/scan"
+	"github.com/amlun/sweep/internal/system"
+	"github.com/egoist/mygo"
+
+	native "github.com/egoist/mygo/ui"
+)
+
+type cleanupGroup struct {
+	category             string
+	indices              []int
+	bytes, selectedBytes int64
+	removable, selected  int
+}
+
+type cleanupRow struct {
+	group int
+	entry int // -1 is a group header
+}
+
+type cleanupReview struct {
+	dirty           bool
+	selectionDirty  bool
+	groups          []cleanupGroup
+	rows            []cleanupRow
+	expanded        map[string]bool
+	searchQuery     string
+	searchCollapsed map[string]bool
+	candidateBytes  int64
+	candidates      int
+	kept            int // listed only to explain why they stay, never selectable
+	hiddenSelected  int
+}
+
+func cleanupPage(p page) bool {
+	return p == page(scan.Smart) || p == page(scan.Deep)
+}
+
+// Review data is rebuilt only after results, filters or selection change.
+// File rows remain in a single virtual list, even for very large groups.
+func (d *pageData) prepareCleanup() {
+	r := &d.cleanup
+	if !r.dirty && r.groups != nil {
+		if r.selectionDirty {
+			d.cleanupSelection()
+		}
+		return
+	}
+	r.dirty = false
+	query := strings.TrimSpace(d.query)
+	if r.searchQuery != query {
+		r.searchQuery = query
+		clear(r.searchCollapsed)
+	}
+	r.groups = make([]cleanupGroup, 0)
+	r.candidateBytes, r.candidates, r.kept = 0, 0, 0
+	for _, e := range d.result.Entries {
+		if e.Removable {
+			r.candidates++
+			r.candidateBytes += e.Size
+		} else {
+			r.kept++
+		}
+	}
+	byCategory := make(map[string]int)
+	for _, i := range d.visible {
+		e := d.result.Entries[i]
+		category := e.Category
+		if category == "" {
+			category = "其他"
+		}
+		g, ok := byCategory[category]
+		if !ok {
+			g = len(r.groups)
+			byCategory[category] = g
+			r.groups = append(r.groups, cleanupGroup{category: category})
+		}
+		group := &r.groups[g]
+		group.indices = append(group.indices, i)
+		if e.Removable {
+			group.removable++
+			group.bytes += e.Size
+		}
+	}
+	order := []string{"应用缓存", "日志文件", "开发缓存", "构建产物", "安装包"}
+	slices.SortFunc(r.groups, func(a, b cleanupGroup) int {
+		rank := func(s string) int {
+			if i := slices.Index(order, s); i >= 0 {
+				return i
+			}
+			return len(order)
+		}
+		if diff := rank(a.category) - rank(b.category); diff != 0 {
+			return diff
+		}
+		return strings.Compare(a.category, b.category)
+	})
+	d.cleanupSelection()
+	d.cleanupRows()
+}
+
+func (d *pageData) cleanupSelection() {
+	r := &d.cleanup
+	r.selectionDirty = false
+	r.hiddenSelected = d.count
+	for g := range r.groups {
+		group := &r.groups[g]
+		group.selected, group.selectedBytes = 0, 0
+		for _, i := range group.indices {
+			if d.selected[i] {
+				group.selected++
+				group.selectedBytes += d.result.Entries[i].Size
+				r.hiddenSelected--
+			}
+		}
+	}
+}
+
+func (d *pageData) cleanupOpen(category string) bool {
+	if strings.TrimSpace(d.query) != "" {
+		return !d.cleanup.searchCollapsed[category]
+	}
+	return d.cleanup.expanded[category]
+}
+
+func (d *pageData) cleanupRows() {
+	// Allocate a fresh slice: the virtual list may still be building the
+	// previous rows in the pass that handled an expansion click.
+	rows := make([]cleanupRow, 0, len(d.cleanup.groups))
+	for g, group := range d.cleanup.groups {
+		rows = append(rows, cleanupRow{group: g, entry: -1})
+		if d.cleanupOpen(group.category) {
+			for _, i := range group.indices {
+				rows = append(rows, cleanupRow{group: g, entry: i})
+			}
+		}
+	}
+	d.cleanup.rows = rows
+}
+
+func keptLabel(label string, kept int) string {
+	if kept > 0 {
+		label += fmt.Sprintf(" · 保留 %d 项", kept)
+	}
+	return label
+}
+
+func (d *pageData) selectCleanupGroup(group cleanupGroup, on bool) {
+	for _, i := range group.indices {
+		if d.result.Entries[i].Removable {
+			d.selected[i] = on
+		}
+	}
+	d.recount()
+}
+
+func (a *app) cleanupToolbar(c *native.Context, d *pageData) {
+	d.prepareCleanup()
+	p := a.palette
+	native.Row(c).FillWidth().Height(76).Gap(20).AlignItems(native.Center).BorderWidth(1, 0, 1, 0).BorderColor(p.border).Children(func() {
+		native.Column(c).Gap(4).Children(func() {
+			native.Text(c, "可清理候选").FontSize(11).TextColor(p.muted)
+			numericTransition(c, native.Text(c, system.Bytes(d.cleanup.candidateBytes)).FontSize(24).Bold().TextColor(p.accent).Tooltip("逻辑大小；移入废纸篓后需清空才释放空间"))
+		})
+		native.Column(c).Grow(1).MinWidth(0).Gap(5).Children(func() {
+			label := keptLabel(fmt.Sprintf("可清理 %d 项", d.cleanup.candidates), d.cleanup.kept)
+			if strings.TrimSpace(d.query) != "" || d.category != "" {
+				label += fmt.Sprintf(" · 匹配 %d 项", len(d.visible))
+			}
+			native.Text(c, label).FillWidth().FontSize(11).TextColor(p.muted).MaxLines(2)
+			if d.count > 0 {
+				numericTransition(c, native.Text(c, "已选 "+system.Bytes(d.bytes)).FontSize(12).TextColor(p.accent))
+			}
+		})
+		if native.TextInput(c, &d.query).Placeholder("搜索名称或路径").Label("搜索扫描结果").Width(184).Height(30).Changed() {
+			d.filter()
+		}
+	})
+}
+
+func (a *app) cleanupList(c *native.Context, d *pageData) {
+	d.prepareCleanup()
+	rows, groups := d.cleanup.rows, d.cleanup.groups
+	if len(rows) == 0 {
+		native.Column(c).Grow(1).FillWidth().Center().Children(func() {
+			native.Text(c, "没有匹配项目").FontSize(13).TextColor(a.palette.muted)
+		})
+		return
+	}
+	d.list.Key = func(i int) any {
+		row := rows[i]
+		if row.entry < 0 {
+			return "group:" + groups[row.group].category
+		}
+		return "entry:" + d.result.Entries[row.entry].Path
+	}
+	native.List(c, &d.list, len(rows), func(i int) {
+		row := rows[i]
+		if row.entry < 0 {
+			a.cleanupGroupHeader(c, d, groups[row.group])
+		} else {
+			a.cleanupEntry(c, d, row.entry)
+		}
+	}).Grow(1).MinHeight(0).FillWidth()
+}
+
+func (a *app) cleanupGroupHeader(c *native.Context, d *pageData, group cleanupGroup) {
+	p := a.palette
+	state := native.CheckOff
+	if group.selected > 0 {
+		state = native.CheckMixed
+		if group.selected == group.removable {
+			state = native.CheckOn
+		}
+	}
+	open := d.cleanupOpen(group.category)
+	native.Row(c).Key("cleanup-group-"+group.category).FillWidth().MinHeight(70).Padding(8, 12).Gap(12).AlignItems(native.Center).BorderWidth(0, 0, 1, 0).BorderColor(p.border).Transition(colorTransition).Children(func() {
+		if native.CheckboxState(c.Key("group-select-"+group.category), &state, "").Label("选择分类 " + group.category).Disabled(a.busy || d.needsRescan() || group.removable == 0).Changed() {
+			d.selectCleanupGroup(group, state == native.CheckOn)
+		}
+		symbol := "folder"
+		switch group.category {
+		case "应用缓存":
+			symbol = "apps"
+		case "日志文件":
+			symbol = "file"
+		case "开发缓存", "构建产物":
+			symbol = "code"
+		case "安装包":
+			symbol = "package"
+		}
+		a.icon(c, symbol, 22, p.categoryColor(group.category))
+		b := native.ButtonBase(c.Key("group-open-" + group.category)).Grow(1).MinWidth(0).Height(54).Background(native.Transparent).Label("展开分类 " + group.category).Expanded(open)
+		b.Children(func() {
+			native.Row(c).FillWidth().Gap(12).AlignItems(native.Center).Children(func() {
+				native.Column(c).Grow(1).MinWidth(0).Gap(6).Children(func() {
+					native.Text(c, group.category).FontSize(14).Bold().MaxLines(1)
+					label := keptLabel(fmt.Sprintf("%d 项", group.removable), len(group.indices)-group.removable)
+					if group.removable == 0 {
+						label = fmt.Sprintf("保留 %d 项", len(group.indices))
+					}
+					if group.selected > 0 {
+						label += fmt.Sprintf(" · 已选 %d 项", group.selected)
+					}
+					native.Text(c, label).FontSize(11).TextColor(p.muted)
+				})
+				native.Column(c).AlignItems(native.End).Gap(6).Children(func() {
+					label := system.Bytes(group.bytes)
+					if group.selected > 0 {
+						label = system.Bytes(group.selectedBytes) + " / " + label
+					} else if group.removable == 0 {
+						label = "已保留"
+					}
+					native.Text(c, label).FontSize(13).Bold().Tooltip("已选容量 / 当前筛选候选容量")
+					label = "查看明细"
+					if open {
+						label = "收起明细"
+					}
+					native.Text(c, label).FontSize(10).TextColor(p.muted)
+				})
+				angle := float32(0)
+				if open {
+					angle = 90
+				}
+				arrow := native.Icon(c, icons["arrow"]).Size(13, 13).TextColor(p.muted)
+				if !c.Preferences().ReduceMotion {
+					angle = arrow.AnimateTo("expand-angle", angle, interactionAnimation)
+				}
+				arrow.Rotate(angle)
+			})
+		})
+		if b.Clicked() {
+			if strings.TrimSpace(d.query) != "" {
+				if d.cleanup.searchCollapsed == nil {
+					d.cleanup.searchCollapsed = make(map[string]bool)
+				}
+				d.cleanup.searchCollapsed[group.category] = open
+			} else {
+				if d.cleanup.expanded == nil {
+					d.cleanup.expanded = make(map[string]bool)
+				}
+				d.cleanup.expanded[group.category] = !open
+			}
+			d.cleanupRows()
+		}
+	})
+}
+
+func (a *app) cleanupEntry(c *native.Context, d *pageData, i int) {
+	e, p := d.result.Entries[i], a.palette
+	native.Row(c).Key("cleanup-entry-"+e.Path).FillWidth().MinHeight(66).Padding(10, 12, 10, 28).Gap(12).AlignItems(native.Center).BorderWidth(0, 0, 1, 0).BorderColor(p.border).Transition(colorTransition).Children(func() {
+		if e.Removable {
+			if native.Checkbox(c.Key("select-"+e.Path), &d.selected[i], "").Label("选择 " + e.Name).Disabled(a.busy || d.needsRescan()).Changed() {
+				d.recount()
+			}
+		}
+		symbol := "file"
+		if e.Directory {
+			symbol = "folder"
+		}
+		a.icon(c, symbol, 16, p.categoryColor(e.Category))
+		detail := e.Path
+		if e.Note != "" {
+			detail += "\n" + e.Note
+		}
+		if e.RuleName != "" {
+			detail += "\n来源：" + e.RuleName
+		}
+		// Kept entries are not measured as trees; their reason replaces the size.
+		secondary, size := displayPath(e.Path, a.home), system.Bytes(e.Size)
+		if !e.Removable {
+			size = "已保留"
+			if e.Note != "" {
+				secondary = e.Note
+			}
+		}
+		native.Column(c).Grow(1).MinWidth(0).Gap(4).Children(func() {
+			native.Text(c, e.Name).FillWidth().FontSize(13).MaxLines(1).Tooltip(detail)
+			native.Text(c, secondary).FillWidth().FontSize(11).TextColor(p.muted).MaxLines(1).TruncateMiddle().Tooltip(detail)
+			if e.Removable && e.Note != "" {
+				native.Text(c, e.Note).FillWidth().FontSize(11).TextColor(p.muted).MaxLines(2).Tooltip(detail)
+			}
+		})
+		native.Text(c, size).FontSize(12).TextColor(p.muted)
+		if native.Button(c.Key("reveal-"+e.Path), "显示").FontSize(11).Border(0, native.Transparent).Background(native.Transparent).Tooltip("在 Finder 中显示").Disabled(a.busy).Clicked() {
+			mygo.Shell.ShowItemInFolder(e.Path)
+		}
+	})
+}
