@@ -1,0 +1,167 @@
+package scan
+
+import (
+	"context"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/amlun/sweep/internal/rules"
+)
+
+func TestMoleAlignedCachesAreFoundWithoutScanningEditorState(t *testing.T) {
+	home := testDir(t)
+	fixtures := map[string]string{
+		".npm/_prebuilds/node-v115/package.node":                                                   "developer.npm-prebuilds",
+		".pyenv/cache/Python-3.12.0.tar.xz":                                                        "developer.pyenv-cache",
+		".cache/node/corepack/v1/pnpm.tgz":                                                         "developer.corepack-cache",
+		"Library/Developer/Xcode/Products/Debug/Sample.app/Contents/Info.plist":                    "developer.xcode-products",
+		"Library/Application Support/Code/Cache/Cache_Data/index":                                  "app.vscode.cache",
+		"Library/Application Support/Code/CachedData/renderer/data.bin":                            "app.vscode.cached-data",
+		"Library/Application Support/Code/CachedExtensionVSIXs/editor.vsix":                        "app.vscode.extension-downloads",
+		"Library/Application Support/Code/WebStorage/Profile 1/CacheStorage/index":                 "app.vscode.profile-cache-storage",
+		"Library/Application Support/Code/logs/window/exthost.log":                                 "app.vscode.logs",
+		"Library/Application Support/Cursor/Cache/Cache_Data/index":                                "app.cursor.cache",
+		"Library/Application Support/Cursor/CachedData/renderer/data.bin":                          "app.cursor.cached-data",
+		"Library/Application Support/Cursor/CachedExtensionVSIXs/editor.vsix":                      "app.cursor.extension-downloads",
+		"Library/Application Support/Cursor/Code Cache/js/index":                                   "app.cursor.code-cache",
+		"Library/Application Support/Cursor/GPUCache/data":                                         "app.cursor.gpu-cache",
+		"Library/Application Support/Cursor/DawnGraphiteCache/data":                                "app.cursor.dawn-graphite-cache",
+		"Library/Application Support/Cursor/DawnWebGPUCache/data":                                  "app.cursor.dawn-webgpu-cache",
+		"Library/Application Support/Cursor/WebStorage/Default/CacheStorage/index":                 "app.cursor.profile-cache-storage",
+		"Library/Application Support/Cursor/logs/window/main.log":                                  "app.cursor.logs",
+		"Library/Application Support/CodeBuddy CN/Cache/Cache_Data/index":                          "app.codebuddy-cn.cache",
+		"Library/Application Support/CodeBuddy CN/CachedData/renderer/data.bin":                    "app.codebuddy-cn.cached-data",
+		"Library/Application Support/CodeBuddy CN/CachedExtensionVSIXs/editor.vsix":                "app.codebuddy-cn.extension-downloads",
+		"Library/Application Support/CodeBuddy CN/Code Cache/js/index":                             "app.codebuddy-cn.code-cache",
+		"Library/Application Support/CodeBuddy CN/GPUCache/data":                                   "app.codebuddy-cn.gpu-cache",
+		"Library/Application Support/CodeBuddy CN/DawnGraphiteCache/data":                          "app.codebuddy-cn.dawn-graphite-cache",
+		"Library/Application Support/CodeBuddy CN/DawnWebGPUCache/data":                            "app.codebuddy-cn.dawn-webgpu-cache",
+		"Library/Application Support/CodeBuddy CN/logs/window/main.log":                            "app.codebuddy-cn.logs",
+		"Library/Application Support/Code/WebStorage/Profile 1/Local Storage/leveldb/000001.log":   "durable",
+		"Library/Application Support/Code/WebStorage/Profile 1/IndexedDB/https_example/000001.log": "durable",
+		"Library/Application Support/Cursor/WebStorage/Default/Local Storage/leveldb/000001.log":   "durable",
+		"Library/Application Support/Code/User/settings.json":                                      "durable",
+		"Library/Application Support/Code/workspaceStorage/workspace/state.vscdb":                  "durable",
+		"Library/Application Support/Cursor/User/globalStorage/state.vscdb":                        "durable",
+		"Library/Application Support/Cursor/workspaceStorage/workspace/state.vscdb":                "durable",
+		"Library/Application Support/CodeBuddy CN/User/settings.json":                              "durable",
+	}
+	for rel := range fixtures {
+		writeFile(t, filepath.Join(home, rel), "fixture")
+	}
+	outside := testDir(t)
+	writeFile(t, filepath.Join(outside, "index"), "outside cache")
+	if err := os.MkdirAll(filepath.Join(home, "Library/Application Support/Code/WebStorage"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(outside, filepath.Join(home, "Library/Application Support/Code/WebStorage/LinkedProfile")); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Join(home, "Library/Application Support/Cursor/WebStorage/LinkedProfile"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(outside, filepath.Join(home, "Library/Application Support/Cursor/WebStorage/LinkedProfile/CacheStorage")); err != nil {
+		t.Fatal(err)
+	}
+	ageTree(t, home)
+	closedFiles := func(context.Context, string) (bool, bool, error) { return false, true, nil }
+	r := Run(context.Background(), Options{Mode: Deep, Home: home, Process: idleOwners, OpenFile: closedFiles}, nil)
+	found := make(map[string]bool)
+	for _, entry := range r.Entries {
+		if entry.Removable {
+			found[entry.RuleID] = true
+		}
+		for _, durable := range []string{"/Code/User/", "/Code/workspaceStorage/", "/Cursor/User/", "/Cursor/workspaceStorage/", "/CodeBuddy CN/User/", "/WebStorage/LinkedProfile/", "/WebStorage/Profile 1/Local Storage/", "/WebStorage/Profile 1/IndexedDB/", "/WebStorage/Default/Local Storage/"} {
+			if strings.Contains(entry.Path, durable) {
+				t.Fatalf("durable editor state entered cleanup results: %+v", entry)
+			}
+		}
+	}
+	for _, ruleID := range fixtures {
+		if ruleID != "durable" && !found[ruleID] {
+			t.Errorf("Mole-aligned cache %s was not found: %+v", ruleID, r.Entries)
+		}
+	}
+	if r.Skipped != 0 {
+		t.Fatalf("unexpected incomplete cache scan: %+v", r)
+	}
+}
+
+func TestProfileCacheRevalidationRequiresExactCacheStorageDirectory(t *testing.T) {
+	home := testDir(t)
+	root := filepath.Join(home, "Library/Application Support/Code/WebStorage")
+	profile := filepath.Join(root, "Profile 1")
+	cache := filepath.Join(profile, "CacheStorage")
+	writeFile(t, filepath.Join(cache, "index"), "cache")
+	writeFile(t, filepath.Join(cache, "nested/CacheStorage/index"), "nested cache")
+	writeFile(t, filepath.Join(profile, "Local Storage/leveldb/000001.log"), "persistent")
+	for _, test := range []struct {
+		path  string
+		valid bool
+	}{
+		{cache, true},
+		{filepath.Join(cache, "nested/CacheStorage"), true},
+		{filepath.Join(profile, "Local Storage"), false},
+		{filepath.Join(profile, "Local Storage/CacheStorage"), false},
+	} {
+		if err := validateProfileCachePath(root, test.path); (err == nil) != test.valid {
+			t.Fatalf("unexpected validation for %s: %v", test.path, err)
+		}
+	}
+}
+
+func TestProfileCacheOwnerIsRecheckedBeforeRecycle(t *testing.T) {
+	set, err := rules.Load([]byte(`{"schemaVersion":1,"version":"test.profile-cache","rules":[{"id":"app.vscode.profile-cache-storage","name":"VS Code 配置缓存","kind":"cleanup","modes":["deep"],"target":{"base":"app_support_cache","path":"Code/WebStorage"},"category":"应用缓存","reason":"仅整理配置内缓存","processes":["Code","Electron"],"profileCache":true}]}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	home := testDir(t)
+	cache := filepath.Join(home, "Library/Application Support/Code/WebStorage/Profile 1/CacheStorage")
+	writeFile(t, filepath.Join(cache, "index"), "cache")
+	ageTree(t, cache)
+	calls := 0
+	probe := func(context.Context, []string) (bool, bool, error) {
+		calls++
+		return calls > 1, true, nil
+	}
+	r := Run(context.Background(), Options{Mode: Deep, Home: home, Rules: set, Process: probe}, nil)
+	if len(r.Entries) != 1 || !r.Entries[0].Removable || calls != 1 {
+		t.Fatalf("expected an idle profile cache candidate before the owner starts: calls=%d result=%+v", calls, r)
+	}
+	report := Recycle(context.Background(), r.Entries, func(string) error {
+		t.Fatal("profile cache was recycled after its owner started")
+		return nil
+	})
+	if report.Moved != 0 || len(report.Failed) != 1 || calls != 2 {
+		t.Fatalf("profile-cache owner state was not refreshed: calls=%d report=%+v", calls, report)
+	}
+}
+
+func TestEditorCacheOwnerIsRecheckedBeforeRecycle(t *testing.T) {
+	set, err := rules.Load([]byte(`{"schemaVersion":1,"version":"test.editor-cache","rules":[{"id":"app.vscode.cache","name":"VS Code 缓存","kind":"cleanup","modes":["deep"],"target":{"base":"app_support_cache","path":"Code/Cache"},"category":"应用缓存","reason":"可重新生成的编辑器缓存","processes":["Code","Electron"]}]}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	home := testDir(t)
+	cache := filepath.Join(home, "Library/Application Support/Code/Cache/Cache_Data")
+	writeFile(t, filepath.Join(cache, "index"), "cache")
+	ageTree(t, cache)
+	calls := 0
+	probe := func(context.Context, []string) (bool, bool, error) {
+		calls++
+		return calls > 1, true, nil
+	}
+	r := Run(context.Background(), Options{Mode: Deep, Home: home, Rules: set, Process: probe}, nil)
+	if len(r.Entries) != 1 || !r.Entries[0].Removable || calls != 1 {
+		t.Fatalf("expected an idle editor cache candidate before the owner starts: calls=%d result=%+v", calls, r)
+	}
+	report := Recycle(context.Background(), r.Entries, func(string) error {
+		t.Fatal("cache was recycled after its owner started")
+		return nil
+	})
+	if report.Moved != 0 || len(report.Failed) != 1 || calls != 2 {
+		t.Fatalf("owner state was not refreshed at the recycle boundary: calls=%d report=%+v", calls, report)
+	}
+}

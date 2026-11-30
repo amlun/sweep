@@ -82,6 +82,19 @@ func TestFileScansSkipCaseVariantAppBundles(t *testing.T) {
 	}
 }
 
+func TestDuplicateScanIncludesOrdinaryLibraryFoldersButProtectsUserLibrary(t *testing.T) {
+	home := testDir(t)
+	root := filepath.Join(home, "Documents")
+	writeFile(t, filepath.Join(root, "Library/copy.dat"), "same bytes")
+	writeFile(t, filepath.Join(root, "other.dat"), "same bytes")
+	writeFile(t, filepath.Join(home, "Library/private.dat"), "same bytes")
+	ageTree(t, home)
+	r := Run(context.Background(), Options{Mode: Duplicates, Home: home, Scope: home}, nil)
+	if len(r.Entries) != 1 || r.Entries[0].Path != filepath.Join(root, "other.dat") || r.Entries[0].Keep == nil || r.Entries[0].Keep.Path != filepath.Join(root, "Library/copy.dat") {
+		t.Fatalf("ordinary Library directory was not scanned or user Library leaked: %+v", r)
+	}
+}
+
 func TestProjectDiscoverySkipsCaseVariantAppBundles(t *testing.T) {
 	home := testDir(t)
 	root := filepath.Join(home, "Projects")

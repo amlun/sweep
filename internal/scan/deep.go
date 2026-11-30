@@ -108,7 +108,9 @@ func deepTree(ctx context.Context, root, path, category string, depth int, rootI
 		snap = treeSnapshot{size: fi.Size(), newest: fi.ModTime(), fingerprint: stamp(path, fi)}
 		tick(fi.Size())
 	} else if depth >= 2 {
-		snap, err = snapshot(ctx, path, tick, depth)
+		// Keep checking volume boundaries inside this subtree too. A mounted
+		// directory below a cache root must not be swept with its parent.
+		snap, err = snapshotOnDevice(ctx, path, tick, depth, rootInfo)
 	} else {
 		snap.newest = fi.ModTime()
 		snap.fingerprint = stamp(path, fi)

@@ -95,6 +95,12 @@ func scanRuleScopes(ctx context.Context, o Options, r *Result, tick func(int64),
 			}
 			continue
 		}
+		if scope.ProfileCache {
+			if err := scanProfileCaches(ctx, scope, options, r, tick, add); err != nil {
+				return err
+			}
+			continue
+		}
 		if len(scope.Processes) > 0 {
 			if _, err := os.Lstat(scope.Root); errors.Is(err, os.ErrNotExist) {
 				continue
@@ -116,6 +122,12 @@ func scanRuleScopes(ctx context.Context, o Options, r *Result, tick func(int64),
 				}
 				continue
 			}
+		}
+		if scope.Installers {
+			if err := scanInstallers(ctx, scope, options, r, tick, add); err != nil {
+				return err
+			}
+			continue
 		}
 		if o.Mode == Smart {
 			if err := scanChildren(ctx, scope.Root, scope.Category, false, options, r, tick, add); err != nil {
@@ -173,6 +185,11 @@ func scanRuleScopes(ctx context.Context, o Options, r *Result, tick func(int64),
 }
 
 func (p *cleanupPolicy) validate(ctx context.Context, e Entry, snap treeSnapshot, c *recycleChecks) error {
+	if p.scope.Installers {
+		if err := validateInstaller(ctx, p.scope.Root, e.Path, e.info); err != nil {
+			return err
+		}
+	}
 	if p.project != nil {
 		if err := p.project.validate(ctx, e.Path); err != nil {
 			return err
@@ -188,6 +205,11 @@ func (p *cleanupPolicy) validate(ctx context.Context, e Entry, snap treeSnapshot
 	}
 	if p.scope.Obsolete {
 		if err := validateObsoleteExtension(ctx, p.scope.Root, e.Path); err != nil {
+			return err
+		}
+	}
+	if p.scope.ProfileCache {
+		if err := validateProfileCachePath(p.scope.Root, e.Path); err != nil {
 			return err
 		}
 	}
@@ -213,7 +235,7 @@ func (p *cleanupPolicy) validate(ctx context.Context, e Entry, snap treeSnapshot
 	// Scan-time holds for running applications are rechecked here. Exact
 	// uninstall snapshots, editor extensions and project artifacts do not use
 	// their first path component as an application's bundle identifier.
-	if p.exact == "" && p.project == nil && !p.scope.Obsolete {
+	if p.exact == "" && p.project == nil && !p.scope.Obsolete && !p.scope.Installers {
 		if c.bundles == nil {
 			c.bundles = &bundleLookup{fn: p.bundles}
 		}
@@ -248,7 +270,7 @@ func (p *cleanupPolicy) validate(ctx context.Context, e Entry, snap treeSnapshot
 	if e.Root != p.scope.Root || e.RuleID != p.scope.ID || e.RuleVersion != p.version || !p.cutoff.IsZero() && snap.newest.After(p.cutoff) || p.exact != "" && e.Path != p.exact {
 		return errors.New("条目不再符合清理规则，请重新扫描")
 	}
-	if len(p.scope.Extensions) > 0 && (e.Directory || filepath.Dir(e.Path) != p.scope.Root || !slices.Contains(p.scope.Extensions, strings.ToLower(filepath.Ext(e.Path)))) {
+	if len(p.scope.Extensions) > 0 && (e.Directory || !p.scope.Installers && filepath.Dir(e.Path) != p.scope.Root || !slices.Contains(p.scope.Extensions, strings.ToLower(filepath.Ext(e.Path)))) {
 		return errors.New("文件类型不符合清理规则")
 	}
 	return nil
