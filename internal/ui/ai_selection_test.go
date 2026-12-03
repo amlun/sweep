@@ -61,23 +61,30 @@ func TestAIScannedSessionCanBeReviewedSelectedAndRecycled(t *testing.T) {
 	if d.result.Entries[i].AI.SessionID != "old-session" {
 		t.Fatal("recent session was offered for cleanup")
 	}
-	if err := v.Click("选择此项"); err != nil {
+	parent := d.result.Entries[d.ai.listEntries[0]]
+	if err := v.Click("打开 " + parent.Name); err != nil {
 		t.Fatal(err)
-	}
-	if d.count != 1 || !d.selected[i] {
-		t.Fatal("detail action did not select the scanned session")
-	}
-	if err := v.Click("取消选择此项"); err != nil {
-		t.Fatal(err)
-	}
-	if d.count != 0 {
-		t.Fatal("detail action did not deselect its item")
 	}
 	if err := v.Click(aiSelectionLabel(d.result.Entries[i])); err != nil {
 		t.Fatal(err)
 	}
 	if d.count != 1 || !d.selected[i] {
-		t.Fatal("list checkbox did not select the scanned session")
+		t.Fatal("folder detail did not select the scanned session")
+	}
+	if err := v.Click(aiSelectionLabel(d.result.Entries[i])); err != nil {
+		t.Fatal(err)
+	}
+	if d.count != 0 {
+		t.Fatal("folder detail did not deselect its session")
+	}
+	if err := v.Click(aiSelectionLabel(d.result.Entries[i])); err != nil {
+		t.Fatal(err)
+	}
+	if d.count != 1 || !d.selected[i] {
+		t.Fatal("folder child checkbox did not retain an explicit session selection")
+	}
+	if err := v.Click("返回 AI 与开发"); err != nil {
+		t.Fatal(err)
 	}
 	if err := v.Click("筛选清理状态"); err != nil {
 		t.Fatal(err)
@@ -115,6 +122,8 @@ func TestAIDetailSelectionRespectsWorkflowGuards(t *testing.T) {
 		t.Run(guard, func(t *testing.T) {
 			a, d := aiFixture()
 			d.ai.availability = "可清理"
+			d.ai.folderPath = d.result.Entries[0].Path
+			d.ai.folderTool = d.result.Entries[0].AI.Tool
 			d.filter()
 			switch guard {
 			case "busy":
@@ -127,7 +136,7 @@ func TestAIDetailSelectionRespectsWorkflowGuards(t *testing.T) {
 				a.configProblem = "fixture"
 			}
 			v := native.NewTester(a.view, 960, 680)
-			state, ok := v.Access("选择此项")
+			state, ok := v.Access(aiSelectionLabel(d.result.Entries[1]))
 			if !ok || !state.Disabled || d.count != 0 {
 				t.Fatal("detail selection bypassed a workflow guard")
 			}

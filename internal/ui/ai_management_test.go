@@ -47,6 +47,9 @@ func TestAIManagementRequiresExplicitSessionAndModelSelection(t *testing.T) {
 	d.ai.purpose = "会话历史"
 	d.filter()
 	v.Frame()
+	if err := v.Click("查看 会话记录"); err != nil {
+		t.Fatal(err)
+	}
 	if !v.HasText("至少保留 90 天，按会话与文件更新时间复核") || !v.HasText(d.result.Entries[3].AI.Impact) {
 		t.Fatal("session management hides retention or its consequence")
 	}
@@ -59,6 +62,9 @@ func TestAIManagementRequiresExplicitSessionAndModelSelection(t *testing.T) {
 	d.ai.purpose = "本地模型"
 	d.filter()
 	v.Frame()
+	if err := v.Click("查看 model.gguf"); err != nil {
+		t.Fatal(err)
+	}
 	if !v.HasText(d.result.Entries[4].AI.Impact) {
 		t.Fatal("model management hides its download consequence")
 	}
@@ -204,6 +210,12 @@ func TestOverviewAndManagementSnapshots(t *testing.T) {
 					d.filter()
 				}
 				v := native.NewTester(a.view, width, 680)
+				if state != "overview-current" {
+					e := d.result.Entries[d.ai.listEntries[0]]
+					if err := v.Click("查看 " + e.Name); err != nil {
+						t.Fatal(err)
+					}
+				}
 				controls := []string{"开始扫描", "AI 与开发快捷入口", "查看执行结果", "应用管理快捷入口", "空间分析快捷入口"}
 				if state != "overview-current" {
 					controls = []string{"选择可重建产物", "移入废纸篓…", "在 Finder 中显示"}
