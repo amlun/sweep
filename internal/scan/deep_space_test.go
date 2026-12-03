@@ -8,6 +8,8 @@ import (
 	"syscall"
 	"testing"
 	"time"
+
+	"github.com/amlun/sweep/internal/rules"
 )
 
 func ageTree(t *testing.T, path string) {
@@ -109,6 +111,31 @@ func TestDeepNamesMacOSDeveloperCaches(t *testing.T) {
 }
 
 func idleOwners(context.Context, []string) (bool, bool, error) { return false, true, nil }
+
+func TestDeepScanFindsOldNestedCacheBesideRecentData(t *testing.T) {
+	set, err := rules.Load([]byte(`{"schemaVersion":1,"version":"test.deep-depth","rules":[{"id":"fixture-cache","name":"测试缓存","kind":"cleanup","modes":["deep"],"target":{"base":"developer_cache","path":"fixture-cache"},"category":"开发缓存","reason":"可重新生成的缓存","processes":["fixture-cache"]}]}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	home := testDir(t)
+	root := filepath.Join(home, ".cache/fixture-cache")
+	old := filepath.Join(root, "compiler/v1/entries/obsolete")
+	writeFile(t, filepath.Join(old, "index"), "old generated cache")
+	recent := filepath.Join(root, "compiler/v1/entries/active.lock")
+	writeFile(t, recent, "recent cache data")
+	ageTree(t, root)
+	if err := os.Chtimes(recent, time.Now(), time.Now()); err != nil {
+		t.Fatal(err)
+	}
+
+	r := Run(context.Background(), Options{Mode: Deep, Home: home, Rules: set, Process: idleOwners}, nil)
+	if r.Skipped != 0 || len(r.Entries) != 1 || r.Entries[0].Path != old {
+		t.Fatalf("a recent sibling hid an old nested cache: %+v", r)
+	}
+	if err := Revalidate(context.Background(), r.Entries[0]); err != nil {
+		t.Fatalf("nested cache lost its removal checks: %v", err)
+	}
+}
 
 func TestRunningApplicationCacheIsKept(t *testing.T) {
 	home := testDir(t)

@@ -8,6 +8,10 @@ import (
 	"strings"
 )
 
+// Explore several levels before measuring a whole subtree. A fresh sibling
+// should not hide an older cache directory nested beside it.
+const maxCleanupCandidateDepth = 4
+
 // isCoveredByProtection reports whether path itself or an ancestor is protected.
 func isCoveredByProtection(path string, protected []string) bool {
 	for _, p := range protected {
@@ -107,7 +111,7 @@ func deepTree(ctx context.Context, root, path, category string, depth int, rootI
 		}
 		snap = treeSnapshot{size: fi.Size(), newest: fi.ModTime(), fingerprint: stamp(path, fi)}
 		tick(fi.Size())
-	} else if depth >= 2 {
+	} else if depth >= maxCleanupCandidateDepth {
 		// Keep checking volume boundaries inside this subtree too. A mounted
 		// directory below a cache root must not be swept with its parent.
 		snap, err = snapshotOnDevice(ctx, path, tick, depth, rootInfo)

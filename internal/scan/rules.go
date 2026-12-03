@@ -154,7 +154,9 @@ func scanRuleScopes(ctx context.Context, o Options, r *Result, tick func(int64),
 				if !de.IsDir() || validateNpxCache(ctx, path) != nil {
 					return nil
 				}
-				depth = 2
+				// The validated execution environment is the indivisible candidate;
+				// deeper cache traversal must never split its package metadata.
+				depth = maxCleanupCandidateDepth
 			}
 			if len(scope.Extensions) > 0 {
 				if de.IsDir() || !slices.Contains(scope.Extensions, strings.ToLower(filepath.Ext(de.Name()))) {
