@@ -55,12 +55,12 @@ func deepCandidate(ctx context.Context, root, path, category string, depth int, 
 		return nil
 	}
 	if err := securePath(path); err != nil {
-		r.warn(err.Error())
+		r.warnError(err)
 		return nil
 	}
 	rootInfo, err := os.Stat(root)
 	if err != nil {
-		r.warn(err.Error())
+		r.warnError(err)
 		return nil
 	}
 	_, entries, err := deepTree(ctx, root, path, category, depth, rootInfo, o, tick)
@@ -68,12 +68,12 @@ func deepCandidate(ctx context.Context, root, path, category string, depth int, 
 		if ctx.Err() != nil {
 			return ctx.Err()
 		}
-		r.warn(err.Error())
+		r.warnError(err)
 		return nil
 	}
 	for _, entry := range entries {
 		if err := securePath(entry.Path); err != nil {
-			r.warn(err.Error())
+			r.warnError(err)
 			continue
 		}
 		if err := add(entry); err != nil {
