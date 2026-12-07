@@ -1,0 +1,98 @@
+package scan
+
+import (
+	"context"
+	"errors"
+	"os"
+	"path/filepath"
+	"strings"
+
+	"github.com/amlun/sweep/internal/rules"
+)
+
+// Chromium maps each macOS profile to Library/Caches/Google/Chrome/<profile>.
+// Only its HTTP and code cache leaves are candidates. Offline storage and
+// unknown children never enter the snapshot or parent-promotion tree.
+func scanBrowserProfiles(ctx context.Context, scope rules.Cleanup, o Options, r *Result, tick func(int64), add func(Entry) error) error {
+	if err := securePath(scope.Root); err != nil {
+		if !errors.Is(err, os.ErrNotExist) {
+			r.warnError(err)
+		}
+		return nil
+	}
+	err := eachDir(ctx, scope.Root, func(profile os.DirEntry) error {
+		if !profile.IsDir() || !oneDirectoryName(profile.Name()) {
+			return nil
+		}
+		for _, leaf := range []string{"Cache", "Code Cache"} {
+			path := filepath.Join(scope.Root, profile.Name(), leaf)
+			info, err := os.Lstat(path)
+			if errors.Is(err, os.ErrNotExist) {
+				continue
+			} else if err != nil {
+				r.warnError(err)
+				continue
+			}
+			if !info.IsDir() || info.Mode()&os.ModeSymlink != 0 {
+				continue
+			}
+			if err := deepCandidate(ctx, scope.Root, path, scope.Category, 0, o, r, tick, add); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+	if ctx.Err() != nil || errors.Is(err, errLimit) {
+		return err
+	}
+	if err != nil {
+		r.warnError(err)
+	}
+	return nil
+}
+
+func validateBrowserCachePath(scope rules.Cleanup, path string) error {
+	if browserCacheMetadataFragment(scope, path) {
+		return errors.New("缓存索引和共享数据不能单独清理，已保留")
+	}
+	if !scope.BrowserProfiles {
+		return nil
+	}
+	rel, err := filepath.Rel(scope.Root, path)
+	if err != nil {
+		return err
+	}
+	parts := strings.Split(rel, string(filepath.Separator))
+	if len(parts) >= 2 && oneDirectoryName(parts[0]) && (parts[1] == "Cache" || parts[1] == "Code Cache") {
+		return nil
+	}
+	return errors.New("浏览器缓存路径已变化，已保留")
+}
+
+// Old index files, WebKit's salt/blobs and Chromium's shared block files can still
+// describe recent cache entries. Keep them when splitting a mixed-age cache.
+// They may be included in a parent candidate only if that entire tree is old.
+func browserCacheMetadataFragment(scope rules.Cleanup, path string) bool {
+	if !scope.BrowserCache {
+		return false
+	}
+	rel, err := filepath.Rel(scope.Root, path)
+	if err != nil {
+		return true
+	}
+	parts := strings.Split(rel, string(filepath.Separator))
+	if scope.BrowserProfiles && len(parts) >= 2 {
+		parts = parts[2:] // profile and Cache / Code Cache
+	}
+	for _, part := range parts {
+		name := strings.ToLower(part)
+		if strings.HasPrefix(name, "data_") {
+			return true
+		}
+		switch name {
+		case "index", "index-dir", "the-real-index", "salt", "blobs":
+			return true
+		}
+	}
+	return false
+}

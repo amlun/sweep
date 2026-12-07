@@ -78,6 +78,7 @@ const ProjectCategory = "构建产物"
 var bases = map[string]capability{
 	"user_caches":          {"Library/Caches", true, true, false},
 	"user_logs":            {"Library/Logs", true, true, false},
+	"browser_cache":        {"Library", true, false, false},
 	"derived_data":         {"Library/Developer/Xcode/DerivedData", true, false, false},
 	"developer_cache":      {".cache", true, false, false},
 	"npm":                  {".npm", true, false, false},
@@ -128,6 +129,14 @@ var appSupportCacheOwners = map[string][]string{
 var appSupportProfileCacheOwners = map[string][]string{
 	"Code/WebStorage":   {"Code", "Electron"},
 	"Cursor/WebStorage": {"Cursor", "Electron"},
+}
+
+// Browser data and caches often share a parent. Keep this capability limited
+// to known network/code cache layouts, never arbitrary Library or container data.
+var browserCacheOwners = map[string][]string{
+	"Caches/Google/Chrome":                                                {"Google Chrome", "Google Chrome Helper"},
+	"Caches/com.apple.Safari/WebKit/NetworkCache":                         {"Safari"},
+	"Containers/com.apple.Safari/Data/Library/Caches/WebKit/NetworkCache": {"Safari"},
 }
 
 // Load validates a rule pack without reading the filesystem or executing code.
@@ -224,6 +233,12 @@ func validate(r rule) error {
 		if strings.Contains(path, "{bundle_id}") && len(r.BundleIDs) == 0 {
 			return errors.New("application cleanup requires exact bundle ids")
 		}
+		if r.Target.Base == "browser_cache" {
+			owners, supported := browserCacheOwners[path]
+			if !supported || !slices.Equal(r.Processes, owners) || r.Category != "应用缓存" || !r.Idle || r.ProfileCache || r.Obsolete || r.Installers || len(r.Extensions) > 0 {
+				return errors.New("browser cleanup requires a known cache root, exact owners and open-file checks")
+			}
+		}
 		if (r.Target.Base == "developer_cache" || r.Target.Base == "npm") && path == "" {
 			return errors.New("developer cleanup must name a cache subdirectory")
 		}
@@ -257,7 +272,7 @@ func validate(r rule) error {
 				}
 			}
 		}
-		if r.Idle && r.Category != "下载文件" && r.Category != "日志文件" && !npxCache && !r.Installers {
+		if r.Idle && r.Category != "下载文件" && r.Category != "日志文件" && !npxCache && !r.Installers && r.Target.Base != "browser_cache" {
 			return errors.New("idle file checks are only for incomplete downloads, logs and npx execution caches")
 		}
 		if len(r.Extensions) > 12 || len(r.Extensions) > 0 && r.Target.Base != "downloads" && !r.Installers {
@@ -350,7 +365,9 @@ func validateProcesses(names []string) error {
 	}
 	seen := make(map[string]bool)
 	for _, name := range names {
-		if seen[name] || len(name) > 64 || !identifier(name) {
+		// Keep arbitrary commands invalid; these are known macOS executable names.
+		knownSpacedName := name == "Google Chrome" || name == "Google Chrome Helper"
+		if seen[name] || len(name) > 64 || !identifier(name) && !knownSpacedName {
 			return errors.New("owner process must be an executable name")
 		}
 		seen[name] = true
@@ -465,6 +482,8 @@ type Cleanup struct {
 	Idle                             bool
 	ProfileCache                     bool
 	Installers                       bool
+	BrowserCache                     bool
+	BrowserProfiles                  bool
 }
 
 func (s *Set) Cleanup(home, mode string, userDays int) ([]Cleanup, error) {
@@ -493,6 +512,7 @@ func (s *Set) Cleanup(home, mode string, userDays int) ([]Cleanup, error) {
 				ID: r.ID, Name: r.Name, Category: r.Category, Reason: r.Reason, Root: path,
 				MinAgeDays: max(r.MinAgeDays, userDays), Extensions: slices.Clone(r.Extensions),
 				Processes: slices.Clone(r.Processes), Obsolete: r.Obsolete, Idle: r.Idle, ProfileCache: r.ProfileCache, Installers: r.Installers,
+				BrowserCache: r.Target.Base == "browser_cache", BrowserProfiles: r.Target.Base == "browser_cache" && r.Target.Path == "Caches/Google/Chrome",
 			})
 		}
 	}

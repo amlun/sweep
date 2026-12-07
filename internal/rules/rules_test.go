@@ -120,6 +120,42 @@ func TestApplicationSupportCleanupAllowsOnlyKnownEditorCaches(t *testing.T) {
 	}
 }
 
+func TestBrowserRulesStayWithinKnownCaches(t *testing.T) {
+	base := rule{ID: "browser.test", Name: "浏览器缓存", Kind: "cleanup", Modes: []string{"smart", "deep"}, Target: target{"browser_cache", "Caches/Google/Chrome"}, Category: "应用缓存", Reason: "可重新下载的网页缓存", Processes: []string{"Google Chrome", "Google Chrome Helper"}, Idle: true}
+	for _, test := range []struct {
+		name  string
+		edit  func(*rule)
+		valid bool
+	}{
+		{"known-chrome", func(*rule) {}, true},
+		{"library-root", func(r *rule) { r.Target.Path = "" }, false},
+		{"chrome-profile-data", func(r *rule) { r.Target.Path = "Application Support/Google/Chrome" }, false},
+		{"chrome-fragment", func(r *rule) { r.Target.Path += "/Default" }, false},
+		{"safari-container", func(r *rule) { r.Target.Path = "Containers/com.apple.Safari" }, false},
+		{"safari-cache-storage", func(r *rule) { r.Target.Path = "Containers/com.apple.Safari/Data/Library/Caches/WebKit/CacheStorage" }, false},
+		{"missing-owner", func(r *rule) { r.Processes = nil }, false},
+		{"weakened-owner", func(r *rule) { r.Processes = []string{"Google Chrome"} }, false},
+		{"open-check-required", func(r *rule) { r.Idle = false }, false},
+		{"known-safari", func(r *rule) {
+			r.Target.Path = "Containers/com.apple.Safari/Data/Library/Caches/WebKit/NetworkCache"
+			r.Processes = []string{"Safari"}
+		}, true},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			r := base
+			test.edit(&r)
+			data, err := json.Marshal(pack{SchemaVersion: 1, Version: "test.browser", Rules: []rule{r}})
+			if err != nil {
+				t.Fatal(err)
+			}
+			_, err = Load(data)
+			if (err == nil) != test.valid {
+				t.Fatalf("unexpected validation: %v", err)
+			}
+		})
+	}
+}
+
 func TestProfileCacheRulesAreLimitedToKnownEditorRoots(t *testing.T) {
 	base := rule{ID: "editor.profile-cache", Name: "编辑器配置缓存", Kind: "cleanup", Modes: []string{"deep"}, Target: target{"app_support_cache", "Code/WebStorage"}, Category: "应用缓存", Reason: "仅整理配置内缓存", Processes: []string{"Code", "Electron"}, ProfileCache: true}
 	for _, test := range []struct {
@@ -252,7 +288,7 @@ func TestRuleResolutionIsImmutableAndBounded(t *testing.T) {
 		t.Fatal(err)
 	}
 	items, err := set.Cleanup("/Users/demo", "deep", 30)
-	if err != nil || len(items) != 55 {
+	if err != nil || len(items) != 58 {
 		t.Fatalf("unexpected cleanup rules: %+v %v", items, err)
 	}
 	roots := map[string]bool{}

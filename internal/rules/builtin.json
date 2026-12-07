@@ -1,9 +1,12 @@
 {
   "schemaVersion": 1,
-  "version": "2026.11.29.2",
+  "version": "2026.12.05.1",
   "rules": [
     {"id":"macos.user-caches","name":"用户应用缓存","kind":"cleanup","modes":["smart","deep"],"target":{"base":"user_caches","path":""},"category":"应用缓存","reason":"保留近期修改内容及应用专属保护项"},
     {"id":"macos.user-logs","name":"用户应用日志","kind":"cleanup","modes":["smart","deep"],"target":{"base":"user_logs","path":""},"category":"日志文件","reason":"仅整理超过保护期限、且没有被进程打开的日志","idleFile":true},
+    {"id":"browser.chrome-cache","name":"Chrome 网页缓存","kind":"cleanup","modes":["smart","deep"],"target":{"base":"browser_cache","path":"Caches/Google/Chrome"},"category":"应用缓存","reason":"各配置目录的网页和代码缓存，下次访问时重新下载或生成","processes":["Google Chrome","Google Chrome Helper"],"idleFile":true},
+    {"id":"browser.safari-cache","name":"Safari 网页缓存","kind":"cleanup","modes":["smart","deep"],"target":{"base":"browser_cache","path":"Caches/com.apple.Safari/WebKit/NetworkCache"},"category":"应用缓存","reason":"Safari 网络缓存，下次访问时重新下载","processes":["Safari"],"idleFile":true},
+    {"id":"browser.safari-sandbox-cache","name":"Safari 网页缓存","kind":"cleanup","modes":["smart","deep"],"target":{"base":"browser_cache","path":"Containers/com.apple.Safari/Data/Library/Caches/WebKit/NetworkCache"},"category":"应用缓存","reason":"Safari 沙盒中的网络缓存，下次访问时重新下载","processes":["Safari"],"idleFile":true},
     {"id":"developer.xcode-derived-data","name":"Xcode DerivedData","kind":"cleanup","modes":["smart","deep"],"target":{"base":"derived_data","path":""},"category":"开发缓存","reason":"Xcode 可重新生成的构建缓存","processes":["Xcode","xcodebuild"]},
     {"id":"developer.npm-cache","name":"npm 内容缓存","kind":"cleanup","modes":["deep"],"target":{"base":"npm","path":"_cacache"},"category":"开发缓存","reason":"npm 可重新下载的包缓存","processes":["npm"]},
     {"id":"developer.npm-logs","name":"npm 日志","kind":"cleanup","modes":["deep"],"target":{"base":"npm","path":"_logs"},"category":"开发缓存","reason":"超过保护期限的 npm 运行日志","processes":["npm"]},

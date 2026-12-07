@@ -148,6 +148,9 @@ func deepTree(ctx context.Context, root, path, category string, depth int, rootI
 		}
 	}
 	if snap.size > 0 && !IsProtected(path, o.ProtectedPaths) && !snap.newest.After(o.Now.AddDate(0, 0, -o.CacheDays)) {
+		if o.policy != nil && browserCacheMetadataFragment(o.policy.scope, path) {
+			return snap, entries, nil
+		}
 		if o.policy != nil && o.policy.idle {
 			busy, err := fileBusy(ctx, o.policy, o.openFiles, path)
 			if err != nil {

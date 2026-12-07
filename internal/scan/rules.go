@@ -129,7 +129,13 @@ func scanRuleScopes(ctx context.Context, o Options, r *Result, tick func(int64),
 			}
 			continue
 		}
-		if o.Mode == Smart {
+		if scope.BrowserProfiles {
+			if err := scanBrowserProfiles(ctx, scope, options, r, tick, add); err != nil {
+				return err
+			}
+			continue
+		}
+		if o.Mode == Smart && !scope.BrowserCache {
 			if err := scanChildren(ctx, scope.Root, scope.Category, false, options, r, tick, add); err != nil {
 				return err
 			}
@@ -187,6 +193,11 @@ func scanRuleScopes(ctx context.Context, o Options, r *Result, tick func(int64),
 }
 
 func (p *cleanupPolicy) validate(ctx context.Context, e Entry, snap treeSnapshot, c *recycleChecks) error {
+	if p.scope.BrowserCache {
+		if err := validateBrowserCachePath(p.scope, e.Path); err != nil {
+			return err
+		}
+	}
 	if p.scope.Installers {
 		if err := validateInstaller(ctx, p.scope.Root, e.Path, e.info); err != nil {
 			return err
