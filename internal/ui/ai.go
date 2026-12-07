@@ -585,11 +585,35 @@ func (a *app) aiEntryInfo(c *native.Context, e scan.Entry) {
 		if e.AI.Kind == scan.AISession {
 			a.aiDetailField(c, "会话保留", fmt.Sprintf("至少保留 %d 天，按会话与文件更新时间复核", max(90, a.config.CacheDays)))
 		}
+		if refs := e.AI.References; refs != nil {
+			status := "未完整确认；已确认大小仅为可核对的部分"
+			if refs.Complete {
+				status = "本地引用已确认（布局与文件大小）"
+			}
+			a.aiDetailField(c, "引用状态", status)
+			names := strings.Join(refs.Names, "、")
+			if names == "" {
+				names = "未找到已确认的引用名称"
+				if refs.Complete {
+					names = "未发现本地 refs 引用"
+				}
+			}
+			a.aiDetailField(c, "引用名称", names)
+			a.aiDetailField(c, "引用大小", system.Bytes(refs.ConfirmedBytes))
+			if refs.Shared {
+				a.aiDetailField(c, "共享数据", "共享数据保留；引用大小已计入上级，不计入可回收容量")
+			}
+			a.aiDetailField(c, "使用情况", "仅核对本地工具引用，外部项目使用情况未检查")
+		}
 		if !e.Modified.IsZero() {
 			a.aiDetailField(c, "最后修改", e.Modified.Local().Format("2006-01-02 15:04"))
 		}
 		if e.AI.Project != "" {
-			a.aiDetailField(c, "所属项目", displayPath(e.AI.Project, a.home))
+			label := "所属项目"
+			if e.AI.Kind == scan.AIModel {
+				label = "模型来源"
+			}
+			a.aiDetailField(c, label, displayPath(e.AI.Project, a.home))
 		}
 		a.aiDetailField(c, "路径", displayPath(e.Path, a.home))
 		if e.AI.Evidence != "" {

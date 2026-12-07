@@ -73,7 +73,7 @@ func validateBrowserCachePath(scope rules.Cleanup, path string) error {
 // describe recent cache entries. Keep them when splitting a mixed-age cache.
 // They may be included in a parent candidate only if that entire tree is old.
 func browserCacheMetadataFragment(scope rules.Cleanup, path string) bool {
-	if !scope.BrowserCache {
+	if !scope.BrowserCache && !scope.ChromiumCache {
 		return false
 	}
 	rel, err := filepath.Rel(scope.Root, path)
@@ -86,7 +86,7 @@ func browserCacheMetadataFragment(scope rules.Cleanup, path string) bool {
 	}
 	for _, part := range parts {
 		name := strings.ToLower(part)
-		if strings.HasPrefix(name, "data_") {
+		if strings.HasPrefix(name, "data_") || scope.ChromiumCache && strings.HasPrefix(name, "f_") {
 			return true
 		}
 		switch name {

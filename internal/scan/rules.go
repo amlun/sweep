@@ -135,6 +135,31 @@ func scanRuleScopes(ctx context.Context, o Options, r *Result, tick func(int64),
 			}
 			continue
 		}
+		if scope.ChromiumCache {
+			shared, err := chromiumSharedBlocks(ctx, scope.Root)
+			if errors.Is(err, os.ErrNotExist) {
+				continue
+			}
+			if err != nil {
+				if ctx.Err() != nil {
+					return ctx.Err()
+				}
+				r.warnError(err)
+				continue
+			}
+			if shared {
+				// Only this exact, engine-approved cache leaf may be recycled. A
+				// parent boundary keeps the usual strict descendant validation.
+				policy := *options.policy
+				policy.scope.Root = filepath.Dir(scope.Root)
+				policy.exact = scope.Root
+				options.policy = &policy
+				if err := deepCandidate(ctx, policy.scope.Root, scope.Root, scope.Category, maxCleanupCandidateDepth, options, r, tick, add); err != nil {
+					return err
+				}
+				continue
+			}
+		}
 		if o.Mode == Smart && !scope.BrowserCache {
 			if err := scanChildren(ctx, scope.Root, scope.Category, false, options, r, tick, add); err != nil {
 				return err
@@ -193,6 +218,9 @@ func scanRuleScopes(ctx context.Context, o Options, r *Result, tick func(int64),
 }
 
 func (p *cleanupPolicy) validate(ctx context.Context, e Entry, snap treeSnapshot, c *recycleChecks) error {
+	if err := validateCacheDependencies(ctx, p.scope, e.Path, e.Directory); err != nil {
+		return err
+	}
 	if p.scope.BrowserCache {
 		if err := validateBrowserCachePath(p.scope, e.Path); err != nil {
 			return err

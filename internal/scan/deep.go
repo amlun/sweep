@@ -118,7 +118,11 @@ func deepTree(ctx context.Context, root, path, category string, depth int, rootI
 	} else {
 		snap.newest = fi.ModTime()
 		snap.fingerprint = stamp(path, fi)
+		sharedBlocks := false
 		err = eachDir(ctx, path, func(de os.DirEntry) error {
+			if o.policy != nil && o.policy.scope.ChromiumCache && strings.HasPrefix(strings.ToLower(de.Name()), "data_") {
+				sharedBlocks = true
+			}
 			child, candidates, e := deepTree(ctx, root, filepath.Join(path, de.Name()), category, depth+1, rootInfo, o, tick)
 			if e != nil {
 				return e
@@ -134,6 +138,9 @@ func deepTree(ctx context.Context, root, path, category string, depth int, rootI
 			entries = append(entries, candidates[:min(room, len(candidates))]...)
 			return nil
 		})
+		if sharedBlocks {
+			entries = nil // A block-file store is one unit, including external f_* files.
+		}
 	}
 	if err != nil {
 		return snap, nil, err
@@ -150,6 +157,15 @@ func deepTree(ctx context.Context, root, path, category string, depth int, rootI
 	if snap.size > 0 && !IsProtected(path, o.ProtectedPaths) && !snap.newest.After(o.Now.AddDate(0, 0, -o.CacheDays)) {
 		if o.policy != nil && browserCacheMetadataFragment(o.policy.scope, path) {
 			return snap, entries, nil
+		}
+		if o.policy != nil && !fi.IsDir() {
+			held, err := cacheCompanionHold(ctx, o.policy.scope, path)
+			if err != nil {
+				return snap, nil, err
+			}
+			if held {
+				return snap, entries, nil
+			}
 		}
 		if o.policy != nil && o.policy.idle {
 			busy, err := fileBusy(ctx, o.policy, o.openFiles, path)

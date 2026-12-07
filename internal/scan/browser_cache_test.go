@@ -217,19 +217,16 @@ func TestBrowserCacheKeepsOldMetadataBesideRecentPayload(t *testing.T) {
 			}
 			opts := Options{Mode: mode, Home: home, Process: idleOwners, OpenFile: closedBrowserFiles, RunningBundles: closedBrowserBundles}
 			r := Run(context.Background(), opts, nil)
-			if len(r.Entries) != 2 || r.Skipped != 0 {
+			// Chromium block stores stay whole; only Safari's independent old
+			// record can be offered beside recent payloads.
+			if len(r.Entries) != 1 || r.Skipped != 0 {
 				t.Fatalf("metadata entered partial cleanup: %+v", r)
 			}
 			for _, e := range r.Entries {
-				if e.Name != "old-entry" {
+				if e.Name != "old-entry" || e.RuleID != "browser.safari-sandbox-cache" {
 					t.Fatalf("shared metadata was split from recent cache: %+v", e)
 				}
-				var paths []string
-				if e.RuleID == "browser.chrome-cache" {
-					paths = []string{filepath.Join(chrome, "index"), filepath.Join(chrome, "index-dir"), filepath.Join(chrome, "data_4")}
-				} else {
-					paths = []string{filepath.Join(safari, "salt"), filepath.Join(safari, "Blobs"), filepath.Join(safari, "Blobs/shared-payload")}
-				}
+				paths := []string{filepath.Join(safari, "salt"), filepath.Join(safari, "Blobs"), filepath.Join(safari, "Blobs/shared-payload")}
 				for _, path := range paths {
 					metadata, err := Capture(context.Background(), e.Root, path, e.Category)
 					if err != nil {

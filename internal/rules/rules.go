@@ -484,6 +484,7 @@ type Cleanup struct {
 	Installers                       bool
 	BrowserCache                     bool
 	BrowserProfiles                  bool
+	ChromiumCache                    bool
 }
 
 func (s *Set) Cleanup(home, mode string, userDays int) ([]Cleanup, error) {
@@ -511,12 +512,26 @@ func (s *Set) Cleanup(home, mode string, userDays int) ([]Cleanup, error) {
 			out = append(out, Cleanup{
 				ID: r.ID, Name: r.Name, Category: r.Category, Reason: r.Reason, Root: path,
 				MinAgeDays: max(r.MinAgeDays, userDays), Extensions: slices.Clone(r.Extensions),
-				Processes: slices.Clone(r.Processes), Obsolete: r.Obsolete, Idle: r.Idle, ProfileCache: r.ProfileCache, Installers: r.Installers,
+				Processes: slices.Clone(r.Processes), Obsolete: r.Obsolete, Idle: r.Idle || editorChromiumCache(r.Target), ProfileCache: r.ProfileCache, Installers: r.Installers,
 				BrowserCache: r.Target.Base == "browser_cache", BrowserProfiles: r.Target.Base == "browser_cache" && r.Target.Path == "Caches/Google/Chrome",
+				ChromiumCache: r.Target.Base == "browser_cache" && r.Target.Path == "Caches/Google/Chrome" || editorChromiumCache(r.Target),
 			})
 		}
 	}
 	return out, nil
+}
+
+// Derive storage safety from the engine capability; a remote rule cannot turn it
+// off or apply it to arbitrary Application Support data.
+func editorChromiumCache(t target) bool {
+	if t.Base != "app_support_cache" || appSupportCacheOwners[t.Path] == nil {
+		return false
+	}
+	switch filepath.Base(t.Path) {
+	case "Cache", "Code Cache", "GPUCache", "DawnGraphiteCache", "DawnWebGPUCache":
+		return true
+	}
+	return false
 }
 
 type Protection struct{ ID, Path, Reason string }
