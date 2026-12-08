@@ -169,14 +169,14 @@ jobs:
             test "$(stat -f '%Lp' "$app/Contents/Info.plist")" = 644 || { echo "unexpected app resource permissions" >&2; exit 1; }
 
             # Check reads releases/latest/download/update-darwin-$arch.json.
-            # That manifest names sweep-$version-darwin-$arch.tar.gz. Verify the
-            # pair in the build directory. Publish the DMGs and the manifest.
-            # The signed archive stays out of the release, so Install cannot
-            # download it; the stapled ZIP is not published either.
+            # Install downloads the sweep-$version-darwin-$arch.tar.gz named in
+            # that manifest. Verify the pair, then publish both with the DMGs.
+            # The stapled ZIP is not a release asset.
             go run ./scripts/release verify "$dir" "$arch"
             cp "$dmg" "build/release-assets/Sweep-darwin-$arch-v$version.dmg"
             cp "$dmg" "build/release-assets/Sweep-darwin-$arch.dmg"
             cp "$dir/update-darwin-$arch.json" build/release-assets/
+            cp "$dir/sweep-$version-darwin-$arch.tar.gz" build/release-assets/
           done
           ls -l build/release-assets
 
@@ -205,18 +205,20 @@ jobs:
         run: |
           set -eu
           version="${GITHUB_REF_NAME#v}"
-          # Installers are the four DMGs. Manifests stay because the app
-          # fetches update-darwin-<arch>.json from the latest release.
+          # DMGs, manifests, and the signed archives those manifests name.
+          # A ZIP or any other extra file fails this job.
           expected=$(printf '%s\n' \
             "Sweep-darwin-amd64-v${version}.dmg" \
             "Sweep-darwin-amd64.dmg" \
             "Sweep-darwin-arm64-v${version}.dmg" \
             "Sweep-darwin-arm64.dmg" \
+            "sweep-${version}-darwin-amd64.tar.gz" \
+            "sweep-${version}-darwin-arm64.tar.gz" \
             "update-darwin-amd64.json" \
             "update-darwin-arm64.json" | LC_ALL=C sort)
           actual=$(find . -type f -printf '%f\n' | LC_ALL=C sort)
           if [ "$actual" != "$expected" ]; then
-            echo "Refusing to publish assets outside the DMG and update manifest set" >&2
+            echo "Refusing to publish assets outside the DMG and signed update set" >&2
             printf 'expected:\n%s\nactual:\n%s\n' "$expected" "$actual" >&2
             exit 1
           fi
@@ -227,7 +229,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -eu
-          # Keep the release a draft until both architectures' DMGs and manifests are uploaded.
+          # Keep the release a draft until both architectures' DMGs, manifests, and archives are uploaded.
           if draft="$(gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft 2>/dev/null)"; then
             [ "$draft" = true ] || { echo "Release is already public; use a new version tag" >&2; exit 1; }
             gh release upload "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --clobber release-assets/*

@@ -24,11 +24,10 @@ Release 中会上传：
 | `Sweep-darwin-arm64.dmg` / `Sweep-darwin-amd64.dmg` | 固定文件名，README 和官网的“最新版”下载链接指向它们 |
 | `Sweep-darwin-<arch>-v<version>.dmg` | 带版本号的磁盘映像 |
 | `update-darwin-arm64.json` / `update-darwin-amd64.json` | 两个架构各自的更新清单。正式版从 `releases/latest/download/` 读取同名文件 |
-| `SHA256SUMS` | 上述 DMG 和清单的校验值 |
+| `sweep-<version>-darwin-<arch>.tar.gz` | 清单 `url` 指向的签名更新归档。应用内下载的是它，不是 ZIP |
+| `SHA256SUMS` | 上述 DMG、清单和签名归档的校验值 |
 
-每次正式发布共上传 7 个文件（不含 GitHub 自带的源码归档）。安装包只有这四个 DMG。工作流先上传到草稿，两个架构的 DMG 和清单都到齐后再公开，避免客户端读到只有一个架构的更新清单。失败后可重跑现有草稿；已经公开的版本不能覆盖，应使用新标签。
-
-应用内更新需要这份清单：mygo 把 feed 写成 `https://github.com/amlun/sweep/releases/latest/download/update-darwin-<arch>.json`，`Updater.Check` 下载它。清单里的 `url` 是同一次 Release 上的 `sweep-<version>-darwin-<arch>.tar.gz`，`Install` 下载该 gzip tar 并核对 Ed25519 签名。mygo 仍在 `build/darwin-<arch>/` 生成这个归档，`scripts/release verify` 在构建目录核对版本、地址、大小和签名。归档不上传。因此检查可以读到清单并看到新版本，下载更新时找不到归档，需要改用 DMG。要让应用内下载完成，需要连同该归档一起发布，并仍等两个架构都上传后再公开。
+每次正式发布共上传 9 个文件（不含 GitHub 自带的源码归档）。安装包是四个 DMG。更新清单和它指向的签名归档必须一起上传：`Updater.Check` 读取 `https://github.com/amlun/sweep/releases/latest/download/update-darwin-<arch>.json`，`Install` 再下载清单里的 `sweep-<version>-darwin-<arch>.tar.gz` 并核对 Ed25519 签名。`scripts/release verify` 在放入待发布目录前核对版本、地址、大小和签名。stapled ZIP 不上传。工作流先上传到草稿，两个架构的 DMG、清单和归档都到齐后再公开，避免客户端读到缺少任一架构的更新。失败后可重跑现有草稿；已经公开的版本不能覆盖，应使用新标签。
 
 ## 一次性准备：Apple 凭据
 
@@ -94,7 +93,7 @@ go tool mygo keygen -o "$HOME/Library/Application Support/Sweep-release-keys"
 3. 把证书导入临时钥匙串，确认签名身份的 Team ID 与 `APPLE_TEAM_ID` 一致，并把 API Key 存成 `notarytool` 钥匙串配置 `sweep-notary`。
 4. 凭据保持私有权限，构建前恢复 `umask 022`。每个 runner 运行对应架构的 `go tool mygo build -platform darwin/<arch> -sign "<Developer ID>"`。mygo 会启用 Hardened Runtime，先公证并 staple `.app`，再生成 DMG 并公证、staple，同时生成签名更新归档和清单。
 5. 对每个架构运行 `codesign --verify --deep --strict`、`stapler validate`（app 和 DMG）、`spctl --assess`，核对可执行文件架构及应用权限，再由 `scripts/release verify` 在构建目录检查更新归档的签名、大小、版本和下载 URL。
-6. 只把固定文件名 DMG、带版本号 DMG 和 `update-darwin-<arch>.json` 放进待发布目录。合并两个架构后，确认目录里没有 ZIP 或 `.tar.gz`，再生成覆盖这些文件的 `SHA256SUMS`。上传至草稿 Release，全部完成后再公开。
+6. 把固定文件名 DMG、带版本号 DMG、`update-darwin-<arch>.json` 和清单指向的 `sweep-<version>-darwin-<arch>.tar.gz` 放进待发布目录。合并两个架构后，确认没有 ZIP 或其他名单外文件，再生成覆盖这些文件的 `SHA256SUMS`。上传至草稿 Release，两个架构都到齐后再公开。
 
 任何构建或校验失败都不会公开 Release；上传失败可能留下草稿，可直接重跑发布 job。签名步骤结束时删除临时钥匙串、证书和 API Key 文件。自动检查和本地回归不能替代一次真实的旧版到新版升级验收。
 
@@ -104,7 +103,7 @@ go tool mygo keygen -o "$HOME/Library/Application Support/Sweep-release-keys"
 SWEEP_PACKAGE_TEST=1 go test ./scripts/release -run '^TestMygoReleasePackaging$' -count=1 -v -timeout=5m
 ```
 
-测试仅在 macOS 上运行，会在临时目录生成 DMG、ZIP 和签名更新包，期间临时挂载磁盘映像，不运行真实 Sweep、不使用正式证书，也不访问个人文件。这些是 mygo 的本地输出。GitHub Release 只上传四个 DMG、两份更新清单和 `SHA256SUMS`。此项不能替代正式签名、公证和实机升级测试。
+测试仅在 macOS 上运行，会在临时目录生成 DMG、ZIP 和签名更新包，期间临时挂载磁盘映像，不运行真实 Sweep、不使用正式证书，也不访问个人文件。GitHub Release 上传四个 DMG、两份更新清单、两份签名归档和 `SHA256SUMS`，不上传 ZIP。此项不能替代正式签名、公证和实机升级测试。
 
 ## 本地复现
 
