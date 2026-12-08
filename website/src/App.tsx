@@ -169,7 +169,7 @@ const flow: { icon: ReactNode; title: string; text: string }[] = [
   { icon: <Undo2 />, title: '移入废纸篓', text: '普通清理可在 Finder 中恢复，无法确认的项目会保留。' },
 ]
 
-const boundaries = ['恶意软件检测', '浏览器历史清理', '软件自动更新', '温度与风扇监控', '后台自动扫描']
+const boundaries = ['恶意软件检测', '浏览器历史清理', '温度与风扇监控', '后台自动扫描']
 
 const buildSteps = ['git clone https://github.com/amlun/sweep.git', 'cd sweep', 'make release', 'open build/darwin-arm64/Sweep.app']
 

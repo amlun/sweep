@@ -250,8 +250,9 @@ func scanFiles(ctx context.Context, o Options, r *Result, tick func(int64), add 
 			if isCoveredByProtection(path, o.ProtectedPaths) {
 				return nil
 			}
-			// Never index hidden state/dotfiles, app bundles or Library when scanning a folder.
-			if strings.HasPrefix(de.Name(), ".") || de.IsDir() && (de.Name() == "Library" || strings.EqualFold(filepath.Ext(de.Name()), ".app")) {
+			// Keep hidden state, actual resource directories and app internals.
+			// A personal folder named Library is ordinary user content.
+			if strings.HasPrefix(de.Name(), ".") || de.IsDir() && (fileScanProtectedDirectory(path, o.Home) || strings.EqualFold(filepath.Ext(de.Name()), ".app")) {
 				return nil
 			}
 			// path is already built. DirEntry.Info constructs the same path
@@ -310,4 +311,13 @@ func scanFiles(ctx context.Context, o Options, r *Result, tick func(int64), add 
 		return findDuplicates(ctx, candidates, r, add, func(path string) { o.locate(path, "比对文件内容") })
 	}
 	return err
+}
+
+func fileScanProtectedDirectory(path, home string) bool {
+	for _, root := range []string{"/System", "/bin", "/sbin", "/usr", "/Library", "/Applications"} {
+		if strings.EqualFold(path, root) {
+			return true
+		}
+	}
+	return home != "" && (strings.EqualFold(path, filepath.Join(home, "Library")) || strings.EqualFold(path, filepath.Join(home, "Applications")))
 }

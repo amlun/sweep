@@ -30,20 +30,22 @@ type target struct {
 }
 
 type rule struct {
-	ID         string   `json:"id"`
-	Name       string   `json:"name"`
-	Kind       string   `json:"kind"`
-	Modes      []string `json:"modes"`
-	Target     target   `json:"target"`
-	Category   string   `json:"category,omitempty"`
-	Reason     string   `json:"reason"`
-	BundleIDs  []string `json:"bundleIDs,omitempty"`
-	MinAgeDays int      `json:"minAgeDays,omitempty"`
-	Extensions []string `json:"extensions,omitempty"`
-	Personal   bool     `json:"personal,omitempty"`
-	Processes  []string `json:"processes,omitempty"`
-	Obsolete   bool     `json:"obsoleteExtensions,omitempty"`
-	Idle       bool     `json:"idleFile,omitempty"`
+	ID           string   `json:"id"`
+	Name         string   `json:"name"`
+	Kind         string   `json:"kind"`
+	Modes        []string `json:"modes"`
+	Target       target   `json:"target"`
+	Category     string   `json:"category,omitempty"`
+	Reason       string   `json:"reason"`
+	BundleIDs    []string `json:"bundleIDs,omitempty"`
+	MinAgeDays   int      `json:"minAgeDays,omitempty"`
+	Extensions   []string `json:"extensions,omitempty"`
+	Personal     bool     `json:"personal,omitempty"`
+	Processes    []string `json:"processes,omitempty"`
+	Obsolete     bool     `json:"obsoleteExtensions,omitempty"`
+	Idle         bool     `json:"idleFile,omitempty"`
+	ProfileCache bool     `json:"profileCache,omitempty"`
+	Installers   bool     `json:"installerFiles,omitempty"`
 
 	Artifact         string     `json:"artifact,omitempty"`
 	Markers          [][]string `json:"markers,omitempty"`
@@ -76,13 +78,18 @@ const ProjectCategory = "构建产物"
 var bases = map[string]capability{
 	"user_caches":          {"Library/Caches", true, true, false},
 	"user_logs":            {"Library/Logs", true, true, false},
+	"browser_cache":        {"Library", true, false, false},
 	"derived_data":         {"Library/Developer/Xcode/DerivedData", true, false, false},
 	"developer_cache":      {".cache", true, false, false},
 	"npm":                  {".npm", true, false, false},
 	"downloads":            {"Downloads", true, false, false},
+	"desktop":              {"Desktop", true, false, false},
+	"pyenv_cache":          {".pyenv/cache", true, false, false},
 	"gradle_caches":        {".gradle/caches", true, false, false},
 	"cargo_registry_cache": {".cargo/registry/cache", true, false, false},
 	"bun_install_cache":    {".bun/install/cache", true, false, false},
+	"xcode_products":       {"Library/Developer/Xcode/Products", true, false, false},
+	"app_support_cache":    {"Library/Application Support", true, false, false},
 	"vscode_extensions":    {".vscode/extensions", true, false, false},
 	"cursor_extensions":    {".cursor/extensions", true, false, false},
 	"preferences":          {"Library/Preferences", false, true, true},
@@ -92,6 +99,44 @@ var bases = map[string]capability{
 	"containers":           {"Library/Containers", false, true, true},
 	"webkit":               {"Library/WebKit", false, true, true},
 	"project_roots":        {"", true, false, false},
+}
+
+// Application Support contains settings, sessions and extension data alongside
+// caches. Only these exact editor-owned cache leaves may enter cleanup rules.
+var appSupportCacheOwners = map[string][]string{
+	"Code/Cache":                        {"Code", "Electron"},
+	"Code/CachedData":                   {"Code", "Electron"},
+	"Code/CachedExtensionVSIXs":         {"Code", "Electron"},
+	"Code/logs":                         {"Code", "Electron"},
+	"Cursor/Cache":                      {"Cursor", "Electron"},
+	"Cursor/CachedData":                 {"Cursor", "Electron"},
+	"Cursor/CachedExtensionVSIXs":       {"Cursor", "Electron"},
+	"Cursor/Code Cache":                 {"Cursor", "Electron"},
+	"Cursor/GPUCache":                   {"Cursor", "Electron"},
+	"Cursor/DawnGraphiteCache":          {"Cursor", "Electron"},
+	"Cursor/DawnWebGPUCache":            {"Cursor", "Electron"},
+	"Cursor/logs":                       {"Cursor", "Electron"},
+	"CodeBuddy CN/Cache":                {"CodeBuddy", "Electron"},
+	"CodeBuddy CN/CachedData":           {"CodeBuddy", "Electron"},
+	"CodeBuddy CN/CachedExtensionVSIXs": {"CodeBuddy", "Electron"},
+	"CodeBuddy CN/Code Cache":           {"CodeBuddy", "Electron"},
+	"CodeBuddy CN/GPUCache":             {"CodeBuddy", "Electron"},
+	"CodeBuddy CN/DawnGraphiteCache":    {"CodeBuddy", "Electron"},
+	"CodeBuddy CN/DawnWebGPUCache":      {"CodeBuddy", "Electron"},
+	"CodeBuddy CN/logs":                 {"CodeBuddy", "Electron"},
+}
+
+var appSupportProfileCacheOwners = map[string][]string{
+	"Code/WebStorage":   {"Code", "Electron"},
+	"Cursor/WebStorage": {"Cursor", "Electron"},
+}
+
+// Browser data and caches often share a parent. Keep this capability limited
+// to known network/code cache layouts, never arbitrary Library or container data.
+var browserCacheOwners = map[string][]string{
+	"Caches/Google/Chrome":                                                {"Google Chrome", "Google Chrome Helper"},
+	"Caches/com.apple.Safari/WebKit/NetworkCache":                         {"Safari"},
+	"Containers/com.apple.Safari/Data/Library/Caches/WebKit/NetworkCache": {"Safari"},
 }
 
 // Load validates a rule pack without reading the filesystem or executing code.
@@ -161,6 +206,16 @@ func validate(r rule) error {
 		modes[mode] = true
 	}
 	project := r.Target.Base == "project_roots"
+	installerBase := r.Target.Base == "downloads" || r.Target.Base == "desktop"
+	if r.Installers && (r.Kind != "cleanup" || project || !installerBase || path != "" || len(r.Modes) != 1 || r.Modes[0] != "deep" || r.Category != "安装包" || !r.Idle || !sameExtensions(r.Extensions, ".dmg", ".pkg", ".mpkg", ".xip", ".iso", ".zip")) {
+		return errors.New("installer discovery requires a fixed personal root, known types, deep mode and open-file checks")
+	}
+	if r.Target.Base == "desktop" && !r.Installers {
+		return errors.New("desktop only supports validated installer discovery")
+	}
+	if r.ProfileCache && r.Target.Base != "app_support_cache" {
+		return errors.New("profile cache selection requires application-support capability")
+	}
 	if !project && (r.Artifact != "" || len(r.Markers) > 0 || r.MarkerInAncestor || len(r.Contains) > 0 || len(r.Activity) > 0 || r.GitIgnored) {
 		return errors.New("project fields require the project_roots base")
 	}
@@ -178,13 +233,25 @@ func validate(r rule) error {
 		if strings.Contains(path, "{bundle_id}") && len(r.BundleIDs) == 0 {
 			return errors.New("application cleanup requires exact bundle ids")
 		}
+		if r.Target.Base == "browser_cache" {
+			owners, supported := browserCacheOwners[path]
+			if !supported || !slices.Equal(r.Processes, owners) || r.Category != "应用缓存" || !r.Idle || r.ProfileCache || r.Obsolete || r.Installers || len(r.Extensions) > 0 {
+				return errors.New("browser cleanup requires a known cache root, exact owners and open-file checks")
+			}
+		}
 		if (r.Target.Base == "developer_cache" || r.Target.Base == "npm") && path == "" {
 			return errors.New("developer cleanup must name a cache subdirectory")
+		}
+		if r.Target.Base == "npm" {
+			npmPath := strings.ToLower(path)
+			if strings.HasPrefix(npmPath, "_prebuilds/") || npmPath == "_prebuilds" && (path != "_prebuilds" || len(r.Modes) != 1 || r.Modes[0] != "deep" || r.Category != "开发缓存" || !slices.Equal(r.Processes, []string{"npm", "npx", "node", "bun"})) {
+				return errors.New("npm prebuild cache requires its exact root, deep mode and known owner processes")
+			}
 		}
 		if r.Target.Base == "downloads" && (len(r.Extensions) == 0 || modes["smart"] || path != "") {
 			return errors.New("downloads cleanup must select direct files")
 		}
-		if r.Target.Base == "downloads" && r.Category == "安装包" && !sameExtensions(r.Extensions, ".dmg", ".pkg", ".mpkg", ".xip", ".iso") {
+		if r.Target.Base == "downloads" && r.Category == "安装包" && !r.Installers && !sameExtensions(r.Extensions, ".dmg", ".pkg", ".mpkg", ".xip", ".iso") {
 			return errors.New("downloads cleanup must select direct installer files")
 		}
 		if r.Target.Base == "downloads" && r.Category == "下载文件" && (!r.Idle || !sameExtensions(r.Extensions, ".crdownload", ".download", ".part", ".partial")) {
@@ -205,37 +272,63 @@ func validate(r rule) error {
 				}
 			}
 		}
-		if r.Idle && r.Category != "下载文件" && r.Category != "日志文件" && !npxCache {
+		if r.Idle && r.Category != "下载文件" && r.Category != "日志文件" && !npxCache && !r.Installers && r.Target.Base != "browser_cache" {
 			return errors.New("idle file checks are only for incomplete downloads, logs and npx execution caches")
 		}
-		if len(r.Extensions) > 12 || len(r.Extensions) > 0 && r.Target.Base != "downloads" {
+		if len(r.Extensions) > 12 || len(r.Extensions) > 0 && r.Target.Base != "downloads" && !r.Installers {
 			return errors.New("extension selection is only supported for downloads")
 		}
 		if err := validateProcesses(r.Processes); err != nil {
 			return err
 		}
-		fixedCache := r.Target.Base == "gradle_caches" || r.Target.Base == "cargo_registry_cache" || r.Target.Base == "bun_install_cache"
-		if fixedCache && (path != "" || len(r.Processes) == 0) {
+		fixedCache := r.Target.Base == "gradle_caches" || r.Target.Base == "cargo_registry_cache" || r.Target.Base == "bun_install_cache" || r.Target.Base == "pyenv_cache" || r.Target.Base == "xcode_products"
+		if fixedCache && (path != "" || len(r.Processes) == 0 || len(r.Modes) != 1 || r.Modes[0] != "deep") {
 			return errors.New("rebuildable tool cache must stay on its own root and name an owner process")
+		}
+		if r.Target.Base == "pyenv_cache" && (r.Category != "开发缓存" || !slices.Equal(r.Processes, []string{"pyenv", "python-build", "python", "python3"})) {
+			return errors.New("pyenv downloads require the known root and owner processes")
+		}
+		if r.Target.Base == "xcode_products" && (r.Category != "开发缓存" || !slices.Equal(r.Processes, []string{"Xcode", "xcodebuild", "swift", "swift-frontend"})) {
+			return errors.New("Xcode products require the known root and build processes")
+		}
+		if r.Target.Base == "app_support_cache" {
+			if r.ProfileCache {
+				owners, supported := appSupportProfileCacheOwners[path]
+				if !supported || !slices.Equal(r.Processes, owners) || len(r.Modes) != 1 || r.Modes[0] != "deep" || r.Category != "应用缓存" || r.Idle {
+					return errors.New("editor profile caches require a known root and owner")
+				}
+			} else {
+				owners, supported := appSupportCacheOwners[path]
+				if !supported || !slices.Equal(r.Processes, owners) || len(r.Modes) != 1 || r.Modes[0] != "deep" {
+					return errors.New("application-support cleanup requires a known cache path and owner")
+				}
+				if strings.HasSuffix(path, "/logs") {
+					if r.Category != "日志文件" || !r.Idle || r.MinAgeDays < 7 {
+						return errors.New("application-support logs require an age and open-file check")
+					}
+				} else if r.Category != "应用缓存" || r.Idle {
+					return errors.New("application-support cache paths cannot include durable state or log policies")
+				}
+			}
 		}
 		editorBase := r.Target.Base == "vscode_extensions" || r.Target.Base == "cursor_extensions"
 		if editorBase && (path != "" || !r.Obsolete) || r.Obsolete && !editorBase {
 			return errors.New("obsolete extension cleanup must use its own extensions directory")
 		}
 		for _, ext := range r.Extensions {
-			if !slices.Contains([]string{".dmg", ".pkg", ".mpkg", ".xip", ".iso", ".crdownload", ".download", ".part", ".partial"}, ext) {
+			if !slices.Contains([]string{".dmg", ".pkg", ".mpkg", ".xip", ".iso", ".crdownload", ".download", ".part", ".partial"}, ext) && !(r.Installers && ext == ".zip") {
 				return errors.New("unsupported download extension")
 			}
 		}
 	case "preserve":
-		if path == "" || r.MinAgeDays != 0 || len(r.Extensions) > 0 || r.Personal || len(r.Processes) > 0 || r.Obsolete || r.Idle {
+		if path == "" || r.MinAgeDays != 0 || len(r.Extensions) > 0 || r.Personal || len(r.Processes) > 0 || r.Obsolete || r.Idle || r.ProfileCache {
 			return errors.New("preserve requires an exact path")
 		}
 		if strings.Contains(path, "{bundle_id}") && len(r.BundleIDs) == 0 {
 			return errors.New("application preservation requires exact bundle ids")
 		}
 	case "uninstall":
-		if !base.uninstall || path == "" || len(r.Modes) != 1 || !modes["uninstall"] || !label(r.Category, 120) || r.MinAgeDays != 0 || len(r.Extensions) > 0 || len(r.Processes) > 0 || r.Obsolete || r.Idle {
+		if !base.uninstall || path == "" || len(r.Modes) != 1 || !modes["uninstall"] || !label(r.Category, 120) || r.MinAgeDays != 0 || len(r.Extensions) > 0 || len(r.Processes) > 0 || r.Obsolete || r.Idle || r.ProfileCache {
 			return errors.New("uninstall exceeds engine capabilities")
 		}
 		if len(r.BundleIDs) == 0 && (!strings.HasPrefix(path, "{bundle_id}") || strings.Contains(path, "/")) {
@@ -272,7 +365,9 @@ func validateProcesses(names []string) error {
 	}
 	seen := make(map[string]bool)
 	for _, name := range names {
-		if seen[name] || len(name) > 64 || !identifier(name) {
+		// Keep arbitrary commands invalid; these are known macOS executable names.
+		knownSpacedName := name == "Google Chrome" || name == "Google Chrome Helper"
+		if seen[name] || len(name) > 64 || !identifier(name) && !knownSpacedName {
 			return errors.New("owner process must be an executable name")
 		}
 		seen[name] = true
@@ -385,6 +480,11 @@ type Cleanup struct {
 	Processes                        []string
 	Obsolete                         bool
 	Idle                             bool
+	ProfileCache                     bool
+	Installers                       bool
+	BrowserCache                     bool
+	BrowserProfiles                  bool
+	ChromiumCache                    bool
 }
 
 func (s *Set) Cleanup(home, mode string, userDays int) ([]Cleanup, error) {
@@ -409,10 +509,29 @@ func (s *Set) Cleanup(home, mode string, userDays int) ([]Cleanup, error) {
 				return nil, fmt.Errorf("duplicate cleanup scope: %s", path)
 			}
 			seen[key] = true
-			out = append(out, Cleanup{r.ID, r.Name, r.Category, r.Reason, path, max(r.MinAgeDays, userDays), slices.Clone(r.Extensions), slices.Clone(r.Processes), r.Obsolete, r.Idle})
+			out = append(out, Cleanup{
+				ID: r.ID, Name: r.Name, Category: r.Category, Reason: r.Reason, Root: path,
+				MinAgeDays: max(r.MinAgeDays, userDays), Extensions: slices.Clone(r.Extensions),
+				Processes: slices.Clone(r.Processes), Obsolete: r.Obsolete, Idle: r.Idle || editorChromiumCache(r.Target), ProfileCache: r.ProfileCache, Installers: r.Installers,
+				BrowserCache: r.Target.Base == "browser_cache", BrowserProfiles: r.Target.Base == "browser_cache" && r.Target.Path == "Caches/Google/Chrome",
+				ChromiumCache: r.Target.Base == "browser_cache" && r.Target.Path == "Caches/Google/Chrome" || editorChromiumCache(r.Target),
+			})
 		}
 	}
 	return out, nil
+}
+
+// Derive storage safety from the engine capability; a remote rule cannot turn it
+// off or apply it to arbitrary Application Support data.
+func editorChromiumCache(t target) bool {
+	if t.Base != "app_support_cache" || appSupportCacheOwners[t.Path] == nil {
+		return false
+	}
+	switch filepath.Base(t.Path) {
+	case "Cache", "Code Cache", "GPUCache", "DawnGraphiteCache", "DawnWebGPUCache":
+		return true
+	}
+	return false
 }
 
 type Protection struct{ ID, Path, Reason string }

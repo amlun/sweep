@@ -15,6 +15,9 @@ import (
 
 const maxAIModelParseBytes = 64 << 20
 
+const maxAIReferenceNames = 64
+const maxAIReferenceNameBytes = 8 << 10
+
 var ggufShardName = regexp.MustCompile(`(?i)-[0-9]{5}-of-[0-9]{5}\.gguf$`)
 
 type aiModelScan struct {
@@ -36,6 +39,7 @@ type aiModelPolicy struct {
 	process                                   func(context.Context, []string) (bool, bool, error)
 	openFile                                  func(context.Context, string) (bool, bool, error)
 	paths                                     []string
+	wholeHF                                   bool
 }
 
 type hfSnapshotInfo struct {
@@ -96,6 +100,10 @@ func (s *aiModelScan) huggingFace(root string) error {
 		s.r.warnError(err)
 		return nil
 	}
+	hub, hubErr := readHFHubEvidence(s.ctx, root, s.r)
+	if errors.Is(hubErr, errAIMeasureBudget) || s.ctx.Err() != nil {
+		return hubErr
+	}
 	err = eachDir(s.ctx, root, func(de os.DirEntry) error {
 		if err := aiBudget(s.ctx).take(s.r); err != nil {
 			return err
@@ -107,6 +115,11 @@ func (s *aiModelScan) huggingFace(root string) error {
 		info, err := os.Lstat(repo)
 		if err != nil || !info.IsDir() || differentDevice(rootInfo, info) || securePath(repo) != nil {
 			return nil
+		}
+		if hubErr == nil {
+			if handled, err := s.hfWholeRepository(root, rootInfo, repo, hub); handled || err != nil {
+				return err
+			}
 		}
 		snapshots := filepath.Join(repo, "snapshots")
 		if _, err := aiModelRoot(snapshots); errors.Is(err, os.ErrNotExist) {
@@ -136,7 +149,8 @@ func (s *aiModelScan) hfSnapshots(root string, rootInfo os.FileInfo, repo, snaps
 		model := strings.ReplaceAll(strings.TrimPrefix(filepath.Base(repo), "models--"), "--", "/")
 		e := Entry{Root: root, Path: path, Name: model + " / " + de.Name()[:12], Category: "本地模型", Directory: true, Modified: info.ModTime(), State: Complete,
 			AI: &AIInfo{Tool: "Hugging Face", Project: model, ModelID: model + "@" + de.Name(), Kind: AIModel, IncludedIn: root,
-				Impact: "移除该版本的本地快照入口；再次使用需要重新解析版本", Evidence: "Hugging Face models 仓库与 snapshot revision"}}
+				References: &AIModelReferences{Shared: true},
+				Impact:     "移除该版本的本地快照入口；再次使用需要重新解析版本", Evidence: "Hugging Face models 仓库与 snapshot revision"}}
 		measured, measureErr := measureAIEntry(s.ctx, e, s.o, s.r, func(int64) {})
 		e = measured
 		if s.ctx.Err() != nil {
@@ -149,6 +163,7 @@ func (s *aiModelScan) hfSnapshots(root string, rootInfo os.FileInfo, repo, snaps
 			return s.localError(measureErr)
 		}
 		layout, err := readHFSnapshot(s.ctx, root, repo, path, s.r)
+		e.AI.References.ConfirmedBytes = layout.referencedSize
 		if err != nil {
 			e.Note = "快照引用无法完整确认，已保留"
 			if addErr := s.add(e); addErr != nil {
@@ -160,7 +175,7 @@ func (s *aiModelScan) hfSnapshots(root string, rootInfo os.FileInfo, repo, snaps
 		policy := s.policy("Hugging Face", root, rootInfo, path, e.AI.ModelID)
 		policy.repo, policy.revision, policy.digest = repo, de.Name(), layout.digest
 		policy.paths = append(layout.paths, filepath.Join(root, ".locks", filepath.Base(repo)))
-		hold := policy.hfEvidence(s.ctx, s.r)
+		hold := policy.hfEvidence(s.ctx, s.r, e.AI.References)
 		if errors.Is(hold, errAIMeasureBudget) {
 			e.Note = "模型引用复核达到上限，已保留"
 			if err := s.add(e); err != nil {
@@ -264,10 +279,17 @@ func (s *aiModelScan) review(e Entry, policy *aiModelPolicy, info os.FileInfo, h
 	}
 	if hold != nil {
 		e.Note = hold.Error()
-		return s.add(e)
+		if err := s.add(e); err != nil {
+			return err
+		}
+		if errors.Is(hold, errAIMeasureBudget) {
+			s.r.Truncated = true
+			return hold
+		}
+		return nil
 	}
 	captured, err := Capture(s.ctx, e.Root, e.Path, e.Category)
-	if err != nil || !unchanged(info, captured.info) || captured.Size != e.Size {
+	if err != nil || !unchanged(info, captured.info) || captured.Size != e.Size || policy.wholeHF && captured.fingerprint != policy.digest {
 		e.Note = "模型在准备期间变化，已保留"
 		return s.add(e)
 	}
@@ -305,7 +327,11 @@ func (p *aiModelPolicy) validate(ctx context.Context, e Entry) error {
 		return errors.New("模型近期有修改或已变化，请重新扫描")
 	}
 	if p.tool == "Hugging Face" {
-		err = p.hfEvidence(bounded, &Result{})
+		if p.wholeHF {
+			err = p.hfRepositoryEvidence(bounded, &Result{})
+		} else {
+			err = p.hfEvidence(bounded, &Result{}, nil)
+		}
 	} else {
 		err = p.lmEvidence(bounded, &Result{})
 	}
@@ -337,7 +363,18 @@ func (p *aiModelPolicy) busy(ctx context.Context, lookup *openFileLookup) error 
 	if lookup == nil {
 		lookup = &openFileLookup{}
 	}
-	for _, path := range append([]string{p.path}, p.paths...) {
+	paths := append([]string{p.path}, p.paths...)
+	if p.wholeHF {
+		locks, err := hfRepositoryLockPaths(ctx, p.root, p.repo)
+		if err != nil {
+			return err
+		}
+		paths = append(paths, locks...)
+	}
+	for _, path := range paths {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
 		if IsProtected(path, p.protected) {
 			return errors.New("模型或引用数据已受保护")
 		}
@@ -352,19 +389,29 @@ func (p *aiModelPolicy) busy(ctx context.Context, lookup *openFileLookup) error 
 	return nil
 }
 
-func (p *aiModelPolicy) hfEvidence(ctx context.Context, r *Result) error {
-	refs, err := readHFRefs(ctx, p.repo, r)
+func (p *aiModelPolicy) hfEvidence(ctx context.Context, r *Result, review *AIModelReferences) error {
+	refs, err := readHFRefNames(ctx, p.repo, r)
+	if review != nil {
+		review.Names = refs[p.revision]
+		review.Complete = err == nil
+	}
 	if err != nil {
 		return fmt.Errorf("模型版本引用无法确认，已保留：%w", err)
 	}
-	if refs[p.revision] {
+	if len(refs[p.revision]) > 0 {
 		return errors.New("模型版本仍被 refs 引用，已保留")
 	}
 	layout, err := readHFSnapshot(ctx, p.root, p.repo, p.path, r)
 	if err != nil {
+		if review != nil {
+			review.Complete = false
+		}
 		return err
 	}
 	if layout.digest != p.digest {
+		if review != nil {
+			review.Complete = false
+		}
 		return errors.New("模型快照引用已变化或无法确认，请重新扫描")
 	}
 	if layout.newest.After(p.cutoff) {
@@ -437,12 +484,33 @@ func aiRevisionHash(value string) bool {
 }
 
 func readHFRefs(ctx context.Context, repo string, r *Result) (map[string]bool, error) {
+	names, err := readHFRefNames(ctx, repo, r)
 	refs := map[string]bool{}
+	for revision := range names {
+		refs[revision] = true
+	}
+	return refs, err
+}
+
+func readHFRefNames(ctx context.Context, repo string, r *Result) (map[string][]string, error) {
+	refs := map[string][]string{}
+	if err := ctx.Err(); err != nil {
+		return refs, err
+	}
 	root := filepath.Join(repo, "refs")
 	if _, err := os.Lstat(root); errors.Is(err, os.ErrNotExist) {
 		return refs, nil
 	}
-	err := walkAIModelMetadata(ctx, root, 16, r, func(path string, info os.FileInfo, depth int) (bool, error) {
+	repoInfo, err := aiModelRoot(repo)
+	if err != nil {
+		return refs, err
+	}
+	refsInfo, err := aiModelRoot(root)
+	if err != nil || differentDevice(repoInfo, refsInfo) {
+		return refs, errors.New("版本引用目录跨卷或无法确认")
+	}
+	count, nameBytes := 0, 0
+	err = walkAIModelMetadata(ctx, root, 16, r, func(path string, info os.FileInfo, depth int) (bool, error) {
 		if info.IsDir() {
 			return true, nil
 		}
@@ -454,9 +522,25 @@ func readHFRefs(ctx context.Context, repo string, r *Result) (map[string]bool, e
 		if !aiRevisionHash(revision) {
 			return false, errors.New("版本引用格式无法确认")
 		}
-		refs[revision] = true
+		snapshotInfo, err := aiModelRoot(filepath.Join(repo, "snapshots", revision))
+		if err != nil || differentDevice(repoInfo, snapshotInfo) {
+			return false, errors.New("版本引用的本地快照缺失或无法确认")
+		}
+		name, err := filepath.Rel(root, path)
+		if err != nil {
+			return false, err
+		}
+		if count >= maxAIReferenceNames || len(name) > maxAIReferenceNameBytes-nameBytes {
+			return false, errors.New("模型版本引用名称达到展示上限，未完整确认")
+		}
+		count++
+		nameBytes += len(name)
+		refs[revision] = append(refs[revision], filepath.ToSlash(name))
 		return false, nil
 	})
+	for _, names := range refs {
+		slices.Sort(names)
+	}
 	return refs, err
 }
 

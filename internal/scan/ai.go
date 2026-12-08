@@ -34,6 +34,18 @@ type AIInfo struct {
 	SessionID     string
 	ModelID       string
 	Action        AIAction
+	References    *AIModelReferences
+}
+
+// AIModelReferences is bounded, read-only review evidence. ConfirmedBytes is
+// the sum of distinct local data files, not additional inventory or Trash bytes.
+// Complete covers only the tool's recognized local layout, never external use.
+type AIModelReferences struct {
+	Names           []string
+	ConfirmedBytes  int64
+	Complete        bool
+	Shared          bool
+	WholeRepository bool
 }
 
 // AIAction is an explicit, reviewable management action. Bulk rebuildable

@@ -87,13 +87,208 @@ func TestRuleLoaderRejectsCapabilitiesAndUnsupportedFields(t *testing.T) {
 	}
 }
 
+func TestApplicationSupportCleanupAllowsOnlyKnownEditorCaches(t *testing.T) {
+	base := rule{ID: "editor.cache", Name: "编辑器缓存", Kind: "cleanup", Modes: []string{"deep"}, Target: target{"app_support_cache", "Code/Cache"}, Category: "应用缓存", Reason: "可重新生成的编辑器缓存", Processes: []string{"Code", "Electron"}}
+	for _, test := range []struct {
+		name  string
+		edit  func(*rule)
+		valid bool
+	}{
+		{"known-cache", func(*rule) {}, true},
+		{"durable-settings", func(r *rule) { r.Target.Path = "Code/User" }, false},
+		{"unknown-cache", func(r *rule) { r.Target.Path = "Code/CacheStorage" }, false},
+		{"missing-owner", func(r *rule) { r.Processes = nil }, false},
+		{"weakened-owner", func(r *rule) { r.Processes = []string{"Code"} }, false},
+		{"smart-mode", func(r *rule) { r.Modes = []string{"smart"} }, false},
+		{"valid-log", func(r *rule) { r.Target.Path, r.Category, r.Idle, r.MinAgeDays = "Code/logs", "日志文件", true, 7 }, true},
+		{"log-without-open-check", func(r *rule) { r.Target.Path, r.Category, r.MinAgeDays = "Code/logs", "日志文件", 7 }, false},
+		{"recent-log", func(r *rule) { r.Target.Path, r.Category, r.Idle, r.MinAgeDays = "Code/logs", "日志文件", true, 1 }, false},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			r := base
+			r.Processes = slices.Clone(base.Processes)
+			test.edit(&r)
+			data, err := json.Marshal(pack{SchemaVersion: 1, Version: "test.1", Rules: []rule{r}})
+			if err != nil {
+				t.Fatal(err)
+			}
+			_, err = Load(data)
+			if (err == nil) != test.valid {
+				t.Fatalf("unexpected rule validation: %v", err)
+			}
+		})
+	}
+}
+
+func TestBrowserRulesStayWithinKnownCaches(t *testing.T) {
+	base := rule{ID: "browser.test", Name: "浏览器缓存", Kind: "cleanup", Modes: []string{"smart", "deep"}, Target: target{"browser_cache", "Caches/Google/Chrome"}, Category: "应用缓存", Reason: "可重新下载的网页缓存", Processes: []string{"Google Chrome", "Google Chrome Helper"}, Idle: true}
+	for _, test := range []struct {
+		name  string
+		edit  func(*rule)
+		valid bool
+	}{
+		{"known-chrome", func(*rule) {}, true},
+		{"library-root", func(r *rule) { r.Target.Path = "" }, false},
+		{"chrome-profile-data", func(r *rule) { r.Target.Path = "Application Support/Google/Chrome" }, false},
+		{"chrome-fragment", func(r *rule) { r.Target.Path += "/Default" }, false},
+		{"safari-container", func(r *rule) { r.Target.Path = "Containers/com.apple.Safari" }, false},
+		{"safari-cache-storage", func(r *rule) { r.Target.Path = "Containers/com.apple.Safari/Data/Library/Caches/WebKit/CacheStorage" }, false},
+		{"missing-owner", func(r *rule) { r.Processes = nil }, false},
+		{"weakened-owner", func(r *rule) { r.Processes = []string{"Google Chrome"} }, false},
+		{"open-check-required", func(r *rule) { r.Idle = false }, false},
+		{"known-safari", func(r *rule) {
+			r.Target.Path = "Containers/com.apple.Safari/Data/Library/Caches/WebKit/NetworkCache"
+			r.Processes = []string{"Safari"}
+		}, true},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			r := base
+			test.edit(&r)
+			data, err := json.Marshal(pack{SchemaVersion: 1, Version: "test.browser", Rules: []rule{r}})
+			if err != nil {
+				t.Fatal(err)
+			}
+			_, err = Load(data)
+			if (err == nil) != test.valid {
+				t.Fatalf("unexpected validation: %v", err)
+			}
+		})
+	}
+}
+
+func TestProfileCacheRulesAreLimitedToKnownEditorRoots(t *testing.T) {
+	base := rule{ID: "editor.profile-cache", Name: "编辑器配置缓存", Kind: "cleanup", Modes: []string{"deep"}, Target: target{"app_support_cache", "Code/WebStorage"}, Category: "应用缓存", Reason: "仅整理配置内缓存", Processes: []string{"Code", "Electron"}, ProfileCache: true}
+	for _, test := range []struct {
+		name  string
+		edit  func(*rule)
+		valid bool
+	}{
+		{"known-root", func(*rule) {}, true},
+		{"wrong-root", func(r *rule) { r.Target.Path = "Code/User" }, false},
+		{"cursor-with-wrong-owner", func(r *rule) { r.Target.Path = "Cursor/WebStorage" }, false},
+		{"missing-owner", func(r *rule) { r.Processes = nil }, false},
+		{"smart-mode", func(r *rule) { r.Modes = []string{"smart"} }, false},
+		{"idle-file-policy", func(r *rule) { r.Idle = true }, false},
+		{"preserve-kind", func(r *rule) { r.Kind, r.ProfileCache, r.Processes = "preserve", true, nil }, false},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			r := base
+			r.Processes = slices.Clone(base.Processes)
+			test.edit(&r)
+			data, err := json.Marshal(pack{SchemaVersion: 1, Version: "test.1", Rules: []rule{r}})
+			if err != nil {
+				t.Fatal(err)
+			}
+			_, err = Load(data)
+			if (err == nil) != test.valid {
+				t.Fatalf("unexpected profile-cache rule validation: %v", err)
+			}
+		})
+	}
+}
+
+func TestBuiltinMoleAlignedCacheScopesHaveNarrowRootsAndOwners(t *testing.T) {
+	set, err := Builtin()
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := map[string]struct {
+		root    string
+		process []string
+	}{
+		"developer.npm-prebuilds":              {"/Users/demo/.npm/_prebuilds", []string{"npm", "npx", "node", "bun"}},
+		"developer.pyenv-cache":                {"/Users/demo/.pyenv/cache", []string{"pyenv", "python-build", "python", "python3"}},
+		"developer.corepack-cache":             {"/Users/demo/.cache/node/corepack", []string{"corepack", "node", "pnpm", "yarn"}},
+		"developer.xcode-products":             {"/Users/demo/Library/Developer/Xcode/Products", []string{"Xcode", "xcodebuild", "swift", "swift-frontend"}},
+		"app.vscode.cache":                     {"/Users/demo/Library/Application Support/Code/Cache", []string{"Code", "Electron"}},
+		"app.vscode.cached-data":               {"/Users/demo/Library/Application Support/Code/CachedData", []string{"Code", "Electron"}},
+		"app.vscode.extension-downloads":       {"/Users/demo/Library/Application Support/Code/CachedExtensionVSIXs", []string{"Code", "Electron"}},
+		"app.vscode.profile-cache-storage":     {"/Users/demo/Library/Application Support/Code/WebStorage", []string{"Code", "Electron"}},
+		"app.vscode.logs":                      {"/Users/demo/Library/Application Support/Code/logs", []string{"Code", "Electron"}},
+		"app.cursor.cache":                     {"/Users/demo/Library/Application Support/Cursor/Cache", []string{"Cursor", "Electron"}},
+		"app.cursor.cached-data":               {"/Users/demo/Library/Application Support/Cursor/CachedData", []string{"Cursor", "Electron"}},
+		"app.cursor.extension-downloads":       {"/Users/demo/Library/Application Support/Cursor/CachedExtensionVSIXs", []string{"Cursor", "Electron"}},
+		"app.cursor.code-cache":                {"/Users/demo/Library/Application Support/Cursor/Code Cache", []string{"Cursor", "Electron"}},
+		"app.cursor.gpu-cache":                 {"/Users/demo/Library/Application Support/Cursor/GPUCache", []string{"Cursor", "Electron"}},
+		"app.cursor.dawn-graphite-cache":       {"/Users/demo/Library/Application Support/Cursor/DawnGraphiteCache", []string{"Cursor", "Electron"}},
+		"app.cursor.dawn-webgpu-cache":         {"/Users/demo/Library/Application Support/Cursor/DawnWebGPUCache", []string{"Cursor", "Electron"}},
+		"app.cursor.profile-cache-storage":     {"/Users/demo/Library/Application Support/Cursor/WebStorage", []string{"Cursor", "Electron"}},
+		"app.cursor.logs":                      {"/Users/demo/Library/Application Support/Cursor/logs", []string{"Cursor", "Electron"}},
+		"app.codebuddy-cn.cache":               {"/Users/demo/Library/Application Support/CodeBuddy CN/Cache", []string{"CodeBuddy", "Electron"}},
+		"app.codebuddy-cn.cached-data":         {"/Users/demo/Library/Application Support/CodeBuddy CN/CachedData", []string{"CodeBuddy", "Electron"}},
+		"app.codebuddy-cn.extension-downloads": {"/Users/demo/Library/Application Support/CodeBuddy CN/CachedExtensionVSIXs", []string{"CodeBuddy", "Electron"}},
+		"app.codebuddy-cn.code-cache":          {"/Users/demo/Library/Application Support/CodeBuddy CN/Code Cache", []string{"CodeBuddy", "Electron"}},
+		"app.codebuddy-cn.gpu-cache":           {"/Users/demo/Library/Application Support/CodeBuddy CN/GPUCache", []string{"CodeBuddy", "Electron"}},
+		"app.codebuddy-cn.dawn-graphite-cache": {"/Users/demo/Library/Application Support/CodeBuddy CN/DawnGraphiteCache", []string{"CodeBuddy", "Electron"}},
+		"app.codebuddy-cn.dawn-webgpu-cache":   {"/Users/demo/Library/Application Support/CodeBuddy CN/DawnWebGPUCache", []string{"CodeBuddy", "Electron"}},
+		"app.codebuddy-cn.logs":                {"/Users/demo/Library/Application Support/CodeBuddy CN/logs", []string{"CodeBuddy", "Electron"}},
+	}
+	scopes, err := set.Cleanup("/Users/demo", "deep", 7)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, scope := range scopes {
+		wantScope, ok := want[scope.ID]
+		if !ok {
+			continue
+		}
+		delete(want, scope.ID)
+		if scope.Root != wantScope.root || !slices.Equal(scope.Processes, wantScope.process) || scope.MinAgeDays < 7 {
+			t.Fatalf("unexpected cleanup scope: %+v", scope)
+		}
+		if strings.HasSuffix(scope.Root, "/logs") && !scope.Idle {
+			t.Fatalf("log scope lacks the open-file check: %+v", scope)
+		}
+	}
+	if len(want) != 0 {
+		t.Fatalf("missing Mole-aligned cache scopes: %v", want)
+	}
+}
+
+func TestInstallerRuleCapabilitiesAreRestrictedToKnownLocations(t *testing.T) {
+	valid := rule{
+		ID: "installers.test", Name: "安装包", Kind: "cleanup", Modes: []string{"deep"},
+		Target: target{"downloads", ""}, Category: "安装包", Reason: "旧安装包",
+		Extensions: []string{".dmg", ".pkg", ".mpkg", ".xip", ".iso", ".zip"},
+		Idle:       true, Installers: true,
+	}
+	for _, test := range []struct {
+		name  string
+		edit  func(*rule)
+		valid bool
+	}{
+		{"downloads", func(*rule) {}, true},
+		{"desktop", func(r *rule) { r.Target.Base = "desktop" }, true},
+		{"arbitrary-root", func(r *rule) { r.Target.Base = "user_caches" }, false},
+		{"nested-rule-path", func(r *rule) { r.Target.Path = "subdirectory" }, false},
+		{"smart-mode", func(r *rule) { r.Modes = []string{"smart"} }, false},
+		{"unsupported-extension", func(r *rule) { r.Extensions = []string{".zip", ".pdf"} }, false},
+		{"without-open-file-check", func(r *rule) { r.Idle = false }, false},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			r := valid
+			r.Modes = slices.Clone(valid.Modes)
+			r.Extensions = slices.Clone(valid.Extensions)
+			test.edit(&r)
+			data, err := json.Marshal(pack{SchemaVersion: 1, Version: "test.1", Rules: []rule{r}})
+			if err != nil {
+				t.Fatal(err)
+			}
+			_, err = Load(data)
+			if (err == nil) != test.valid {
+				t.Fatalf("unexpected installer rule validation: %v", err)
+			}
+		})
+	}
+}
+
 func TestRuleResolutionIsImmutableAndBounded(t *testing.T) {
 	set, err := Builtin()
 	if err != nil {
 		t.Fatal(err)
 	}
 	items, err := set.Cleanup("/Users/demo", "deep", 30)
-	if err != nil || len(items) != 28 {
+	if err != nil || len(items) != 58 {
 		t.Fatalf("unexpected cleanup rules: %+v %v", items, err)
 	}
 	roots := map[string]bool{}

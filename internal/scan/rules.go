@@ -95,6 +95,12 @@ func scanRuleScopes(ctx context.Context, o Options, r *Result, tick func(int64),
 			}
 			continue
 		}
+		if scope.ProfileCache {
+			if err := scanProfileCaches(ctx, scope, options, r, tick, add); err != nil {
+				return err
+			}
+			continue
+		}
 		if len(scope.Processes) > 0 {
 			if _, err := os.Lstat(scope.Root); errors.Is(err, os.ErrNotExist) {
 				continue
@@ -117,7 +123,44 @@ func scanRuleScopes(ctx context.Context, o Options, r *Result, tick func(int64),
 				continue
 			}
 		}
-		if o.Mode == Smart {
+		if scope.Installers {
+			if err := scanInstallers(ctx, scope, options, r, tick, add); err != nil {
+				return err
+			}
+			continue
+		}
+		if scope.BrowserProfiles {
+			if err := scanBrowserProfiles(ctx, scope, options, r, tick, add); err != nil {
+				return err
+			}
+			continue
+		}
+		if scope.ChromiumCache {
+			shared, err := chromiumSharedBlocks(ctx, scope.Root)
+			if errors.Is(err, os.ErrNotExist) {
+				continue
+			}
+			if err != nil {
+				if ctx.Err() != nil {
+					return ctx.Err()
+				}
+				r.warnError(err)
+				continue
+			}
+			if shared {
+				// Only this exact, engine-approved cache leaf may be recycled. A
+				// parent boundary keeps the usual strict descendant validation.
+				policy := *options.policy
+				policy.scope.Root = filepath.Dir(scope.Root)
+				policy.exact = scope.Root
+				options.policy = &policy
+				if err := deepCandidate(ctx, policy.scope.Root, scope.Root, scope.Category, maxCleanupCandidateDepth, options, r, tick, add); err != nil {
+					return err
+				}
+				continue
+			}
+		}
+		if o.Mode == Smart && !scope.BrowserCache {
 			if err := scanChildren(ctx, scope.Root, scope.Category, false, options, r, tick, add); err != nil {
 				return err
 			}
@@ -142,7 +185,9 @@ func scanRuleScopes(ctx context.Context, o Options, r *Result, tick func(int64),
 				if !de.IsDir() || validateNpxCache(ctx, path) != nil {
 					return nil
 				}
-				depth = 2
+				// The validated execution environment is the indivisible candidate;
+				// deeper cache traversal must never split its package metadata.
+				depth = maxCleanupCandidateDepth
 			}
 			if len(scope.Extensions) > 0 {
 				if de.IsDir() || !slices.Contains(scope.Extensions, strings.ToLower(filepath.Ext(de.Name()))) {
@@ -173,6 +218,19 @@ func scanRuleScopes(ctx context.Context, o Options, r *Result, tick func(int64),
 }
 
 func (p *cleanupPolicy) validate(ctx context.Context, e Entry, snap treeSnapshot, c *recycleChecks) error {
+	if err := validateCacheDependencies(ctx, p.scope, e.Path, e.Directory); err != nil {
+		return err
+	}
+	if p.scope.BrowserCache {
+		if err := validateBrowserCachePath(p.scope, e.Path); err != nil {
+			return err
+		}
+	}
+	if p.scope.Installers {
+		if err := validateInstaller(ctx, p.scope.Root, e.Path, e.info); err != nil {
+			return err
+		}
+	}
 	if p.project != nil {
 		if err := p.project.validate(ctx, e.Path); err != nil {
 			return err
@@ -188,6 +246,11 @@ func (p *cleanupPolicy) validate(ctx context.Context, e Entry, snap treeSnapshot
 	}
 	if p.scope.Obsolete {
 		if err := validateObsoleteExtension(ctx, p.scope.Root, e.Path); err != nil {
+			return err
+		}
+	}
+	if p.scope.ProfileCache {
+		if err := validateProfileCachePath(p.scope.Root, e.Path); err != nil {
 			return err
 		}
 	}
@@ -213,7 +276,7 @@ func (p *cleanupPolicy) validate(ctx context.Context, e Entry, snap treeSnapshot
 	// Scan-time holds for running applications are rechecked here. Exact
 	// uninstall snapshots, editor extensions and project artifacts do not use
 	// their first path component as an application's bundle identifier.
-	if p.exact == "" && p.project == nil && !p.scope.Obsolete {
+	if p.exact == "" && p.project == nil && !p.scope.Obsolete && !p.scope.Installers {
 		if c.bundles == nil {
 			c.bundles = &bundleLookup{fn: p.bundles}
 		}
@@ -248,7 +311,7 @@ func (p *cleanupPolicy) validate(ctx context.Context, e Entry, snap treeSnapshot
 	if e.Root != p.scope.Root || e.RuleID != p.scope.ID || e.RuleVersion != p.version || !p.cutoff.IsZero() && snap.newest.After(p.cutoff) || p.exact != "" && e.Path != p.exact {
 		return errors.New("条目不再符合清理规则，请重新扫描")
 	}
-	if len(p.scope.Extensions) > 0 && (e.Directory || filepath.Dir(e.Path) != p.scope.Root || !slices.Contains(p.scope.Extensions, strings.ToLower(filepath.Ext(e.Path)))) {
+	if len(p.scope.Extensions) > 0 && (e.Directory || !p.scope.Installers && filepath.Dir(e.Path) != p.scope.Root || !slices.Contains(p.scope.Extensions, strings.ToLower(filepath.Ext(e.Path)))) {
 		return errors.New("文件类型不符合清理规则")
 	}
 	return nil

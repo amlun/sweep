@@ -323,9 +323,6 @@ func (a *app) cleanupEntry(c *native.Context, d *pageData, i int) {
 		native.Column(c).Grow(1).MinWidth(0).Gap(4).Children(func() {
 			native.Text(c, e.Name).FillWidth().FontSize(13).MaxLines(1).Tooltip(detail)
 			native.Text(c, secondary).FillWidth().FontSize(11).TextColor(p.muted).MaxLines(1).TruncateMiddle().Tooltip(detail)
-			if e.Removable && e.Note != "" {
-				native.Text(c, e.Note).FillWidth().FontSize(11).TextColor(p.muted).MaxLines(2).Tooltip(detail)
-			}
 		})
 		native.Text(c, size).FontSize(12).TextColor(p.muted)
 		if native.Button(c.Key("reveal-"+e.Path), "显示").FontSize(11).Border(0, native.Transparent).Background(native.Transparent).Tooltip("在 Finder 中显示").Disabled(a.busy).Clicked() {

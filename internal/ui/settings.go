@@ -116,19 +116,22 @@ func (a *app) preferenceSections(c *native.Context) {
 		}
 	}
 	a.preferenceSectionHeader(c, "general", "通用", "按你的习惯显示 Sweep")
-	a.settingsGroup(c, native.Column(c).Disabled(a.busy || a.configProblem != ""), func() {
-		a.settingRow(c, "外观", "跟随系统，或单独指定浅色与深色", func() {
-			for _, option := range []struct{ value, label string }{{"system", "跟随系统"}, {"light", "浅色"}, {"dark", "深色"}} {
-				b := a.preferenceOption(c, "appearance-"+option.value, option.label, a.config.Appearance == option.value)
-				if b.Clicked() && a.config.Appearance != option.value {
-					a.config.Appearance = option.value
-					if a.win != nil {
-						mygo.Theme.SetSource(mygo.ThemeSource(option.value))
+	a.settingsGroup(c, native.Column(c), func() {
+		native.Column(c).FillWidth().Disabled(a.busy || a.configProblem != "").Children(func() {
+			a.settingRow(c, "外观", "跟随系统，或单独指定浅色与深色", func() {
+				for _, option := range []struct{ value, label string }{{"system", "跟随系统"}, {"light", "浅色"}, {"dark", "深色"}} {
+					b := a.preferenceOption(c, "appearance-"+option.value, option.label, a.config.Appearance == option.value)
+					if b.Clicked() && a.config.Appearance != option.value {
+						a.config.Appearance = option.value
+						if a.win != nil {
+							mygo.Theme.SetSource(mygo.ThemeSource(option.value))
+						}
+						a.saveConfig()
 					}
-					a.saveConfig()
 				}
-			}
+			})
 		})
+		a.softwareUpdateSettings(c)
 	})
 	a.preferenceSectionHeader(c, "scan", "扫描条件", "修改条件后，已有结果需要重新扫描")
 	a.settingsGroup(c, native.Column(c).Disabled(a.busy || a.configProblem != ""), func() {

@@ -5,6 +5,7 @@ import (
 	"image/png"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -44,8 +45,11 @@ func TestAIInventoryTotalsAvoidDoubleCountingAndKeepReviewData(t *testing.T) {
 	if d.count != 0 || len(d.ai.candidates) != 2 || d.ai.row != 0 {
 		t.Fatal("inventory began selected or lost its initial detail focus")
 	}
+	if len(d.ai.children[0]) != 2 || slices.Contains(d.ai.listEntries, 1) || slices.Contains(d.ai.listEntries, 2) {
+		t.Fatalf("included artifacts were not grouped beneath their workspace: rows=%v children=%v", d.ai.listEntries, d.ai.children)
+	}
 	v := native.NewTester(a.view, 960, 680)
-	for _, text := range []string{"AI 与开发", "已识别占用", "14.7 GB", "可清理候选", "2.5 GB", "5 个", "扫描于 11-26 15:04 · 逻辑大小", "用途说明", "所属项目", "来源", "Git worktree 注册信息与工具存储位置"} {
+	for _, text := range []string{"AI 与开发", "已识别占用", "14.7 GB", "可清理候选", "2.5 GB", "5 个", "扫描于 11-26 15:04 · 逻辑大小"} {
 		if !v.HasText(text) {
 			t.Fatalf("missing AI review information %q in %v", text, v.Texts())
 		}
@@ -54,6 +58,23 @@ func TestAIInventoryTotalsAvoidDoubleCountingAndKeepReviewData(t *testing.T) {
 		if _, exists := v.Access("选择产物 " + name); exists {
 			t.Fatalf("inventory item %s offered a cleanup checkbox", name)
 		}
+	}
+	if err := v.Click("打开 site"); err != nil {
+		t.Fatal(err)
+	}
+	if v.HasText("来源") || v.HasText("已识别占用") {
+		t.Fatal("directory view repeats the global summary or opens metadata by default")
+	}
+	if err := v.Click("目录信息"); err != nil {
+		t.Fatal(err)
+	}
+	for _, text := range []string{"node_modules", ".next", "保留原因", "所属项目", "来源", "Git worktree 注册信息与工具存储位置"} {
+		if !v.HasText(text) {
+			t.Fatalf("folder view is missing %q", text)
+		}
+	}
+	if err := v.Click("返回 AI 与开发"); err != nil {
+		t.Fatal(err)
 	}
 	if err := v.Click("选择可重建产物"); err != nil {
 		t.Fatal(err)
@@ -72,7 +93,13 @@ func TestAIInventoryTotalsAvoidDoubleCountingAndKeepReviewData(t *testing.T) {
 func TestAIFiltersAndSearchIncludeProjectsAndPreserveSelectionScope(t *testing.T) {
 	a, d := aiFixture()
 	v := native.NewTester(a.view, 960, 680)
+	if err := v.Click("打开 site"); err != nil {
+		t.Fatal(err)
+	}
 	if err := v.Click("选择产物 node_modules"); err != nil {
+		t.Fatal(err)
+	}
+	if err := v.Click("返回 AI 与开发"); err != nil {
 		t.Fatal(err)
 	}
 	if err := v.Click("筛选 AI 工具"); err != nil {
@@ -117,21 +144,21 @@ func TestAIFiltersAndSearchIncludeProjectsAndPreserveSelectionScope(t *testing.T
 func TestAIListMouseAndKeyboardUpdateVisibleDetails(t *testing.T) {
 	a, d := aiFixture()
 	v := native.NewTester(a.view, 960, 680)
-	if err := v.Click("node_modules"); err != nil {
+	if err := v.Click("site"); err != nil {
 		t.Fatal(err)
 	}
 	entry, ok := d.focusedAIEntry()
-	if !ok || entry.Name != "node_modules" || !v.HasText("下次运行需要重新安装依赖") {
-		t.Fatal("list selection did not update the visible consequence")
+	if !ok || entry.Name != "site" || !v.HasText("node_modules") || !v.HasText("构建产物") || !v.HasText("返回 AI 与开发") {
+		t.Fatal("opening a folder did not show its grouped contents")
 	}
-	v.Key(0, native.KeyDown)
-	entry, ok = d.focusedAIEntry()
-	if !ok || entry.Name != ".next" || !v.HasText("下次构建将重新生成缓存") || d.count != 0 {
-		t.Fatal("keyboard focus changed cleanup selection or lost detail linkage")
+	if err := v.Click("选择产物 node_modules"); err != nil || d.count != 1 {
+		t.Fatal("folder child selection did not update the cleanup count")
 	}
-	v.Scroll(820, 430, 0, -400)
-	if !v.HasText("容量口径") || !v.HasText("逻辑大小 500 MB\n已计入上级盘点，汇总时不重复计算") {
-		t.Fatal("capacity and parent accounting cannot be read in details")
+	if err := v.Click("返回 AI 与开发"); err != nil {
+		t.Fatal(err)
+	}
+	if err := v.Click("查看 会话记录"); err != nil || !v.HasText("会话保留") {
+		t.Fatal("individual session details did not open in the same review flow")
 	}
 }
 
@@ -204,7 +231,7 @@ func TestAIOptionsPreferAndCopyExplicitToolPaths(t *testing.T) {
 	}
 }
 
-func TestAIInspectorPrioritizesPreservationReasonAndResetsScrollForNextItem(t *testing.T) {
+func TestAIFolderReviewKeepsDirectoryContextAndSelection(t *testing.T) {
 	for _, width := range []int{960, 1120} {
 		a, d := aiFixture()
 		held := d.result.Entries[0]
@@ -219,26 +246,23 @@ func TestAIInspectorPrioritizesPreservationReasonAndResetsScrollForNextItem(t *t
 		d.selected = make([]bool, 2)
 		d.filter()
 		v := native.NewTester(a.view, width, 680)
-		if bounds, ok := v.Find(held.Note); !ok || bounds.H <= 0 || bounds.Y < 0 || bounds.Y+bounds.H > 606 {
-			t.Fatalf("preservation reason is absent from first inspector viewport at %d: %+v", width, bounds)
-		}
-		pathVisible := false
-		for range 16 {
-			if bounds, ok := v.Find(displayPath(held.Path, a.home)); ok && bounds.H > 0 && bounds.Y >= 230 && bounds.Y+bounds.H <= 606 {
-				pathVisible = true
-				break
-			}
-			v.Scroll(float32(width-80), 430, 0, -80)
-		}
-		if !pathVisible {
-			t.Fatalf("long path cannot be scrolled into inspector viewport at %d", width)
-		}
-		v.Scroll(float32(width-80), 430, 0, -2000)
-		if err := v.Click(next.Name); err != nil {
+		if err := v.Click("打开 preserved-workspace"); err != nil {
 			t.Fatal(err)
 		}
-		if bounds, ok := v.Find(next.AI.Impact); !ok || bounds.H <= 0 || bounds.Y < 230 || bounds.Y+bounds.H > 606 {
-			t.Fatalf("new item inherited the previous inspector scroll at %d: %+v", width, bounds)
+		if !v.HasText("保留原因") || !v.HasText(held.Note) || !v.HasText(displayPath(held.Path, a.home)) {
+			t.Fatalf("directory review lost its context at %d: %v", width, v.Texts())
+		}
+		if bounds, ok := v.Find(displayPath(held.Path, a.home)); !ok || bounds.Y < 180 || bounds.Y+bounds.H > 620 {
+			t.Fatalf("directory path is outside the first review viewport at %d: %+v", width, bounds)
+		}
+		if err := v.Click("返回 AI 与开发"); err != nil {
+			t.Fatal(err)
+		}
+		if err := v.Click("打开 next-artifact"); err != nil {
+			t.Fatal(err)
+		}
+		if !v.HasText(next.AI.Impact) {
+			t.Fatalf("next item did not replace the prior directory details at %d", width)
 		}
 	}
 }
@@ -246,30 +270,39 @@ func TestAIInspectorPrioritizesPreservationReasonAndResetsScrollForNextItem(t *t
 func TestAIReviewSnapshotsAndVirtualList(t *testing.T) {
 	for _, appearance := range []string{"light", "dark"} {
 		for _, width := range []int{960, 1120} {
+			height := 680
+			if width == 1120 {
+				height = 760
+			}
 			a, d := aiFixture()
 			a.config.Appearance = appearance
 			d.selected[1] = true
 			d.recount()
-			v := native.NewTester(a.view, width, 680)
-			for _, label := range []string{"选择可重建产物", "移入废纸篓…", "在 Finder 中显示", "筛选 AI 工具", "筛选数据用途"} {
-				if bounds, ok := v.Find(label); !ok || bounds.X+bounds.W > float32(width) || bounds.Y+bounds.H > 680 {
+			v := native.NewTester(a.view, width, height)
+			for _, label := range []string{"选择可重建产物", "移入废纸篓…", "打开 site", "筛选 AI 工具", "筛选数据用途"} {
+				if bounds, ok := v.Find(label); !ok || bounds.X+bounds.W > float32(width) || bounds.Y+bounds.H > float32(height) {
 					t.Fatalf("%s outside %dpx AI review", label, width)
 				}
 			}
-			if dir := os.Getenv("SWEEP_SNAPSHOT_DIR"); dir != "" {
-				if err := os.MkdirAll(dir, 0700); err != nil {
-					t.Fatal(err)
-				}
-				file, err := os.Create(filepath.Join(dir, fmt.Sprintf("ai-%s-%d.png", appearance, width)))
-				if err != nil {
-					t.Fatal(err)
-				}
-				err = png.Encode(file, v.Image())
-				file.Close()
-				if err != nil {
-					t.Fatal(err)
-				}
+			saveAIReviewSnapshot(t, v, fmt.Sprintf("ai-list-%s-%d", appearance, width))
+			if err := v.Click("打开 site"); err != nil {
+				t.Fatal(err)
 			}
+			if bounds, ok := v.Find("在 Finder 中显示"); !ok || bounds.X+bounds.W > float32(width) || bounds.Y+bounds.H > float32(height) {
+				t.Fatalf("folder action outside %dpx AI review", width)
+			}
+			saveAIReviewSnapshot(t, v, fmt.Sprintf("ai-folder-%s-%d", appearance, width))
+			if err := v.Click("查看 node_modules"); err != nil {
+				t.Fatal(err)
+			}
+			saveAIReviewSnapshot(t, v, fmt.Sprintf("ai-child-info-%s-%d", appearance, width))
+			if err := v.Click("查看 node_modules"); err != nil {
+				t.Fatal(err)
+			}
+			if err := v.Click("目录信息"); err != nil {
+				t.Fatal(err)
+			}
+			saveAIReviewSnapshot(t, v, fmt.Sprintf("ai-folder-info-%s-%d", appearance, width))
 		}
 	}
 	a, d := aiFixture()
@@ -293,5 +326,283 @@ func TestAIReviewSnapshotsAndVirtualList(t *testing.T) {
 	v.Advance(time.Second)
 	if v.FramePending() || tools != &d.ai.tools[0] {
 		t.Fatal("static AI review redraws or rebuilds its grouped snapshot")
+	}
+}
+
+func TestAIFolderSelectionActionsStayWithinCurrentList(t *testing.T) {
+	a, d := aiManagementFixture()
+	other := d.result.Entries[1]
+	other.Path = d.result.Entries[6].Path + "/node_modules"
+	other.AI = &scan.AIInfo{Tool: "Cursor", Kind: scan.AIArtifact, IncludedIn: d.result.Entries[6].Path, Impact: "重新安装依赖"}
+	d.result.Entries = append(d.result.Entries, other)
+	d.selected = make([]bool, len(d.result.Entries))
+	d.selected[4] = true // An explicitly selected model outside this directory.
+	d.filter()
+	d.recount()
+	v := native.NewTester(a.view, 960, 680)
+	if err := v.Click("打开 site"); err != nil {
+		t.Fatal(err)
+	}
+	if err := v.Click("选择可重建产物"); err != nil {
+		t.Fatal(err)
+	}
+	if d.count != 3 || !d.selected[1] || !d.selected[2] || !d.selected[4] || d.selected[8] || d.selected[3] {
+		t.Fatalf("directory selection crossed its scope: %v", d.selected)
+	}
+	if !v.HasText("已选 3 项 · 11.5 GB · 当前列表外 1 项") {
+		t.Fatalf("outside selections are hidden: %v", v.Texts())
+	}
+	if err := v.Click("取消选择"); err != nil {
+		t.Fatal(err)
+	}
+	if d.count != 1 || !d.selected[4] {
+		t.Fatal("clearing a directory discarded an outside selection")
+	}
+	if state, _ := v.Access("取消选择"); !state.Disabled {
+		t.Fatal("directory without selection offers clearing outside items")
+	}
+	if err := v.Click("返回 AI 与开发"); err != nil {
+		t.Fatal(err)
+	}
+	if err := v.Click("打开 editor"); err != nil {
+		t.Fatal(err)
+	}
+	if err := v.Click("选择可重建产物"); err != nil {
+		t.Fatal(err)
+	}
+	if d.count != 2 || !d.selected[8] || !d.selected[4] || d.selected[1] || d.selected[2] {
+		t.Fatal("next directory reused the previous selection scope")
+	}
+}
+
+func TestAIFolderKeyboardReturnAndInlineDetails(t *testing.T) {
+	a, d := aiFixture()
+	v := native.NewTester(a.view, 960, 680)
+	if err := v.Click("打开 site"); err != nil {
+		t.Fatal(err)
+	}
+	scrolls := func() int {
+		count := 0
+		for _, node := range v.AccessAll() {
+			if node.Role == native.RoleScroll || node.Role == native.RoleListBox {
+				count++
+			}
+		}
+		return count
+	}
+	before := scrolls()
+	if err := v.Click("查看 node_modules"); err != nil {
+		t.Fatal(err)
+	}
+	if state, ok := v.Access("查看 node_modules"); !ok || !state.Expanded || !v.HasText("package.json 与项目产物规则") {
+		t.Fatal("inline details did not open")
+	}
+	if scrolls() != before {
+		t.Fatal("inline details created another scroll area")
+	}
+	if err := v.Click("选择产物 node_modules"); err != nil {
+		t.Fatal(err)
+	}
+	if d.count != 1 || d.ai.folderPath == "" {
+		t.Fatal("selection changed directory navigation")
+	}
+	if err := v.Click("查看 node_modules"); err != nil {
+		t.Fatal(err)
+	}
+	if d.ai.expandedPath != "" || !d.selected[1] {
+		t.Fatal("collapsing details changed selection")
+	}
+	if err := v.Click("目录信息"); err != nil {
+		t.Fatal(err)
+	}
+	if !v.HasText("Git worktree 注册信息与工具存储位置") || scrolls() != before {
+		t.Fatal("directory information is missing or has a separate scrollbar")
+	}
+	v.Key(native.Cmd, native.KeyLeft)
+	if d.ai.folderPath != "" || !d.selected[1] {
+		t.Fatal("keyboard return lost directory or selection state")
+	}
+	v.Key(0, native.KeyDown)
+	v.Key(0, native.KeyEnter)
+	if d.ai.folderPath != d.result.Entries[3].Path || !v.HasText("会话保留") {
+		t.Fatalf("keyboard navigation failed to open the next result: %s", d.ai.folderPath)
+	}
+	v.Advance(time.Second)
+	if v.FramePending() || a.busy {
+		t.Fatal("static directory review keeps requesting frames or scanning")
+	}
+}
+
+func TestAIFolderKeyboardNavigationAfterOpeningAndRowActions(t *testing.T) {
+	for _, action := range []string{"open", "details", "checkbox"} {
+		t.Run(action, func(t *testing.T) {
+			a, d := aiFixture()
+			v := native.NewTester(a.view, 960, 680)
+			if err := v.Click("打开 site"); err != nil {
+				t.Fatal(err)
+			}
+			want := 1
+			switch action {
+			case "details":
+				if err := v.Click("查看 node_modules"); err != nil {
+					t.Fatal(err)
+				}
+				want = 2
+			case "checkbox":
+				if err := v.Click("选择产物 node_modules"); err != nil {
+					t.Fatal(err)
+				}
+				want = 2
+			}
+			v.Key(0, native.KeyDown)
+			v.Key(0, native.KeyEnter)
+			if d.ai.expandedPath != d.result.Entries[want].Path {
+				t.Fatalf("keyboard did not open the expected child: row=%d expanded=%q", d.ai.folderRow, d.ai.expandedPath)
+			}
+			if action == "checkbox" && (!d.selected[1] || d.count != 1) {
+				t.Fatal("keyboard navigation changed the cleanup selection")
+			}
+			v.Key(native.Cmd, native.KeyLeft)
+			if d.ai.folderPath != "" || d.ai.row != 0 {
+				t.Fatal("return did not restore the original root row")
+			}
+			v.Key(0, native.KeyEnter)
+			v.Key(0, native.KeyDown)
+			v.Key(0, native.KeyEnter)
+			if d.ai.expandedPath != d.result.Entries[1].Path {
+				t.Fatal("reentering a directory did not transfer keyboard focus")
+			}
+			v.Advance(time.Second)
+			if v.FramePending() {
+				t.Fatal("directory focus keeps requesting frames")
+			}
+		})
+	}
+}
+
+func TestAISharedStorageKeepsToolAndSelectionScope(t *testing.T) {
+	a, d := aiFixture()
+	parent := d.result.Entries[0]
+	parent.Name = "shared-site"
+	parent.AI = &scan.AIInfo{Tool: "Cursor", Kind: scan.AIWorkspace}
+	child := d.result.Entries[1]
+	child.Name = "shared-artifact"
+	child.AI = &scan.AIInfo{Tool: "Cursor", Kind: scan.AIArtifact, IncludedIn: parent.Path}
+	parentIndex, childIndex := len(d.result.Entries), len(d.result.Entries)+1
+	d.result.Entries = append(d.result.Entries, parent, child)
+	d.selected = make([]bool, len(d.result.Entries))
+	d.selected[1] = true
+	d.filter()
+	d.recount()
+	d.prepareAI()
+	row := slices.Index(d.ai.listEntries, parentIndex)
+	d.openAIFolder(row)
+	opened, ok := a.aiFolderParent(d)
+	if !ok || opened.AI.Tool != "Cursor" {
+		t.Fatalf("opening Cursor resolved to another tool: %+v", opened)
+	}
+	v := native.NewTester(a.view, 960, 680)
+	if !v.HasText("shared-artifact") || v.HasText(".next") || !slices.Equal(d.aiScope(), []int{childIndex}) {
+		t.Fatal("shared path mixed the tools' child lists")
+	}
+	if err := v.Click("选择可重建产物"); err != nil {
+		t.Fatal(err)
+	}
+	if d.count != 2 || !d.selected[1] || !d.selected[childIndex] || d.selected[2] {
+		t.Fatalf("selection crossed tool scope: %v", d.selected)
+	}
+	if err := v.Click("取消选择"); err != nil {
+		t.Fatal(err)
+	}
+	if d.count != 1 || !d.selected[1] || d.selected[childIndex] {
+		t.Fatal("clearing Cursor changed another tool's selection")
+	}
+	d.filter()
+	v.Frame()
+	opened, ok = a.aiFolderParent(d)
+	if !ok || opened.AI.Tool != "Cursor" {
+		t.Fatal("refreshing derived lists lost the open tool")
+	}
+	if err := v.Click("返回 AI 与开发"); err != nil {
+		t.Fatal(err)
+	}
+	if d.ai.row != row {
+		t.Fatal("return focused a different tool with the same path")
+	}
+	if d.list.Key(row) == d.list.Key(slices.Index(d.ai.listEntries, 0)) {
+		t.Fatal("tools sharing a path have colliding list keys")
+	}
+	v.Key(0, native.KeyEnter)
+	opened, ok = a.aiFolderParent(d)
+	if !ok || opened.AI.Tool != "Cursor" {
+		t.Fatal("keyboard return reopened the wrong tool")
+	}
+	d.ai.tool = "Codex"
+	d.filter()
+	v.Frame()
+	if d.ai.folderPath != "" {
+		t.Fatal("filtering out the open tool retained another tool's directory")
+	}
+	if err := v.Click("打开 site"); err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(d.aiScope(), []int{1, 2}) || !d.selected[1] || d.count != 1 {
+		t.Fatal("switching tools changed the directory scope or existing selection")
+	}
+}
+
+func saveAIReviewSnapshot(t *testing.T, v *native.Tester, name string) {
+	t.Helper()
+	dir := os.Getenv("SWEEP_SNAPSHOT_DIR")
+	if dir == "" {
+		return
+	}
+	if err := os.MkdirAll(dir, 0700); err != nil {
+		t.Fatal(err)
+	}
+	file, err := os.Create(filepath.Join(dir, name+".png"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	err = png.Encode(file, v.Image())
+	closeErr := file.Close()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if closeErr != nil {
+		t.Fatal(closeErr)
+	}
+}
+
+func TestAIFolderReturnPreservesListPosition(t *testing.T) {
+	a, d := aiFixture()
+	d.result.Entries = make([]scan.Entry, 100)
+	for i := range d.result.Entries {
+		d.result.Entries[i] = scan.Entry{
+			Name: fmt.Sprintf("workspace-%03d", i), Path: fmt.Sprintf("/Users/demo/work/%03d", i), Directory: true,
+			AI: &scan.AIInfo{Tool: "Codex", Kind: scan.AIWorkspace, Impact: "项目工作目录"},
+		}
+	}
+	d.selected = make([]bool, len(d.result.Entries))
+	d.filter()
+	v := native.NewTester(a.view, 960, 680)
+	d.list.ScrollTo(50, native.Start)
+	v.Frame()
+	before, ok := v.Find("打开 workspace-050")
+	if !ok {
+		t.Fatal("could not reach the middle of the directory list")
+	}
+	if err := v.Click("打开 workspace-050"); err != nil {
+		t.Fatal(err)
+	}
+	if err := v.Click("返回 AI 与开发"); err != nil {
+		t.Fatal(err)
+	}
+	after, ok := v.Find("打开 workspace-050")
+	if !ok || after.Y != before.Y {
+		t.Fatalf("return changed the list position: before=%+v after=%+v", before, after)
+	}
+	if d.ai.focusedPath != d.result.Entries[50].Path || a.busy {
+		t.Fatal("return lost the directory focus or started work")
 	}
 }

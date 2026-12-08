@@ -35,9 +35,6 @@ func (a *app) workflow(c *native.Context) {
 				} else {
 					detail = fmt.Sprintf("未发现符合条件的缓存、项目产物或安装包；最近 %d 天内修改的缓存与日志会保留", a.config.CacheDays)
 				}
-				if d.result.Skipped > 0 {
-					detail += "；部分位置受 macOS 权限保护"
-				}
 			}
 			if a.page == page(scan.Trash) {
 				title, detail = "废纸篓暂无可清理项目", "当前用户的废纸篓中没有可处理的条目"
@@ -274,6 +271,9 @@ func (a *app) workflowNotice(c *native.Context, d *pageData) {
 		a.trashPermissionNotice(c, d)
 		return
 	}
+	if (a.page == page(scan.Smart) || a.page == page(scan.Deep)) && d.result.PermissionDenied {
+		a.scanPermissionNotice(c, d)
+	}
 	label, detail := a.workflowNoticeText(d)
 	if label == "" {
 		return
@@ -318,6 +318,11 @@ func (a *app) workflowNoticeText(d *pageData) (string, string) {
 			label += " · + 表示部分计量"
 		}
 		labels = append(labels, label)
+	}
+	if len(d.result.Warnings) > 0 {
+		if d.result.Skipped == 0 {
+			labels = append(labels, "有扫描提示")
+		}
 		details = append(details, d.result.Warnings...)
 	}
 	// Routine timing remains available on the footer summary; failures stay visible.

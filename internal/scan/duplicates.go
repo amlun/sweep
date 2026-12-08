@@ -84,11 +84,22 @@ func findDuplicates(ctx context.Context, bySize map[int64][]Entry, r *Result, ad
 			}
 			return strings.Compare(a.Path, b.Path)
 		})
+		var sampled []bool
+		if size >= duplicateSampleThreshold {
+			var err error
+			sampled, err = duplicateSampleCandidates(ctx, group, r, buf, locate)
+			if err != nil {
+				return err
+			}
+		}
 		originals := make(map[[32]byte]*Entry)
 		seen := make(map[string]bool)
-		for _, e := range group {
+		for i, e := range group {
 			if err := ctx.Err(); err != nil {
 				return err
+			}
+			if sampled != nil && !sampled[i] {
+				continue
 			}
 			id := identity(e.info)
 			if id != "" && seen[id] {
@@ -98,7 +109,10 @@ func findDuplicates(ctx context.Context, bySize map[int64][]Entry, r *Result, ad
 			locate(e.Path)
 			sum, err := hashFile(ctx, e, buf)
 			if err != nil {
-				r.warn(err.Error())
+				if ctx.Err() != nil {
+					return ctx.Err()
+				}
+				r.warnError(err)
 				continue
 			}
 			if id != "" {

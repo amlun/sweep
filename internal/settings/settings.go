@@ -18,6 +18,7 @@ const MaxProjectRoots = 16
 // Config contains user preferences.
 type Config struct {
 	Appearance      string            `json:"appearance"`
+	CheckAppUpdates bool              `json:"checkAppUpdates"`
 	MinSizeMB       int               `json:"minSizeMB"`
 	OldDays         int               `json:"oldDays"`
 	CacheDays       int               `json:"cacheDays"`
@@ -29,7 +30,7 @@ type Config struct {
 
 // Defaults returns conservative scan thresholds.
 func Defaults() Config {
-	return Config{Appearance: "system", MinSizeMB: 100, OldDays: 180, CacheDays: 7, ProjectIdleDays: 30}
+	return Config{Appearance: "system", CheckAppUpdates: true, MinSizeMB: 100, OldDays: 180, CacheDays: 7, ProjectIdleDays: 30}
 }
 
 // Path locates the configuration beneath the platform user config directory.

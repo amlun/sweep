@@ -23,12 +23,17 @@ func TestGlassMonitorAndAIKeepControlsReachable(t *testing.T) {
 						a, d = aiManagementFixture()
 						d.ai.availability, d.ai.purpose = "可清理", "会话历史"
 						d.filter()
-						labels = []string{"筛选清理状态", "选择此项", "在 Finder 中显示", "移入废纸篓…"}
+						labels = []string{"选择会话 会话记录", "在 Finder 中显示", "移入废纸篓…", "返回 AI 与开发"}
 					}
 					a.config.Appearance = appearance
 					v := native.NewTester(a.view, size[0], size[1])
 					v.SetVibrancy(true)
 					v.Frame()
+					if screen == "ai" {
+						if err := v.Click("查看 会话记录"); err != nil {
+							t.Fatal(err)
+						}
+					}
 					for _, label := range labels {
 						r, ok := v.Find(label)
 						if !ok || r.W <= 0 || r.H <= 0 || r.X < 192 || r.Y < 0 || r.X+r.W > float32(size[0]) || r.Y+r.H > float32(size[1]) {

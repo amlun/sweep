@@ -273,7 +273,7 @@ func scanBulkPrototypeUsing(ctx context.Context, o Options, each func(context.Co
 					return nil
 				}
 				if info.IsDir() {
-					if e.name == "Library" || strings.EqualFold(filepath.Ext(e.name), ".app") {
+					if fileScanProtectedDirectory(path, o.Home) || strings.EqualFold(filepath.Ext(e.name), ".app") {
 						return nil
 					}
 					return walk(path, depth+1)

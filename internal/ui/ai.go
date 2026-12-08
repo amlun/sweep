@@ -23,7 +23,17 @@ type aiReview struct {
 	tool, purpose, availability string
 	tools, purposes             []string
 	row                         int
-	focusedPath                 string
+	focusedPath, focusedTool    string
+	listEntries                 []int
+	children                    map[int][]int
+	folderPath, folderTool      string
+	folderRow                   int
+	folderList                  native.ListState
+	showInfo                    bool
+	restoreFocus                bool
+	expandedPath                string
+	groups                      map[int]aiGroupSummary
+	scopeHiddenSelected         int
 	bytes, candidateBytes       int64
 	recycleBytes                int64
 	recycleCount                int
@@ -32,6 +42,11 @@ type aiReview struct {
 	candidates                  []int
 	hiddenSelected              int
 	partial                     bool
+}
+
+type aiGroupSummary struct {
+	cleanable, selected int
+	bytes               int64
 }
 
 func aiKindLabel(kind scan.AIKind) string {
@@ -140,44 +155,147 @@ func (d *pageData) prepareAI() {
 		d.filter()
 		r.dirty = false
 	}
+	d.prepareAIList()
+	if r.folderPath != "" && indexOfAIParent(d, r.folderPath, r.folderTool) < 0 {
+		r.folderPath, r.folderTool = "", ""
+		r.folderRow = -1
+		r.folderList = native.ListState{}
+	}
 	r.row = -1
-	r.visibleRecycleCount = 0
-	r.candidates = r.candidates[:0]
-	for row, i := range d.visible {
+	for row, i := range r.listEntries {
 		entry := d.result.Entries[i]
-		if entry.Path == r.focusedPath {
+		if entry.Path == r.focusedPath && entry.AI.Tool == r.focusedTool {
 			r.row = row
-		}
-		if aiCanRecycle(entry) {
-			r.visibleRecycleCount++
-		}
-		if aiRebuildable(entry) {
-			r.candidates = append(r.candidates, i)
 		}
 	}
 	if r.row < 0 {
-		r.focusedPath = ""
-		if len(d.visible) > 0 {
+		r.focusedPath, r.focusedTool = "", ""
+		if len(r.listEntries) > 0 {
 			r.row = 0
-			r.focusedPath = d.result.Entries[d.visible[0]].Path
+			e := d.result.Entries[r.listEntries[0]]
+			r.focusedPath, r.focusedTool = e.Path, e.AI.Tool
 		}
 	}
 	d.aiSelection()
 }
 
+func (d *pageData) prepareAIList() {
+	r := &d.ai
+	r.listEntries = r.listEntries[:0]
+	r.children = make(map[int][]int)
+	r.groups = make(map[int]aiGroupSummary)
+	parents := make(map[string]int)
+	for i, e := range d.result.Entries {
+		if e.AI != nil && e.AI.IncludedIn == "" && e.Directory {
+			parents[aiEntryKey(e)] = i
+		}
+	}
+	grouped := make(map[int]int)
+	for _, i := range d.visible {
+		e := d.result.Entries[i]
+		if e.AI == nil || e.AI.IncludedIn == "" {
+			continue
+		}
+		parent, ok := parents[e.AI.Tool+"\x00"+e.AI.IncludedIn]
+		if !ok || parent == i {
+			continue
+		}
+		r.children[parent] = append(r.children[parent], i)
+		if aiCanRecycle(e) {
+			summary := r.groups[parent]
+			summary.cleanable++
+			summary.bytes = addSpaceBytes(summary.bytes, max(0, e.Size))
+			r.groups[parent] = summary
+		}
+		grouped[i] = parent
+	}
+	added := make(map[int]bool)
+	appendRow := func(i int) {
+		if !added[i] {
+			r.listEntries = append(r.listEntries, i)
+			added[i] = true
+		}
+	}
+	for _, i := range d.visible {
+		if parent, ok := grouped[i]; ok {
+			appendRow(parent)
+			continue
+		}
+		appendRow(i)
+	}
+}
+
 func (d *pageData) aiSelection() {
-	d.ai.selectionDirty = false
-	d.ai.hiddenSelected = d.count
+	r := &d.ai
+	r.selectionDirty = false
+	r.hiddenSelected = d.count
 	for _, i := range d.visible {
 		if i < len(d.selected) && d.selected[i] {
-			d.ai.hiddenSelected--
+			r.hiddenSelected--
+		}
+	}
+	for parent, children := range r.children {
+		summary := r.groups[parent]
+		summary.selected = 0
+		for _, i := range children {
+			if d.selected[i] {
+				summary.selected++
+			}
+		}
+		r.groups[parent] = summary
+	}
+	r.scopeHiddenSelected, r.visibleRecycleCount = d.count, 0
+	r.candidates = r.candidates[:0]
+	for _, i := range d.aiScope() {
+		e := d.result.Entries[i]
+		if d.selected[i] {
+			r.scopeHiddenSelected--
+		}
+		if aiCanRecycle(e) {
+			r.visibleRecycleCount++
+		}
+		if aiRebuildable(e) {
+			r.candidates = append(r.candidates, i)
 		}
 	}
 }
 
+func (d *pageData) aiScope() []int {
+	if d.ai.folderPath != "" {
+		if i := indexOfAIParent(d, d.ai.folderPath, d.ai.folderTool); i >= 0 {
+			if children := d.ai.children[i]; len(children) > 0 {
+				return children
+			}
+			if row := slices.Index(d.visible, i); row >= 0 {
+				return d.visible[row : row+1]
+			}
+		}
+		return nil
+	}
+	return d.visible
+}
+
+func (d *pageData) openAIFolder(row int) {
+	r := &d.ai
+	r.row = row
+	e := d.result.Entries[r.listEntries[row]]
+	r.focusedPath, r.focusedTool = e.Path, e.AI.Tool
+	r.folderPath, r.folderTool = r.focusedPath, r.focusedTool
+	r.folderRow, r.folderList = -1, native.ListState{}
+	r.showInfo, r.expandedPath, r.selectionDirty = false, "", true
+	r.restoreFocus = true
+}
+
+func (d *pageData) closeAIFolder() {
+	r := &d.ai
+	r.folderPath, r.folderTool, r.expandedPath = "", "", ""
+	r.folderList, r.selectionDirty = native.ListState{}, true
+	r.restoreFocus = true
+}
+
 func (d *pageData) focusedAIEntry() (scan.Entry, bool) {
-	if row := d.ai.row; row >= 0 && row < len(d.visible) {
-		entry := d.result.Entries[d.visible[row]]
+	if row := d.ai.row; row >= 0 && row < len(d.ai.listEntries) {
+		entry := d.result.Entries[d.ai.listEntries[row]]
 		return entry, entry.AI != nil
 	}
 	return scan.Entry{}, false
@@ -196,9 +314,16 @@ func (a *app) aiView(c *native.Context) {
 		return
 	}
 	d.prepareAI()
-	a.aiSummary(c, d)
-	native.Column(c).FillWidth().Grow(1).MinHeight(0).Children(func() {
-		a.aiToolbar(c, d)
+	if d.ai.folderPath != "" && c.Shortcut(native.Cmd, native.KeyLeft) {
+		d.closeAIFolder()
+	}
+	native.Column(c).Key("ai-review-panel").FillWidth().Grow(1).MinHeight(0).Clip().Children(func() {
+		if d.ai.folderPath == "" {
+			a.aiSummary(c, d)
+			a.aiToolbar(c, d)
+		} else {
+			a.aiFolderHeader(c, d)
+		}
 		if a.busy {
 			native.Progress(c, -1).FillWidth().Height(2)
 		}
@@ -212,10 +337,11 @@ func (a *app) aiView(c *native.Context) {
 			a.emptyState(c, title, detail)
 			return
 		}
-		native.Row(c).FillWidth().Grow(1).MinHeight(0).Children(func() {
+		if d.ai.folderPath == "" {
 			a.aiList(c, d)
-			a.aiDetail(c, d)
-		})
+		} else {
+			a.aiFolderView(c, d)
+		}
 	})
 	a.workflowNotice(c, d)
 	a.aiFooter(c, d)
@@ -223,28 +349,35 @@ func (a *app) aiView(c *native.Context) {
 
 func (a *app) aiSummary(c *native.Context, d *pageData) {
 	p, r := a.palette, &d.ai
-	native.Row(c).FillWidth().Height(68).Padding(0, 0, 12).Gap(28).AlignItems(native.Center).BorderWidth(0, 0, 1, 0).BorderColor(p.border).Children(func() {
+	native.Row(c).FillWidth().Height(76).Gap(20).AlignItems(native.Center).BorderWidth(1, 0, 1, 0).BorderColor(p.border).Children(func() {
+		native.Column(c).Gap(4).Children(func() {
+			native.Text(c, "可清理候选").FontSize(11).TextColor(p.muted)
+			numericTransition(c, native.Text(c, system.Bytes(r.recycleBytes)).FontSize(24).Bold().TextColor(p.accent))
+		})
 		label := system.Bytes(r.bytes)
 		if r.partial {
 			label += " +"
 		}
-		for _, metric := range []struct {
-			label, value string
-			color        native.Color
-		}{
-			{"已识别占用", label, p.violet}, {"可清理候选", system.Bytes(r.recycleBytes), p.accent}, {"已识别工具", fmt.Sprintf("%d 个", r.toolCount), p.blue},
-		} {
-			native.Column(c).Grow(1).Basis(0).MinWidth(0).Gap(5).Children(func() {
-				native.Text(c, metric.label).FontSize(11).TextColor(p.muted)
-				numericTransition(c, native.Text(c, metric.value).FontSize(22).Bold().TextColor(metric.color))
-			})
+		native.Column(c).Grow(1).MinWidth(0).Gap(5).Children(func() {
+			for _, metric := range []struct{ label, value string }{
+				{"已识别占用", label}, {"已识别工具", fmt.Sprintf("%d 个", r.toolCount)},
+			} {
+				native.Row(c).FillWidth().Gap(6).Children(func() {
+					native.Text(c, metric.label).FontSize(11).TextColor(p.muted)
+					native.Text(c, metric.value).MinWidth(0).FontSize(11).TextColor(p.muted).MaxLines(1)
+				})
+			}
+		})
+		if native.TextInput(c, &d.query).Label("搜索 AI 数据").Placeholder("搜索项目、名称或路径").Width(184).Height(30).Disabled(a.busy).Changed() {
+			d.filter()
+			d.prepareAI()
 		}
 	})
 }
 
 func (a *app) aiToolbar(c *native.Context, d *pageData) {
-	native.Row(c).FillWidth().Height(46).Gap(8).AlignItems(native.Center).BorderWidth(0, 0, 1, 0).BorderColor(a.palette.border).Children(func() {
-		if native.Select(c, &d.ai.tool, d.ai.tools).Label("筛选 AI 工具").Width(156).Height(30).FontSize(11).Disabled(a.busy).Changed() {
+	native.Row(c).FillWidth().Height(48).Gap(8).AlignItems(native.Center).BorderWidth(0, 0, 1, 0).BorderColor(a.palette.border).Children(func() {
+		if native.Select(c, &d.ai.tool, d.ai.tools).Label("筛选 AI 工具").Width(140).Height(30).FontSize(11).Disabled(a.busy).Changed() {
 			d.filter()
 			d.prepareAI()
 		}
@@ -259,160 +392,460 @@ func (a *app) aiToolbar(c *native.Context, d *pageData) {
 			d.filter()
 			d.prepareAI()
 		}
-		if native.TextInput(c, &d.query).Label("搜索 AI 数据").Placeholder("搜索项目、名称或路径").Grow(1).MinWidth(80).Height(30).Disabled(a.busy).Changed() {
-			d.filter()
-			d.prepareAI()
-		}
+	})
+}
+
+// Keep the virtual row's selection surface neutral. Its child controls retain
+// the normal theme, including green checkboxes and primary actions.
+func (a *app) aiReviewList(c *native.Context, key string, state *native.ListState, count int, build func(native.ListRow)) native.Element {
+	theme := c.Theme()
+	rowTheme := *theme
+	rowTheme.Accent, rowTheme.InactiveAccent, rowTheme.AccentText = a.palette.canvas, a.palette.canvas, a.palette.text
+	c.SetTheme(&rowTheme)
+	defer c.SetTheme(theme)
+	return native.List(c.Key(key), state, count).Grow(1).FillWidth().MinHeight(0).Disabled(a.busy).Rows(func(row native.ListRow) {
+		c.SetTheme(theme)
+		defer c.SetTheme(&rowTheme)
+		build(row)
 	})
 }
 
 func (a *app) aiList(c *native.Context, d *pageData) {
 	r, p := &d.ai, a.palette
-	if len(d.visible) == 0 {
-		native.Column(c).Grow(1).MinWidth(0).FillHeight().Center().Gap(8).Children(func() {
+	if len(r.listEntries) == 0 {
+		native.Column(c).Grow(1).FillWidth().Center().Gap(10).Children(func() {
 			native.Text(c, "没有匹配项目").FontSize(13).TextColor(p.muted)
-			native.Text(c, "调整工具、用途或搜索条件").FontSize(11).TextColor(p.muted)
+			if native.Button(c, "清除筛选").FontSize(11).Height(30).Disabled(a.busy).Clicked() {
+				d.query, r.tool, r.purpose, r.availability = "", aiAllTools, aiAllKinds, "全部项目"
+				d.filter()
+			}
 		})
 		return
 	}
-	d.list.Key = func(row int) any { return d.result.Entries[d.visible[row]].Path }
-	d.list.Label = func(row int) string { return d.result.Entries[d.visible[row]].Name }
+	d.list.Key = func(row int) any { return aiEntryKey(d.result.Entries[r.listEntries[row]]) }
+	d.list.Label = func(row int) string { return d.result.Entries[r.listEntries[row]].Name }
 	d.list.Selected = &r.row
-	list := native.List(c, &d.list, len(d.visible)).Grow(1).MinWidth(0).FillHeight().MinHeight(0).Disabled(a.busy).Rows(func(row native.ListRow) {
-		i := d.visible[row.Index]
+	list := a.aiReviewList(c, "ai-root-list", &d.list, len(r.listEntries), func(row native.ListRow) {
+		i := r.listEntries[row.Index]
 		e := d.result.Entries[i]
-		background := native.Transparent
+		bg := native.Transparent
 		if row.Selected() {
-			background = p.wash(p.violet)
+			bg = p.wash(p.violet)
 		}
-		native.Row(c).Key("ai-row-"+e.Path).FillWidth().Height(66).Padding(9, 10).Gap(10).AlignItems(native.Center).Background(background).BorderWidth(0, 0, 1, 0).BorderColor(p.border).Transition(colorTransition).Children(func() {
-			if aiCanRecycle(e) {
-				if native.Checkbox(c.Key("ai-select-"+e.Path), &d.selected[i], "").Label(aiSelectionLabel(e)).Disabled(a.busy || d.needsRescan() || a.configProblem != "").Changed() {
-					d.recount()
-				}
-			} else {
-				native.Box(c).Width(16).Shrink(0)
+		native.Row(c).Key("ai-row-"+aiEntryKey(e)).FillWidth().Height(70).Padding(0, 12).Gap(12).AlignItems(native.Center).Background(bg).BorderWidth(0, 0, 1, 0).BorderColor(p.border).Children(func() {
+			a.aiCheckbox(c, d, i)
+			label := "查看 " + e.Name
+			if e.Directory {
+				label = "打开 " + e.Name
 			}
-			symbol := "folder"
-			if e.AI != nil && e.AI.Kind == scan.AIArtifact {
-				symbol = "code"
-			} else if !e.Directory {
-				symbol = "file"
+			b := native.ButtonBase(c.Key("ai-open-" + aiEntryKey(e))).Grow(1).MinWidth(0).FillHeight().Padding(0).Background(native.Transparent).TextColor(p.text).Label(label).Disabled(a.busy)
+			if b.Hovered() {
+				b.Background(p.wash(p.violet))
 			}
-			iconColor := p.categoryColor(aiKindLabel(e.AI.Kind))
-			a.icon(c, symbol, 17, iconColor)
-			native.Column(c).Grow(1).MinWidth(0).Gap(5).Children(func() {
-				native.Text(c, e.Name).FontSize(13).Bold().TextColor(p.text).MaxLines(1).Tooltip(e.Name)
-				label := e.Category
-				if e.AI != nil {
-					label = e.AI.Tool + " · " + aiKindLabel(e.AI.Kind)
-					if project := e.AI.Project; project != "" && e.AI.Kind == scan.AIArtifact {
-						label += " · " + filepath.Base(project)
-					}
-				}
-				native.Text(c, aiAvailability(e)+" · "+label).FontSize(11).TextColor(p.muted).MaxLines(1).Tooltip(aiAvailability(e) + " · " + label)
+			b.Children(func() {
+				native.Row(c).FillWidth().Gap(12).AlignItems(native.Center).Children(func() {
+					a.icon(c, aiSymbol(e), 22, p.categoryColor(aiKindLabel(e.AI.Kind)))
+					native.Column(c).Grow(1).MinWidth(0).Gap(6).Children(func() {
+						native.Row(c).FillWidth().MinWidth(0).Gap(10).AlignItems(native.Center).Children(func() {
+							native.Text(c, e.Name).MinWidth(0).FontSize(13).Bold().TextColor(p.text).MaxLines(1).Tooltip(e.Name)
+							native.Text(c, e.AI.Tool+" · "+aiKindLabel(e.AI.Kind)).MinWidth(0).FontSize(10).TextColor(p.muted).MaxLines(1)
+						})
+						native.Text(c, displayPath(e.Path, a.home)).FillWidth().FontSize(11).TextColor(p.muted).MaxLines(1).TruncateMiddle().Tooltip(e.Path)
+					})
+					native.Column(c).Width(144).Shrink(0).AlignItems(native.End).Gap(6).Children(func() {
+						native.Text(c, spaceSize(e)).FontSize(13).Bold().TextColor(p.text)
+						label, color := aiAvailability(e), p.muted
+						if summary := r.groups[i]; summary.cleanable > 0 {
+							label, color = "可清理 "+system.Bytes(summary.bytes), p.accent
+							if summary.selected > 0 {
+								label = fmt.Sprintf("已选 %d 项 · %s", summary.selected, label)
+							}
+						} else if aiCanRecycle(e) {
+							color = p.accent
+						}
+						native.Text(c, label).FontSize(10).TextColor(color).MaxLines(1).Tooltip(label)
+					})
+					a.icon(c, "arrow", 12, p.muted)
+				})
 			})
-			native.Text(c, spaceSize(e)).FontSize(11).TextColor(p.muted).Shrink(0)
+			if b.Clicked() {
+				d.openAIFolder(row.Index)
+			}
 		})
 	})
-	if list.Changed() && r.row >= 0 && r.row < len(d.visible) {
-		r.focusedPath = d.result.Entries[d.visible[r.row]].Path
+	if list.Changed() && r.row >= 0 && r.row < len(r.listEntries) {
+		e := d.result.Entries[r.listEntries[r.row]]
+		r.focusedPath, r.focusedTool = e.Path, e.AI.Tool
+	}
+	if list.Submitted() && r.row >= 0 && r.row < len(r.listEntries) {
+		d.openAIFolder(r.row)
+	}
+	if r.restoreFocus && r.folderPath == "" && d.list.Focus(c) {
+		r.restoreFocus = false
 	}
 }
 
-func (a *app) aiDetail(c *native.Context, d *pageData) {
-	p := a.palette
-	native.Column(c).Width(268).Shrink(0).FillHeight().MinHeight(0).BorderWidth(0, 0, 0, 1).BorderColor(p.border).Children(func() {
-		e, ok := d.focusedAIEntry()
-		if !ok {
-			native.Column(c).Fill().Padding(18).Center().Children(func() {
-				native.Text(c, "选择项目查看详情").FontSize(12).TextColor(p.muted)
-			})
-			return
+func aiSymbol(e scan.Entry) string {
+	if e.AI.Kind == scan.AIArtifact {
+		return "code"
+	}
+	if e.Directory {
+		return "folder"
+	}
+	return "file"
+}
+
+func (a *app) aiCheckbox(c *native.Context, d *pageData, index int) bool {
+	e := d.result.Entries[index]
+	if !aiCanRecycle(e) {
+		native.Box(c).Width(16).Shrink(0)
+		return false
+	}
+	if native.Checkbox(c.Key("ai-select-"+aiEntryKey(e)), &d.selected[index], "").Label(aiSelectionLabel(e)).Disabled(a.busy || d.needsRescan() || a.configProblem != "").Changed() {
+		d.recount()
+		if d.ai.folderPath != "" {
+			d.ai.restoreFocus = true
 		}
-		native.Scroll(c.Key("ai-detail-" + e.Path)).Grow(1).MinHeight(0).FillWidth().Children(func() {
-			native.Column(c).FillWidth().Padding(18).Gap(16).Children(func() {
-				native.Column(c).FillWidth().Gap(6).Children(func() {
-					native.Text(c, e.Name).FillWidth().FontSize(17).Bold().Tooltip(e.Name)
-					native.Text(c, spaceSize(e)).FontSize(23).Bold().TextColor(p.text)
-					native.Text(c, aiAvailability(e)+" · "+e.AI.Tool+" · "+aiKindLabel(e.AI.Kind)).FillWidth().FontSize(11).TextColor(p.muted)
+		return true
+	}
+	return false
+}
+
+func (a *app) aiFolderHeader(c *native.Context, d *pageData) {
+	p, r := a.palette, &d.ai
+	e, ok := a.aiFolderParent(d)
+	if !ok {
+		return
+	}
+	native.Row(c).FillWidth().Height(42).Gap(8).AlignItems(native.Center).BorderWidth(1, 0, 1, 0).BorderColor(p.border).Children(func() {
+		b := native.ButtonBase(c).Label("返回 AI 与开发").Tooltip("返回列表 ⌘←").Height(28).PaddingX(0).Gap(6).Background(native.Transparent).TextColor(p.muted)
+		b.Children(func() {
+			a.icon(c, "arrow", 11, p.muted).Rotate(180)
+			native.Text(c, "AI 与开发").FontSize(11).TextColor(p.muted)
+		})
+		if b.Clicked() {
+			d.closeAIFolder()
+		}
+		a.icon(c, "arrow", 10, p.muted)
+		native.Text(c, e.Name).Grow(1).MinWidth(0).FontSize(11).TextColor(p.text).MaxLines(1).Tooltip(e.Name)
+		if native.Button(c, "显示位置").Label("在 Finder 中显示").FontSize(11).Height(28).Background(native.Transparent).Border(0, native.Transparent).Disabled(a.busy).Clicked() {
+			mygo.Shell.ShowItemInFolder(e.Path)
+		}
+	})
+	native.Column(c).FillWidth().Padding(16, 12).Gap(12).Children(func() {
+		native.Row(c).FillWidth().Gap(12).AlignItems(native.Center).Children(func() {
+			if aiCanRecycle(e) {
+				a.aiCheckbox(c, d, indexOfAIParent(d, e.Path, e.AI.Tool))
+			}
+			a.icon(c, aiSymbol(e), 24, p.categoryColor(aiKindLabel(e.AI.Kind)))
+			native.Column(c).Grow(1).MinWidth(0).Gap(5).Children(func() {
+				native.Row(c).FillWidth().MinWidth(0).Gap(8).AlignItems(native.Center).Children(func() {
+					native.Text(c, e.Name).MinWidth(0).FontSize(16).Bold().TextColor(p.text).MaxLines(1).Tooltip(e.Name)
+					native.Text(c, e.AI.Tool+" · "+aiKindLabel(e.AI.Kind)).MinWidth(0).FontSize(10).TextColor(p.muted).MaxLines(1)
 				})
-				impactLabel := "用途说明"
-				if aiCanRecycle(e) {
-					impactLabel = "清理后影响"
-				}
-				if !aiCanRecycle(e) {
-					a.aiDetailField(c, "保留原因", fallback(e.Note, "仅作空间盘点，不直接清理此项"))
-				}
-				a.aiDetailField(c, impactLabel, fallback(e.AI.Impact, "审阅内容与来源后决定处理方式"))
-				if e.AI.Kind == scan.AISession {
-					a.aiDetailField(c, "会话保留", fmt.Sprintf("至少保留 %d 天，按会话与文件更新时间复核", max(90, a.config.CacheDays)))
-				}
-				if e.AI.Project != "" {
-					a.aiDetailField(c, "所属项目", displayPath(e.AI.Project, a.home))
-				}
-				a.aiDetailField(c, "路径", displayPath(e.Path, a.home))
-				if e.AI.Evidence != "" {
-					a.aiDetailField(c, "来源", e.AI.Evidence)
-				}
-				capacity := "逻辑大小 " + spaceSize(e)
-				if e.AllocatedKnown {
-					capacity += "\n分配占用 " + system.Bytes(e.Allocated)
-				}
-				if e.AI.IncludedIn != "" {
-					capacity += "\n已计入上级盘点，汇总时不重复计算"
-				}
-				a.aiDetailField(c, "容量口径", capacity)
+				native.Text(c, displayPath(e.Path, a.home)).FillWidth().FontSize(11).TextColor(p.muted).MaxLines(1).TruncateMiddle().Tooltip(e.Path)
+			})
+			native.Column(c).Shrink(0).AlignItems(native.End).Gap(5).Children(func() {
+				native.Text(c, spaceSize(e)).FontSize(20).Bold().TextColor(p.text)
+				native.Text(c, "逻辑大小").FontSize(10).TextColor(p.muted)
 			})
 		})
-		native.Row(c).FillWidth().Padding(12, 18).Gap(8).Children(func() {
-			if aiCanRecycle(e) {
-				i := d.visible[d.ai.row]
-				label := "选择此项"
-				if d.selected[i] {
-					label = "取消选择此项"
-				}
-				if native.Button(c.Key("ai-detail-select"), label).Grow(1).Height(32).FontSize(11).Disabled(a.busy || d.needsRescan() || a.configProblem != "").Clicked() {
-					d.selected[i] = !d.selected[i]
-					d.recount()
-				}
+		note := e.AI.Impact
+		if !aiCanRecycle(e) {
+			note = fallback(e.Note, note)
+		}
+		if note != "" && len(r.children[indexOfAIParent(d, e.Path, e.AI.Tool)]) > 0 {
+			native.Text(c, note).FillWidth().FontSize(11).TextColor(p.muted).MaxLines(2).Tooltip(note)
+		}
+	})
+	if children := r.children[indexOfAIParent(d, e.Path, e.AI.Tool)]; len(children) > 0 {
+		native.Row(c).FillWidth().Height(38).PaddingX(16).Gap(10).AlignItems(native.Center).BorderWidth(1, 0, 1, 0).BorderColor(p.border).Children(func() {
+			native.Text(c, "已识别内容").FontSize(11).Bold().TextColor(p.text).Tooltip("目录占用按整体统计；这里只列出已识别的会话、模型和项目产物，完整内容可在 Finder 中查看")
+			summary := r.groups[indexOfAIParent(d, e.Path, e.AI.Tool)]
+			label := fmt.Sprintf("%d 项", len(children))
+			if summary.cleanable > 0 {
+				label += fmt.Sprintf(" · %d 项可清理", summary.cleanable)
 			}
-			if native.Button(c.Key("ai-reveal"), "显示位置").Label("在 Finder 中显示").Tooltip("在 Finder 中显示").Grow(1).Height(32).FontSize(11).Disabled(a.busy).Clicked() {
-				mygo.Shell.ShowItemInFolder(e.Path)
+			if d.query != "" || r.purpose != aiAllKinds || r.availability != "全部项目" {
+				label += " · 已筛选"
+			}
+			native.Text(c, label).Grow(1).MinWidth(0).FontSize(10).TextColor(p.muted).MaxLines(1)
+			b := native.ButtonBase(c).Height(26).PaddingX(0).Gap(6).Background(native.Transparent).Label("目录信息").Expanded(r.showInfo)
+			b.Children(func() {
+				native.Text(c, "目录信息").FontSize(11).TextColor(p.muted)
+				arrow := a.icon(c, "arrow", 10, p.muted)
+				if r.showInfo {
+					arrow.Rotate(90)
+				}
+			})
+			if b.Clicked() {
+				r.showInfo = !r.showInfo
+				if r.showInfo {
+					// Reveal the inserted first row instead of keeping the old
+					// child anchor, which would hide the information above it.
+					r.folderList.ScrollTo(0, native.Start)
+				}
 			}
 		})
+	}
+}
+
+// Details share the directory's virtual list; expanding them never creates
+// another scrolling surface or reads files during rendering.
+func (a *app) aiEntryInfo(c *native.Context, e scan.Entry) {
+	native.Column(c).FillWidth().Padding(4, 16, 12).Children(func() {
+		if !aiCanRecycle(e) {
+			a.aiDetailField(c, "保留原因", fallback(e.Note, "仅查看"))
+		}
+		label := "用途说明"
+		if aiCanRecycle(e) {
+			label = "清理后影响"
+		}
+		if e.AI.Impact != "" {
+			a.aiDetailField(c, label, e.AI.Impact)
+		}
+		if e.AI.Kind == scan.AISession {
+			a.aiDetailField(c, "会话保留", fmt.Sprintf("至少保留 %d 天，按会话与文件更新时间复核", max(90, a.config.CacheDays)))
+		}
+		if refs := e.AI.References; refs != nil {
+			if refs.WholeRepository {
+				a.aiDetailField(c, "清理范围", "全部缓存版本与权重")
+			}
+			status := "未完整确认；已确认大小仅为可核对的部分"
+			if refs.Complete {
+				status = "本地引用已确认（布局与文件大小）"
+			}
+			a.aiDetailField(c, "引用状态", status)
+			names := strings.Join(refs.Names, "、")
+			if names == "" {
+				names = "未找到已确认的引用名称"
+				if refs.Complete {
+					names = "未发现本地 refs 引用"
+				}
+			}
+			nameLabel, sizeLabel := "引用名称", "引用大小"
+			if refs.WholeRepository {
+				nameLabel, sizeLabel = "缓存版本", "权重大小"
+			}
+			a.aiDetailField(c, nameLabel, names)
+			a.aiDetailField(c, sizeLabel, system.Bytes(refs.ConfirmedBytes))
+			if refs.Shared {
+				a.aiDetailField(c, "共享数据", "共享数据保留；引用大小已计入上级，不计入可回收容量")
+			}
+			a.aiDetailField(c, "使用情况", "仅核对本地工具引用，外部项目使用情况未检查")
+		}
+		if !e.Modified.IsZero() {
+			a.aiDetailField(c, "最后修改", e.Modified.Local().Format("2006-01-02 15:04"))
+		}
+		if e.AI.Project != "" {
+			label := "所属项目"
+			if e.AI.Kind == scan.AIModel {
+				label = "模型来源"
+			}
+			a.aiDetailField(c, label, displayPath(e.AI.Project, a.home))
+		}
+		a.aiDetailField(c, "路径", displayPath(e.Path, a.home))
+		if e.AI.Evidence != "" {
+			a.aiDetailField(c, "来源", e.AI.Evidence)
+		}
+		if e.AllocatedKnown {
+			a.aiDetailField(c, "分配占用", system.Bytes(e.Allocated))
+		}
+		if e.AI.IncludedIn != "" {
+			a.aiDetailField(c, "容量统计", "已计入 "+displayPath(e.AI.IncludedIn, a.home))
+		}
 	})
 }
 
 func (a *app) aiDetailField(c *native.Context, label, value string) {
-	native.Column(c).FillWidth().Gap(5).Children(func() {
-		native.Text(c, label).FontSize(11).TextColor(a.palette.muted)
-		native.Text(c, value).FillWidth().FontSize(12).Tooltip(value)
+	native.Row(c).FillWidth().Padding(10, 0).Gap(16).BorderWidth(0, 0, 1, 0).BorderColor(a.palette.border).Children(func() {
+		native.Text(c, label).Width(64).Shrink(0).FontSize(11).TextColor(a.palette.muted)
+		native.Text(c, value).Grow(1).MinWidth(0).FontSize(12).TextColor(a.palette.text).Tooltip(value)
+	})
+}
+
+func (a *app) aiFolderView(c *native.Context, d *pageData) {
+	r := &d.ai
+	parent := indexOfAIParent(d, r.folderPath, r.folderTool)
+	if parent < 0 {
+		return
+	}
+	entries := r.children[parent]
+	info := r.showInfo || len(entries) == 0
+	count := len(entries)
+	if info {
+		count++
+	}
+	r.folderList.Key = func(row int) any {
+		if info {
+			if row == 0 {
+				return "info:" + aiEntryKey(d.result.Entries[parent])
+			}
+			row--
+		}
+		return aiEntryKey(d.result.Entries[entries[row]])
+	}
+	r.folderList.Label = func(row int) string {
+		if info {
+			if row == 0 {
+				return "目录信息"
+			}
+			row--
+		}
+		return d.result.Entries[entries[row]].Name
+	}
+	r.folderList.Selected = &r.folderRow
+	if len(entries) == 0 {
+		r.folderList.Selected = nil
+	}
+	list := a.aiReviewList(c, "ai-directory-"+aiEntryKey(d.result.Entries[parent]), &r.folderList, count, func(row native.ListRow) {
+		index := row.Index
+		if info {
+			if index == 0 {
+				a.aiEntryInfo(c, d.result.Entries[parent])
+				return
+			}
+			index--
+		}
+		a.aiFolderChildRow(c, d, entries[index], row.Index)
+	})
+	if list.Submitted() {
+		row := r.folderRow
+		if info {
+			row--
+		}
+		if row >= 0 && row < len(entries) {
+			path := d.result.Entries[entries[row]].Path
+			if r.expandedPath == path {
+				path = ""
+			}
+			r.expandedPath = path
+		}
+	}
+	if r.restoreFocus && r.folderList.Focus(c) {
+		r.restoreFocus = false
+	}
+}
+
+func (a *app) aiFolderParent(d *pageData) (scan.Entry, bool) {
+	i := indexOfAIParent(d, d.ai.folderPath, d.ai.folderTool)
+	if i < 0 {
+		return scan.Entry{}, false
+	}
+	return d.result.Entries[i], true
+}
+
+func aiEntryKey(e scan.Entry) string { return e.AI.Tool + "\x00" + e.Path }
+
+func indexOfAIParent(d *pageData, path, tool string) int {
+	for _, i := range d.ai.listEntries {
+		e := d.result.Entries[i]
+		if e.Path == path && e.AI.Tool == tool {
+			return i
+		}
+	}
+	return -1
+}
+
+func (a *app) aiFolderChildRow(c *native.Context, d *pageData, index, row int) {
+	p, r := a.palette, &d.ai
+	e := d.result.Entries[index]
+	expanded := r.expandedPath == e.Path
+	background := native.Transparent
+	if expanded {
+		background = p.wash(p.violet)
+	}
+	native.Column(c).Key("ai-folder-child-"+e.Path).FillWidth().BorderWidth(0, 0, 1, 0).BorderColor(p.border).Children(func() {
+		native.Row(c).FillWidth().Height(70).PaddingX(12).Gap(12).AlignItems(native.Center).Background(background).Children(func() {
+			if a.aiCheckbox(c, d, index) {
+				r.folderList.Choose(row)
+			}
+			detail := fallback(e.AI.Impact, e.Note)
+			if !aiCanRecycle(e) {
+				detail = fallback(e.Note, detail)
+			}
+			b := native.ButtonBase(c.Key("ai-child-info-" + e.Path)).Grow(1).MinWidth(0).FillHeight().Padding(0).Background(native.Transparent).TextColor(p.text).Label("查看 " + e.Name).Tooltip(detail).Expanded(expanded).Disabled(a.busy)
+			if b.Hovered() {
+				b.Background(p.wash(p.violet))
+			}
+			b.Children(func() {
+				native.Row(c).FillWidth().Gap(12).AlignItems(native.Center).Children(func() {
+					a.icon(c, aiSymbol(e), 22, p.categoryColor(aiKindLabel(e.AI.Kind)))
+					native.Column(c).Grow(1).MinWidth(0).Gap(6).Children(func() {
+						name := e.Name
+						if relative, err := filepath.Rel(r.folderPath, e.Path); err == nil {
+							name = relative
+						}
+						native.Text(c, name).FillWidth().FontSize(13).Bold().TextColor(p.text).MaxLines(1).Tooltip(e.Path)
+						summary := aiKindLabel(e.AI.Kind)
+						if !e.Modified.IsZero() {
+							summary += " · 修改于 " + e.Modified.Local().Format("2006-01-02")
+						}
+						native.Text(c, summary).FillWidth().FontSize(11).TextColor(p.muted).MaxLines(1).Tooltip(detail)
+					})
+					native.Column(c).Width(92).Shrink(0).AlignItems(native.End).Gap(6).Children(func() {
+						native.Text(c, spaceSize(e)).FontSize(13).Bold().TextColor(p.text)
+						color := p.muted
+						if aiCanRecycle(e) {
+							color = p.accent
+						}
+						native.Text(c, aiAvailability(e)).FontSize(10).TextColor(color)
+					})
+					arrow := a.icon(c, "arrow", 12, p.muted)
+					if expanded {
+						arrow.Rotate(90)
+					}
+				})
+			})
+			if b.Clicked() {
+				r.folderList.Choose(row)
+				r.expandedPath = e.Path
+				r.restoreFocus = true
+				if expanded {
+					r.expandedPath = ""
+				}
+			}
+		})
+		if expanded {
+			a.aiEntryInfo(c, e)
+			native.Row(c).FillWidth().Padding(0, 16, 12).Justify(native.End).Children(func() {
+				if native.Button(c.Key("ai-child-reveal-"+e.Path), "在 Finder 中显示").FontSize(11).Height(28).Disabled(a.busy).Clicked() {
+					mygo.Shell.ShowItemInFolder(e.Path)
+				}
+			})
+		}
 	})
 }
 
 func (a *app) aiFooter(c *native.Context, d *pageData) {
+	d.prepareAI()
 	native.Row(c).FillWidth().Gap(10).AlignItems(native.Center).Children(func() {
-		if native.Button(c, "选择可重建产物").FontSize(11).Tooltip("选择当前筛选中的可重建项目产物").Disabled(a.busy || d.needsRescan() || a.configProblem != "" || len(d.ai.candidates) == 0).Clicked() {
+		if native.Button(c, "选择可重建产物").FontSize(11).Tooltip("选择当前列表中的可重建项目产物").Disabled(a.busy || d.needsRescan() || a.configProblem != "" || len(d.ai.candidates) == 0).Clicked() {
 			for _, i := range d.ai.candidates {
 				d.selected[i] = true
 			}
 			d.recount()
 		}
-		if native.Button(c, "取消选择").FontSize(11).Disabled(a.busy || d.count == 0).Clicked() {
-			clear(d.selected)
+		if native.Button(c, "取消选择").FontSize(11).Tooltip("取消当前列表中的选择，保留其他目录与筛选外的选择").Disabled(a.busy || d.count == d.ai.scopeHiddenSelected).Clicked() {
+			for _, i := range d.aiScope() {
+				d.selected[i] = false
+			}
 			d.recount()
 		}
 		native.Spacer(c)
 		d.prepareAI()
-		label := fmt.Sprintf("%d 项 · 当前可清理 %d 项", len(d.visible), d.ai.visibleRecycleCount)
+		label := fmt.Sprintf("当前可清理 %d 项", d.ai.visibleRecycleCount)
 		if d.ai.recycleCount == 0 {
 			label = "仅查看 · 当前没有可清理项目"
 		}
 		if d.count > 0 {
 			label = fmt.Sprintf("已选 %d 项 · %s", d.count, system.Bytes(d.bytes))
-			if d.ai.hiddenSelected > 0 {
-				label += fmt.Sprintf(" · 筛选外 %d 项", d.ai.hiddenSelected)
+			if d.ai.scopeHiddenSelected > 0 {
+				outside := "筛选外"
+				if d.ai.folderPath != "" {
+					outside = "当前列表外"
+				}
+				label += fmt.Sprintf(" · %s %d 项", outside, d.ai.scopeHiddenSelected)
 			}
 		}
 		native.Text(c, label).MinWidth(0).FontSize(11).TextColor(a.palette.muted).MaxLines(1).Tooltip(label)

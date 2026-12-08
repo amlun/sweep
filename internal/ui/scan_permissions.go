@@ -1,0 +1,25 @@
+package ui
+
+import (
+	"strings"
+
+	"github.com/egoist/mygo"
+
+	native "github.com/egoist/mygo/ui"
+)
+
+func (a *app) scanPermissionNotice(c *native.Context, d *pageData) {
+	const guidance = "部分位置因权限限制未扫描。可在系统设置的“隐私与安全性 → 完全磁盘访问权限”中添加并开启 Sweep，退出后重新打开应用并重新扫描。如使用 go run 或开发模式启动，请同时检查启动终端或开发工具的权限。"
+	detail := guidance
+	if len(d.result.Warnings) > 0 {
+		detail += "\n" + strings.Join(d.result.Warnings, "\n")
+	}
+	native.Row(c).FillWidth().Gap(12).AlignItems(native.Center).Children(func() {
+		native.Text(c, "部分位置因权限限制未扫描 · 完全磁盘访问权限").Grow(1).MinWidth(0).MaxLines(1).FontSize(11).TextColor(a.palette.muted).Tooltip(detail)
+		if native.Button(c, "打开权限设置").FontSize(12).Disabled(a.busy).Tooltip(guidance).Clicked() {
+			if err := mygo.Shell.OpenExternal(fullDiskAccessURL); err != nil {
+				a.message = "无法打开系统设置：" + err.Error()
+			}
+		}
+	})
+}
