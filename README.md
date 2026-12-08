@@ -113,7 +113,7 @@ npm run dev
 
 | 工作流 | 作用 |
 | --- | --- |
-| [CI](.github/workflows/ci.yml) | 推送和 PR 时分别在 Apple 芯片与 Intel 环境运行检查和测试，上传临时签名的 ZIP 包 |
+| [CI](.github/workflows/ci.yml) | 推送和 PR 时分别在 Apple 芯片与 Intel 环境运行检查、测试和生产构建编译。应用打包、ZIP 和发布产物只在 Release 工作流中生成 |
 | [Website](.github/workflows/website.yml) | `website/` 有改动时 lint 并构建官网 |
 | [Release](.github/workflows/release.yml) | 推送 `v*` 标签时分别构建两个架构的 DMG、ZIP 和签名更新包，签名、公证及校验通过后发布 |
 

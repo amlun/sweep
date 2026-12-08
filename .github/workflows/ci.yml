@@ -22,7 +22,7 @@ concurrency:
 
 jobs:
   app:
-    name: Check, test and package (${{ matrix.arch }}, ad-hoc)
+    name: Check and test (${{ matrix.arch }})
     strategy:
       fail-fast: false
       matrix:
@@ -33,8 +33,6 @@ jobs:
             runner: macos-15-intel
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 45
-    env:
-      SWEEP_ARCH: ${{ matrix.arch }}
     steps:
       - uses: actions/checkout@v4
 
@@ -49,18 +47,7 @@ jobs:
       - name: Test
         run: make test
 
-      - name: Package ad-hoc signed app
-        run: |
-          set -eu
-          CGO_ENABLED=0 go tool mygo build -platform "darwin/$SWEEP_ARCH" -sign - -skip-dmg -skip-notarize
-          app="build/darwin-$SWEEP_ARCH/Sweep.app"
-          test -d "$app"
-          codesign --verify --deep --strict "$app"
-          ditto -c -k --sequesterRsrc --keepParent "$app" "build/Sweep-darwin-$SWEEP_ARCH-${GITHUB_SHA::7}.zip"
-
-      - uses: actions/upload-artifact@v4
-        with:
-          name: Sweep-darwin-${{ matrix.arch }}-ad-hoc
-          path: build/Sweep-darwin-${{ matrix.arch }}-*.zip
-          if-no-files-found: error
-          retention-days: 14
+      # Production tags and ldflags are not covered by go test. This compiles
+      # build/sweep only; app bundles, ZIPs, and artifact uploads stay in release.yml.
+      - name: Compile
+        run: make build

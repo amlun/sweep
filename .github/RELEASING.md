@@ -4,7 +4,7 @@
 
 | 工作流 | 触发条件 | 做什么 |
 | --- | --- | --- |
-| [`ci.yml`](workflows/ci.yml) | 推送到 `main`、Pull Request、手动触发；只改官网或文档时跳过 | 在 ARM 和 Intel runner 分别运行 `make check`、`make test`，上传临时签名的对应架构 ZIP，保留 14 天 |
+| [`ci.yml`](workflows/ci.yml) | 推送到 `main`、Pull Request、手动触发；只改官网或文档时跳过 | 在 ARM 和 Intel runner 分别运行 `make check`、`make test` 和 `make build`。不打包应用、不生成 ZIP、不上传安装产物 |
 | [`website.yml`](workflows/website.yml) | `website/` 有改动时 | `npm ci`、`npm run lint`、`npm run build`，上传 `dist/`。线上部署由 Vercel 完成 |
 | [`release.yml`](workflows/release.yml) | 推送 `v*` 标签 | 检查和测试通过后，为 Apple 芯片和 Intel 构建、签名、公证，然后创建 GitHub Release |
 
