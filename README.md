@@ -7,7 +7,7 @@
 <p align="center">
   <a href="https://github.com/amlun/sweep/releases/latest"><img src="https://img.shields.io/github/v/release/amlun/sweep?label=Release&color=188438" alt="Release"></a>
   <a href="https://github.com/amlun/sweep/actions/workflows/ci.yml"><img src="https://github.com/amlun/sweep/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
-  <img src="https://img.shields.io/badge/macOS-Apple-1f2023?logo=apple" alt="macOS">
+  <img src="https://img.shields.io/badge/macOS-Apple%20%E8%8A%AF%E7%89%87%20%7C%20Intel-1f2023?logo=apple" alt="macOS">
   <img src="https://img.shields.io/badge/Go-1.27.3%2B-00ADD8?logo=go&logoColor=white" alt="Go">
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-188438.svg" alt="MIT"></a>
 </p>
