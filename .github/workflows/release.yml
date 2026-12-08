@@ -168,12 +168,15 @@ jobs:
             test "$(stat -f '%Lp' "$app")" = 755 || { echo "unexpected app directory permissions" >&2; exit 1; }
             test "$(stat -f '%Lp' "$app/Contents/Info.plist")" = 644 || { echo "unexpected app resource permissions" >&2; exit 1; }
 
+            # Check reads releases/latest/download/update-darwin-$arch.json.
+            # Install downloads the sweep-$version-darwin-$arch.tar.gz named in
+            # that manifest. Verify the pair, then publish both with the DMGs.
+            # The stapled ZIP is not a release asset.
+            go run ./scripts/release verify "$dir" "$arch"
             cp "$dmg" "build/release-assets/Sweep-darwin-$arch-v$version.dmg"
             cp "$dmg" "build/release-assets/Sweep-darwin-$arch.dmg"
-            ditto -c -k --sequesterRsrc --keepParent "$app" "build/release-assets/Sweep-darwin-$arch-v$version.zip"
             cp "$dir/update-darwin-$arch.json" build/release-assets/
             cp "$dir/sweep-$version-darwin-$arch.tar.gz" build/release-assets/
-            go run ./scripts/release verify build/release-assets "$arch"
           done
           ls -l build/release-assets
 
@@ -199,14 +202,34 @@ jobs:
 
       - name: Build checksum manifest
         working-directory: release-assets
-        run: sha256sum -- * > SHA256SUMS
+        run: |
+          set -eu
+          version="${GITHUB_REF_NAME#v}"
+          # DMGs, manifests, and the signed archives those manifests name.
+          # A ZIP or any other extra file fails this job.
+          expected=$(printf '%s\n' \
+            "Sweep-darwin-amd64-v${version}.dmg" \
+            "Sweep-darwin-amd64.dmg" \
+            "Sweep-darwin-arm64-v${version}.dmg" \
+            "Sweep-darwin-arm64.dmg" \
+            "sweep-${version}-darwin-amd64.tar.gz" \
+            "sweep-${version}-darwin-arm64.tar.gz" \
+            "update-darwin-amd64.json" \
+            "update-darwin-arm64.json" | LC_ALL=C sort)
+          actual=$(find . -type f -printf '%f\n' | LC_ALL=C sort)
+          if [ "$actual" != "$expected" ]; then
+            echo "Refusing to publish assets outside the DMG and signed update set" >&2
+            printf 'expected:\n%s\nactual:\n%s\n' "$expected" "$actual" >&2
+            exit 1
+          fi
+          sha256sum -- * > SHA256SUMS
 
       - name: Create release and upload assets
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -eu
-          # Keep the update feed invisible until every architecture's assets are uploaded.
+          # Keep the release a draft until both architectures' DMGs, manifests, and archives are uploaded.
           if draft="$(gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft 2>/dev/null)"; then
             [ "$draft" = true ] || { echo "Release is already public; use a new version tag" >&2; exit 1; }
             gh release upload "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --clobber release-assets/*

@@ -26,7 +26,7 @@ Sweep 是一款开源的 macOS 清理与空间整理工具，用 Go 和 [mygo](h
 | Apple 芯片 | [Sweep-darwin-arm64.dmg](https://github.com/amlun/sweep/releases/latest/download/Sweep-darwin-arm64.dmg) |
 | Intel | [Sweep-darwin-amd64.dmg](https://github.com/amlun/sweep/releases/latest/download/Sweep-darwin-amd64.dmg) |
 
-打开 DMG，把 `Sweep.app` 拖进“应用程序”即可。发布包经过 Developer ID 签名和 Apple 公证；历史版本、ZIP 包和 `SHA256SUMS` 见 [Releases](https://github.com/amlun/sweep/releases)。正式发布版在启动时检查新版本，可在设置中关闭；下载更新和重启都由你确认，不常驻后台检查。安装位置不可写时，请手动下载新版。
+打开 DMG，把 `Sweep.app` 拖进“应用程序”即可。发布包经过 Developer ID 签名和 Apple 公证。同一 Release 还提供带版本号的 DMG、两个架构的更新清单、清单指向的签名归档和 `SHA256SUMS`，见 [Releases](https://github.com/amlun/sweep/releases)。正式发布版在启动时读取这份清单检查新版本，可在设置中关闭；确认后下载签名归档并校验，重启后生效，不常驻后台检查。安装位置不可写时，请手动下载新版。
 
 ## 能做什么
 
@@ -115,7 +115,7 @@ npm run dev
 | --- | --- |
 | [CI](.github/workflows/ci.yml) | 推送和 PR 时分别在 Apple 芯片与 Intel 环境运行检查、测试和生产构建；不打包应用、不生成 ZIP、不上传安装产物 |
 | [Website](.github/workflows/website.yml) | `website/` 有改动时 lint 并构建官网 |
-| [Release](.github/workflows/release.yml) | 推送 `v*` 标签时分别构建两个架构的 DMG、ZIP 和签名更新包，签名、公证及校验通过后发布 |
+| [Release](.github/workflows/release.yml) | 推送 `v*` 标签时分别构建两个架构，签名、公证及校验通过后发布 DMG、更新清单、签名归档和 `SHA256SUMS` |
 
 ```sh
 git tag v0.2.0 && git push origin v0.2.0
