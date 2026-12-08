@@ -130,7 +130,7 @@ SWEEP_SNAPSHOT_DIR=/tmp/sweep-monitor-review \
 - 开始前检查 `git status`；当前任务可能与较多未提交功能共存。只改本任务所需内容，不回滚、覆盖或提交无关变更，不把整个工作区差异描述成本轮成果。
 - 先找已有实现、相邻样式与测试，使用最小范围的修改。不要因为 UI 调整顺带扩大清理能力或改写数据策略。
 - 修改规则时同时检查 `internal/rules/builtin.json`、执行校验和测试；更新内置包需要同步递增 `BuiltinSequence`。发行私钥留在仓库外，不自行生成或提交正式密钥。
-- 发布任务在原生 ARM / Intel runner 分别测试和打包。应用更新公钥由 Repository variable `MYGO_UPDATER_PUBLIC_KEY` 注入，私钥来自 Secret `MYGO_UPDATER_PRIVATE_KEY`；`scripts/release` 在构建前校验配对和可选规则通道，打包后复核两个架构的更新清单 URL、大小和签名。Release 同时上传两个架构的固定文件名 DMG、带版本号 DMG、`update-darwin-<arch>.json`、清单指向的 `sweep-<version>-darwin-<arch>.tar.gz`，以及覆盖这些文件的 `SHA256SUMS`。清单和签名归档必须一起出现。普通 ZIP 不上传。两个架构都上传完成后才公开 Release。不要将普通 ZIP 当作 mygo 更新包，也不要将未验证的真实升级流程写成已经通过。
+- 发布任务在原生 ARM / Intel runner 分别测试和打包。应用更新公钥由 Repository secret `MYGO_UPDATER_PUBLIC_KEY` 注入，私钥来自 Secret `MYGO_UPDATER_PRIVATE_KEY`；`scripts/release` 在构建前校验配对和可选规则通道，打包后复核两个架构的更新清单 URL、大小和签名。Release 同时上传两个架构的固定文件名 DMG、带版本号 DMG、`update-darwin-<arch>.json`、清单指向的 `sweep-<version>-darwin-<arch>.tar.gz`，以及覆盖这些文件的 `SHA256SUMS`。清单和签名归档必须一起出现。普通 ZIP 不上传。两个架构都上传完成后才公开 Release。不要将普通 ZIP 当作 mygo 更新包，也不要将未验证的真实升级流程写成已经通过。
 - 记录实际运行的验证命令及限制，不把历史验证结果写成本轮已通过。原生确认框、Finder 恢复、系统回收 API、VoiceOver 和真实窗口材质需与 headless 检查区分。
 - 功能或安全边界变化时同步维护本文及相关说明，避免留下“已实现”与“规划中”的冲突。仓库内维护 `README.md`（使用与安全说明）及本文（协作约定）。`docs/` 仅保留本地参考资料，不纳入 Git，不要求其他协作者具有这些文件。以下文件仅在本地存在时参考：
   - `README.md`：使用方式、功能摘要与安全说明。

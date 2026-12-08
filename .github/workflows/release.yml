@@ -47,7 +47,7 @@ jobs:
       - name: Validate tag, update signing keys and optional rules channel
         env:
           MYGO_UPDATER_PRIVATE_KEY: ${{ secrets.MYGO_UPDATER_PRIVATE_KEY }}
-          MYGO_UPDATER_PUBLIC_KEY: ${{ vars.MYGO_UPDATER_PUBLIC_KEY }}
+          MYGO_UPDATER_PUBLIC_KEY: ${{ secrets.MYGO_UPDATER_PUBLIC_KEY }}
           SWEEP_RULES_KEY_ID: ${{ vars.SWEEP_RULES_KEY_ID }}
           SWEEP_RULES_PUBLIC_KEY: ${{ vars.SWEEP_RULES_PUBLIC_KEY }}
           SWEEP_RULES_UPDATE_URL: ${{ vars.SWEEP_RULES_UPDATE_URL }}
@@ -90,7 +90,7 @@ jobs:
           APPLE_API_ISSUER_ID: ${{ secrets.APPLE_API_ISSUER_ID }}
           APPLE_API_KEY_P8_BASE64: ${{ secrets.APPLE_API_KEY_P8_BASE64 }}
           MYGO_UPDATER_PRIVATE_KEY: ${{ secrets.MYGO_UPDATER_PRIVATE_KEY }}
-          MYGO_UPDATER_PUBLIC_KEY: ${{ vars.MYGO_UPDATER_PUBLIC_KEY }}
+          MYGO_UPDATER_PUBLIC_KEY: ${{ secrets.MYGO_UPDATER_PUBLIC_KEY }}
           # Optional signed-rules channel (Settings → Variables). Leave unset to ship built-in rules only.
           SWEEP_RULES_KEY_ID: ${{ vars.SWEEP_RULES_KEY_ID }}
           SWEEP_RULES_PUBLIC_KEY: ${{ vars.SWEEP_RULES_PUBLIC_KEY }}
@@ -144,7 +144,7 @@ jobs:
 
       - name: Verify and stage release assets
         env:
-          MYGO_UPDATER_PUBLIC_KEY: ${{ vars.MYGO_UPDATER_PUBLIC_KEY }}
+          MYGO_UPDATER_PUBLIC_KEY: ${{ secrets.MYGO_UPDATER_PUBLIC_KEY }}
         run: |
           set -eu
           version="${GITHUB_REF_NAME#v}"

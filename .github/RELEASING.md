@@ -62,7 +62,7 @@ go tool mygo keygen -o "$HOME/Library/Application Support/Sweep-release-keys"
 | GitHub 配置 | 内容 |
 | --- | --- |
 | Secret `MYGO_UPDATER_PRIVATE_KEY` | `mygo-update.key` 文件内容，本身已经是 Base64，不要再次编码 |
-| Variable `MYGO_UPDATER_PUBLIC_KEY` | 同一组 `mygo-update.pub` 文件内容，本身已经是 Base64 |
+| Secret `MYGO_UPDATER_PUBLIC_KEY` | 同一组 `mygo-update.pub` 文件内容，本身已经是 Base64 |
 
 私钥另做离线备份。后续版本必须继续使用这组密钥，否则旧客户端会拒绝更新。工作流会检查密钥长度、私钥一致性和公私钥配对，缺少或错误时直接停止发布，不输出私钥内容。
 
