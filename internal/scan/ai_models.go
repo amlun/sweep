@@ -39,6 +39,7 @@ type aiModelPolicy struct {
 	process                                   func(context.Context, []string) (bool, bool, error)
 	openFile                                  func(context.Context, string) (bool, bool, error)
 	paths                                     []string
+	wholeHF                                   bool
 }
 
 type hfSnapshotInfo struct {
@@ -99,6 +100,10 @@ func (s *aiModelScan) huggingFace(root string) error {
 		s.r.warnError(err)
 		return nil
 	}
+	hub, hubErr := readHFHubEvidence(s.ctx, root, s.r)
+	if errors.Is(hubErr, errAIMeasureBudget) || s.ctx.Err() != nil {
+		return hubErr
+	}
 	err = eachDir(s.ctx, root, func(de os.DirEntry) error {
 		if err := aiBudget(s.ctx).take(s.r); err != nil {
 			return err
@@ -110,6 +115,11 @@ func (s *aiModelScan) huggingFace(root string) error {
 		info, err := os.Lstat(repo)
 		if err != nil || !info.IsDir() || differentDevice(rootInfo, info) || securePath(repo) != nil {
 			return nil
+		}
+		if hubErr == nil {
+			if handled, err := s.hfWholeRepository(root, rootInfo, repo, hub); handled || err != nil {
+				return err
+			}
 		}
 		snapshots := filepath.Join(repo, "snapshots")
 		if _, err := aiModelRoot(snapshots); errors.Is(err, os.ErrNotExist) {
@@ -269,10 +279,17 @@ func (s *aiModelScan) review(e Entry, policy *aiModelPolicy, info os.FileInfo, h
 	}
 	if hold != nil {
 		e.Note = hold.Error()
-		return s.add(e)
+		if err := s.add(e); err != nil {
+			return err
+		}
+		if errors.Is(hold, errAIMeasureBudget) {
+			s.r.Truncated = true
+			return hold
+		}
+		return nil
 	}
 	captured, err := Capture(s.ctx, e.Root, e.Path, e.Category)
-	if err != nil || !unchanged(info, captured.info) || captured.Size != e.Size {
+	if err != nil || !unchanged(info, captured.info) || captured.Size != e.Size || policy.wholeHF && captured.fingerprint != policy.digest {
 		e.Note = "模型在准备期间变化，已保留"
 		return s.add(e)
 	}
@@ -310,7 +327,11 @@ func (p *aiModelPolicy) validate(ctx context.Context, e Entry) error {
 		return errors.New("模型近期有修改或已变化，请重新扫描")
 	}
 	if p.tool == "Hugging Face" {
-		err = p.hfEvidence(bounded, &Result{}, nil)
+		if p.wholeHF {
+			err = p.hfRepositoryEvidence(bounded, &Result{})
+		} else {
+			err = p.hfEvidence(bounded, &Result{}, nil)
+		}
 	} else {
 		err = p.lmEvidence(bounded, &Result{})
 	}
@@ -342,7 +363,18 @@ func (p *aiModelPolicy) busy(ctx context.Context, lookup *openFileLookup) error 
 	if lookup == nil {
 		lookup = &openFileLookup{}
 	}
-	for _, path := range append([]string{p.path}, p.paths...) {
+	paths := append([]string{p.path}, p.paths...)
+	if p.wholeHF {
+		locks, err := hfRepositoryLockPaths(ctx, p.root, p.repo)
+		if err != nil {
+			return err
+		}
+		paths = append(paths, locks...)
+	}
+	for _, path := range paths {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
 		if IsProtected(path, p.protected) {
 			return errors.New("模型或引用数据已受保护")
 		}

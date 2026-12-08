@@ -314,13 +314,12 @@ func (a *app) aiView(c *native.Context) {
 		return
 	}
 	d.prepareAI()
-	if d.ai.folderPath == "" {
-		a.aiSummary(c, d)
-	} else if c.Shortcut(native.Cmd, native.KeyLeft) {
+	if d.ai.folderPath != "" && c.Shortcut(native.Cmd, native.KeyLeft) {
 		d.closeAIFolder()
 	}
-	a.panel(native.Column(c).Key("ai-review-panel").FillWidth().Grow(1).MinHeight(0)).Clip().Children(func() {
+	native.Column(c).Key("ai-review-panel").FillWidth().Grow(1).MinHeight(0).Clip().Children(func() {
 		if d.ai.folderPath == "" {
+			a.aiSummary(c, d)
 			a.aiToolbar(c, d)
 		} else {
 			a.aiFolderHeader(c, d)
@@ -350,27 +349,34 @@ func (a *app) aiView(c *native.Context) {
 
 func (a *app) aiSummary(c *native.Context, d *pageData) {
 	p, r := a.palette, &d.ai
-	native.Row(c).FillWidth().Height(68).Padding(0, 0, 12).Gap(28).AlignItems(native.Center).BorderWidth(0, 0, 1, 0).BorderColor(p.border).Children(func() {
+	native.Row(c).FillWidth().Height(76).Gap(20).AlignItems(native.Center).BorderWidth(1, 0, 1, 0).BorderColor(p.border).Children(func() {
+		native.Column(c).Gap(4).Children(func() {
+			native.Text(c, "可清理候选").FontSize(11).TextColor(p.muted)
+			numericTransition(c, native.Text(c, system.Bytes(r.recycleBytes)).FontSize(24).Bold().TextColor(p.accent))
+		})
 		label := system.Bytes(r.bytes)
 		if r.partial {
 			label += " +"
 		}
-		for _, metric := range []struct {
-			label, value string
-			color        native.Color
-		}{
-			{"已识别占用", label, p.violet}, {"可清理候选", system.Bytes(r.recycleBytes), p.accent}, {"已识别工具", fmt.Sprintf("%d 个", r.toolCount), p.blue},
-		} {
-			native.Column(c).Grow(1).Basis(0).MinWidth(0).Gap(5).Children(func() {
-				native.Text(c, metric.label).FontSize(11).TextColor(p.muted)
-				numericTransition(c, native.Text(c, metric.value).FontSize(22).Bold().TextColor(metric.color))
-			})
+		native.Column(c).Grow(1).MinWidth(0).Gap(5).Children(func() {
+			for _, metric := range []struct{ label, value string }{
+				{"已识别占用", label}, {"已识别工具", fmt.Sprintf("%d 个", r.toolCount)},
+			} {
+				native.Row(c).FillWidth().Gap(6).Children(func() {
+					native.Text(c, metric.label).FontSize(11).TextColor(p.muted)
+					native.Text(c, metric.value).MinWidth(0).FontSize(11).TextColor(p.muted).MaxLines(1)
+				})
+			}
+		})
+		if native.TextInput(c, &d.query).Label("搜索 AI 数据").Placeholder("搜索项目、名称或路径").Width(184).Height(30).Disabled(a.busy).Changed() {
+			d.filter()
+			d.prepareAI()
 		}
 	})
 }
 
 func (a *app) aiToolbar(c *native.Context, d *pageData) {
-	native.Row(c).FillWidth().Height(52).PaddingX(12).Gap(8).AlignItems(native.Center).BorderWidth(0, 0, 1, 0).BorderColor(a.palette.border).Children(func() {
+	native.Row(c).FillWidth().Height(48).Gap(8).AlignItems(native.Center).BorderWidth(0, 0, 1, 0).BorderColor(a.palette.border).Children(func() {
 		if native.Select(c, &d.ai.tool, d.ai.tools).Label("筛选 AI 工具").Width(140).Height(30).FontSize(11).Disabled(a.busy).Changed() {
 			d.filter()
 			d.prepareAI()
@@ -386,10 +392,21 @@ func (a *app) aiToolbar(c *native.Context, d *pageData) {
 			d.filter()
 			d.prepareAI()
 		}
-		if native.TextInput(c, &d.query).Label("搜索 AI 数据").Placeholder("搜索项目、名称或路径").Grow(1).MinWidth(80).Height(30).Disabled(a.busy).Changed() {
-			d.filter()
-			d.prepareAI()
-		}
+	})
+}
+
+// Keep the virtual row's selection surface neutral. Its child controls retain
+// the normal theme, including green checkboxes and primary actions.
+func (a *app) aiReviewList(c *native.Context, key string, state *native.ListState, count int, build func(native.ListRow)) native.Element {
+	theme := c.Theme()
+	rowTheme := *theme
+	rowTheme.Accent, rowTheme.InactiveAccent, rowTheme.AccentText = a.palette.canvas, a.palette.canvas, a.palette.text
+	c.SetTheme(&rowTheme)
+	defer c.SetTheme(theme)
+	return native.List(c.Key(key), state, count).Grow(1).FillWidth().MinHeight(0).Disabled(a.busy).Rows(func(row native.ListRow) {
+		c.SetTheme(theme)
+		defer c.SetTheme(&rowTheme)
+		build(row)
 	})
 }
 
@@ -408,14 +425,14 @@ func (a *app) aiList(c *native.Context, d *pageData) {
 	d.list.Key = func(row int) any { return aiEntryKey(d.result.Entries[r.listEntries[row]]) }
 	d.list.Label = func(row int) string { return d.result.Entries[r.listEntries[row]].Name }
 	d.list.Selected = &r.row
-	list := native.List(c.Key("ai-root-list"), &d.list, len(r.listEntries)).Grow(1).FillWidth().MinHeight(0).Disabled(a.busy).Rows(func(row native.ListRow) {
+	list := a.aiReviewList(c, "ai-root-list", &d.list, len(r.listEntries), func(row native.ListRow) {
 		i := r.listEntries[row.Index]
 		e := d.result.Entries[i]
 		bg := native.Transparent
 		if row.Selected() {
 			bg = p.wash(p.violet)
 		}
-		native.Row(c).Key("ai-row-"+aiEntryKey(e)).FillWidth().Height(76).Padding(0, 14).Gap(12).AlignItems(native.Center).Background(bg).BorderWidth(0, 0, 1, 0).BorderColor(p.border).Children(func() {
+		native.Row(c).Key("ai-row-"+aiEntryKey(e)).FillWidth().Height(70).Padding(0, 12).Gap(12).AlignItems(native.Center).Background(bg).BorderWidth(0, 0, 1, 0).BorderColor(p.border).Children(func() {
 			a.aiCheckbox(c, d, i)
 			label := "查看 " + e.Name
 			if e.Directory {
@@ -427,7 +444,7 @@ func (a *app) aiList(c *native.Context, d *pageData) {
 			}
 			b.Children(func() {
 				native.Row(c).FillWidth().Gap(12).AlignItems(native.Center).Children(func() {
-					a.iconBadge(c, aiSymbol(e), 32, p.categoryColor(aiKindLabel(e.AI.Kind)))
+					a.icon(c, aiSymbol(e), 22, p.categoryColor(aiKindLabel(e.AI.Kind)))
 					native.Column(c).Grow(1).MinWidth(0).Gap(6).Children(func() {
 						native.Row(c).FillWidth().MinWidth(0).Gap(10).AlignItems(native.Center).Children(func() {
 							native.Text(c, e.Name).MinWidth(0).FontSize(13).Bold().TextColor(p.text).MaxLines(1).Tooltip(e.Name)
@@ -500,7 +517,7 @@ func (a *app) aiFolderHeader(c *native.Context, d *pageData) {
 	if !ok {
 		return
 	}
-	native.Row(c).FillWidth().Height(42).PaddingX(14).Gap(8).AlignItems(native.Center).BorderWidth(0, 0, 1, 0).BorderColor(p.border).Children(func() {
+	native.Row(c).FillWidth().Height(42).Gap(8).AlignItems(native.Center).BorderWidth(1, 0, 1, 0).BorderColor(p.border).Children(func() {
 		b := native.ButtonBase(c).Label("返回 AI 与开发").Tooltip("返回列表 ⌘←").Height(28).PaddingX(0).Gap(6).Background(native.Transparent).TextColor(p.muted)
 		b.Children(func() {
 			a.icon(c, "arrow", 11, p.muted).Rotate(180)
@@ -515,12 +532,12 @@ func (a *app) aiFolderHeader(c *native.Context, d *pageData) {
 			mygo.Shell.ShowItemInFolder(e.Path)
 		}
 	})
-	native.Column(c).FillWidth().Padding(16).Gap(12).Children(func() {
+	native.Column(c).FillWidth().Padding(16, 12).Gap(12).Children(func() {
 		native.Row(c).FillWidth().Gap(12).AlignItems(native.Center).Children(func() {
 			if aiCanRecycle(e) {
 				a.aiCheckbox(c, d, indexOfAIParent(d, e.Path, e.AI.Tool))
 			}
-			a.iconBadge(c, aiSymbol(e), 36, p.categoryColor(aiKindLabel(e.AI.Kind)))
+			a.icon(c, aiSymbol(e), 24, p.categoryColor(aiKindLabel(e.AI.Kind)))
 			native.Column(c).Grow(1).MinWidth(0).Gap(5).Children(func() {
 				native.Row(c).FillWidth().MinWidth(0).Gap(8).AlignItems(native.Center).Children(func() {
 					native.Text(c, e.Name).MinWidth(0).FontSize(16).Bold().TextColor(p.text).MaxLines(1).Tooltip(e.Name)
@@ -543,7 +560,7 @@ func (a *app) aiFolderHeader(c *native.Context, d *pageData) {
 	})
 	if children := r.children[indexOfAIParent(d, e.Path, e.AI.Tool)]; len(children) > 0 {
 		native.Row(c).FillWidth().Height(38).PaddingX(16).Gap(10).AlignItems(native.Center).BorderWidth(1, 0, 1, 0).BorderColor(p.border).Children(func() {
-			native.Text(c, "目录内容").FontSize(11).Bold().TextColor(p.text)
+			native.Text(c, "已识别内容").FontSize(11).Bold().TextColor(p.text).Tooltip("目录占用按整体统计；这里只列出已识别的会话、模型和项目产物，完整内容可在 Finder 中查看")
 			summary := r.groups[indexOfAIParent(d, e.Path, e.AI.Tool)]
 			label := fmt.Sprintf("%d 项", len(children))
 			if summary.cleanable > 0 {
@@ -563,6 +580,11 @@ func (a *app) aiFolderHeader(c *native.Context, d *pageData) {
 			})
 			if b.Clicked() {
 				r.showInfo = !r.showInfo
+				if r.showInfo {
+					// Reveal the inserted first row instead of keeping the old
+					// child anchor, which would hide the information above it.
+					r.folderList.ScrollTo(0, native.Start)
+				}
 			}
 		})
 	}
@@ -571,7 +593,7 @@ func (a *app) aiFolderHeader(c *native.Context, d *pageData) {
 // Details share the directory's virtual list; expanding them never creates
 // another scrolling surface or reads files during rendering.
 func (a *app) aiEntryInfo(c *native.Context, e scan.Entry) {
-	native.Column(c).FillWidth().Padding(4, 16, 12).Background(a.palette.card).Children(func() {
+	native.Column(c).FillWidth().Padding(4, 16, 12).Children(func() {
 		if !aiCanRecycle(e) {
 			a.aiDetailField(c, "保留原因", fallback(e.Note, "仅查看"))
 		}
@@ -586,6 +608,9 @@ func (a *app) aiEntryInfo(c *native.Context, e scan.Entry) {
 			a.aiDetailField(c, "会话保留", fmt.Sprintf("至少保留 %d 天，按会话与文件更新时间复核", max(90, a.config.CacheDays)))
 		}
 		if refs := e.AI.References; refs != nil {
+			if refs.WholeRepository {
+				a.aiDetailField(c, "清理范围", "全部缓存版本与权重")
+			}
 			status := "未完整确认；已确认大小仅为可核对的部分"
 			if refs.Complete {
 				status = "本地引用已确认（布局与文件大小）"
@@ -598,8 +623,12 @@ func (a *app) aiEntryInfo(c *native.Context, e scan.Entry) {
 					names = "未发现本地 refs 引用"
 				}
 			}
-			a.aiDetailField(c, "引用名称", names)
-			a.aiDetailField(c, "引用大小", system.Bytes(refs.ConfirmedBytes))
+			nameLabel, sizeLabel := "引用名称", "引用大小"
+			if refs.WholeRepository {
+				nameLabel, sizeLabel = "缓存版本", "权重大小"
+			}
+			a.aiDetailField(c, nameLabel, names)
+			a.aiDetailField(c, sizeLabel, system.Bytes(refs.ConfirmedBytes))
 			if refs.Shared {
 				a.aiDetailField(c, "共享数据", "共享数据保留；引用大小已计入上级，不计入可回收容量")
 			}
@@ -669,7 +698,7 @@ func (a *app) aiFolderView(c *native.Context, d *pageData) {
 	if len(entries) == 0 {
 		r.folderList.Selected = nil
 	}
-	list := native.List(c.Key("ai-directory-"+aiEntryKey(d.result.Entries[parent])), &r.folderList, count).Grow(1).MinHeight(0).FillWidth().Rows(func(row native.ListRow) {
+	list := a.aiReviewList(c, "ai-directory-"+aiEntryKey(d.result.Entries[parent]), &r.folderList, count, func(row native.ListRow) {
 		index := row.Index
 		if info {
 			if index == 0 {
@@ -726,29 +755,33 @@ func (a *app) aiFolderChildRow(c *native.Context, d *pageData, index, row int) {
 	if expanded {
 		background = p.wash(p.violet)
 	}
-	native.Column(c).Key("ai-folder-child-"+e.Path).FillWidth().Background(p.card).BorderWidth(0, 0, 1, 0).BorderColor(p.border).Children(func() {
-		native.Row(c).FillWidth().Height(76).PaddingX(14).Gap(12).AlignItems(native.Center).Background(background).Children(func() {
+	native.Column(c).Key("ai-folder-child-"+e.Path).FillWidth().BorderWidth(0, 0, 1, 0).BorderColor(p.border).Children(func() {
+		native.Row(c).FillWidth().Height(70).PaddingX(12).Gap(12).AlignItems(native.Center).Background(background).Children(func() {
 			if a.aiCheckbox(c, d, index) {
 				r.folderList.Choose(row)
 			}
-			b := native.ButtonBase(c.Key("ai-child-info-" + e.Path)).Grow(1).MinWidth(0).FillHeight().Padding(0).Background(native.Transparent).TextColor(p.text).Label("查看 " + e.Name).Expanded(expanded).Disabled(a.busy)
+			detail := fallback(e.AI.Impact, e.Note)
+			if !aiCanRecycle(e) {
+				detail = fallback(e.Note, detail)
+			}
+			b := native.ButtonBase(c.Key("ai-child-info-" + e.Path)).Grow(1).MinWidth(0).FillHeight().Padding(0).Background(native.Transparent).TextColor(p.text).Label("查看 " + e.Name).Tooltip(detail).Expanded(expanded).Disabled(a.busy)
 			if b.Hovered() {
 				b.Background(p.wash(p.violet))
 			}
 			b.Children(func() {
 				native.Row(c).FillWidth().Gap(12).AlignItems(native.Center).Children(func() {
-					a.iconBadge(c, aiSymbol(e), 30, p.categoryColor(aiKindLabel(e.AI.Kind)))
+					a.icon(c, aiSymbol(e), 22, p.categoryColor(aiKindLabel(e.AI.Kind)))
 					native.Column(c).Grow(1).MinWidth(0).Gap(6).Children(func() {
 						name := e.Name
 						if relative, err := filepath.Rel(r.folderPath, e.Path); err == nil {
 							name = relative
 						}
 						native.Text(c, name).FillWidth().FontSize(13).Bold().TextColor(p.text).MaxLines(1).Tooltip(e.Path)
-						detail := fallback(e.AI.Impact, e.Note)
-						if !aiCanRecycle(e) {
-							detail = fallback(e.Note, detail)
+						summary := aiKindLabel(e.AI.Kind)
+						if !e.Modified.IsZero() {
+							summary += " · 修改于 " + e.Modified.Local().Format("2006-01-02")
 						}
-						native.Text(c, fallback(detail, aiKindLabel(e.AI.Kind))).FillWidth().FontSize(11).TextColor(p.muted).MaxLines(1).Tooltip(detail)
+						native.Text(c, summary).FillWidth().FontSize(11).TextColor(p.muted).MaxLines(1).Tooltip(detail)
 					})
 					native.Column(c).Width(92).Shrink(0).AlignItems(native.End).Gap(6).Children(func() {
 						native.Text(c, spaceSize(e)).FontSize(13).Bold().TextColor(p.text)

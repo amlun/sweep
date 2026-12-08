@@ -148,7 +148,7 @@ func TestAIListMouseAndKeyboardUpdateVisibleDetails(t *testing.T) {
 		t.Fatal(err)
 	}
 	entry, ok := d.focusedAIEntry()
-	if !ok || entry.Name != "site" || !v.HasText("node_modules") || !v.HasText("下次运行需要重新安装依赖") || !v.HasText("返回 AI 与开发") {
+	if !ok || entry.Name != "site" || !v.HasText("node_modules") || !v.HasText("构建产物") || !v.HasText("返回 AI 与开发") {
 		t.Fatal("opening a folder did not show its grouped contents")
 	}
 	if err := v.Click("选择产物 node_modules"); err != nil || d.count != 1 {
