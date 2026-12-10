@@ -49,7 +49,7 @@ func (a *app) view(c *native.Context) {
 
 func (a *app) sidebar(c *native.Context) {
 	p := a.palette
-	native.Column(c).Width(192).Shrink(0).FillHeight().Background(p.side).BorderWidth(0, 1, 0, 0).BorderColor(p.border).Padding(12).Gap(4).Children(func() {
+	native.Column(c).Width(192).Shrink(0).FillHeight().Background(p.side).BorderWidth(0, 1, 0, 0).BorderColor(p.sidebarDivider).Padding(12).Gap(4).Children(func() {
 		native.Box(c).FillWidth().Height(22).DragWindow()
 		native.Row(c).AlignItems(native.Center).Gap(10).Padding(2, 10, 12).Children(func() {
 			a.icon(c, "sweep", 26, p.accent)
@@ -83,12 +83,11 @@ func (a *app) sidebarSection(c *native.Context, title string, pages ...page) {
 func (a *app) navItem(c *native.Context, d destination) {
 	p := a.palette
 	bg := native.Transparent
-	fg := p.muted
+	fg := p.text
 	iconColor := p.semantic(d.id)
 	selected := a.page == d.id
 	if selected {
 		bg = p.tint
-		fg = p.text
 		iconColor = p.accent
 	}
 	b := native.ButtonBase(c.Key(string(d.id))).FillWidth().Height(32).Radius(6).PaddingX(12).Gap(10).Justify(native.Start).Background(bg).Disabled(a.busy || a.uninstall != nil).Label(d.title).AccessSelected(selected).Transition(colorTransition)
