@@ -141,7 +141,7 @@ func (a *app) prepareUninstall() {
 		return
 	}
 	d := a.pages[page(scan.Applications)]
-	if a.busy || a.ruleLoading || a.uninstall != nil || d.count == 0 || d.needsRescan() {
+	if a.busy || a.choosingDirectory || a.ruleLoading || a.uninstall != nil || d.count == 0 || d.needsRescan() {
 		return
 	}
 	var selected []scan.Entry
@@ -260,7 +260,7 @@ func (a *app) uninstallView(c *native.Context) {
 }
 
 func (a *app) confirmUninstall() {
-	if a.busy || a.uninstall == nil {
+	if a.busy || a.choosingDirectory || a.uninstall == nil {
 		return
 	}
 	plan := a.uninstall.plan // Disabled review controls keep the backing slices immutable until completion.

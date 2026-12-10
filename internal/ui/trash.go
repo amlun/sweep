@@ -97,7 +97,7 @@ func trashConfirmation(entries []scan.Entry, all bool) mygo.MessageOptions {
 
 func (a *app) emptyTrash(all bool) {
 	d := a.pages[page(scan.Trash)]
-	if a.busy || a.page != page(scan.Trash) || a.configProblem != "" || !d.scanned || d.needsRescan() {
+	if a.busy || a.choosingDirectory || a.page != page(scan.Trash) || a.configProblem != "" || !d.scanned || d.needsRescan() {
 		return
 	}
 	if all && !canEmptyAll(d) {

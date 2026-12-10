@@ -3,7 +3,6 @@ package ui
 import (
 	"maps"
 	"os"
-	"path/filepath"
 
 	"github.com/amlun/sweep/internal/scan"
 	"github.com/egoist/mygo"
@@ -96,25 +95,11 @@ func (a *app) setAIStorage(key, path string) {
 }
 
 func (a *app) chooseAIStorage(key, name string) {
-	if a.busy {
-		return
-	}
-	a.busy = true
 	initial := a.config.AIPaths[key]
 	if initial == "" {
 		initial = a.home
 	}
-	go func() {
-		paths, err := mygo.Dialog.Open(mygo.OpenDialogOptions{Parent: a.win, Title: "选择 " + name + " 存储位置", DefaultPath: initial, Directory: true})
-		a.post(func() {
-			a.busy = false
-			if err != nil {
-				a.message = "无法选择目录：" + err.Error()
-				return
-			}
-			if len(paths) > 0 {
-				a.setAIStorage(key, filepath.Clean(paths[0]))
-			}
-		})
-	}()
+	a.chooseDirectory(mygo.OpenDialogOptions{Title: "选择 " + name + " 存储位置", DefaultPath: initial, Directory: true}, func(path string) {
+		a.setAIStorage(key, path)
+	})
 }

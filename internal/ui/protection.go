@@ -8,7 +8,7 @@ import (
 )
 
 func (a *app) protectSelected(d *pageData) {
-	if a.busy || a.configProblem != "" || d.needsRescan() {
+	if a.busy || a.choosingDirectory || a.configProblem != "" || d.needsRescan() {
 		return
 	}
 	var toAdd []string

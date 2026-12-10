@@ -16,7 +16,7 @@ func (a *app) view(c *native.Context) {
 		background = native.Transparent
 	}
 	c.Root().Background(background)
-	native.Row(c).Fill().Background(background).Children(func() {
+	native.Row(c).Fill().Background(background).Disabled(a.choosingDirectory).DimDisabled(false).Children(func() {
 		a.sidebar(c)
 		native.Column(c).Grow(1).MinWidth(0).FillHeight().Background(p.canvas).Children(func() {
 			native.Box(c).FillWidth().Height(34).DragWindow()

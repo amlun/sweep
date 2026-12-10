@@ -104,7 +104,7 @@ func (a *app) ruleSettings(c *native.Context) {
 }
 
 func (a *app) checkRuleUpdate(importFile bool) {
-	if a.busy || a.ruleLoading || a.ruleStore == nil || a.uninstall != nil || importFile && !a.ruleStore.CanImport() {
+	if a.busy || a.choosingDirectory || a.ruleLoading || a.ruleStore == nil || a.uninstall != nil || importFile && !a.ruleStore.CanImport() {
 		return
 	}
 	a.busy = true
@@ -151,7 +151,7 @@ func (a *app) checkRuleUpdate(importFile bool) {
 }
 
 func (a *app) applyRuleUpdate(rollback bool) {
-	if a.busy || a.ruleLoading || a.ruleStore == nil || a.uninstall != nil || !rollback && a.ruleCandidate == nil {
+	if a.busy || a.choosingDirectory || a.ruleLoading || a.ruleStore == nil || a.uninstall != nil || !rollback && a.ruleCandidate == nil {
 		return
 	}
 	store, candidate := a.ruleStore, a.ruleCandidate
