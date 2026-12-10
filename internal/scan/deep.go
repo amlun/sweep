@@ -25,6 +25,19 @@ func isCoveredByProtection(path string, protected []string) bool {
 	return false
 }
 
+// containsProtectedDescendant reports whether a protected path is strictly below path.
+func containsProtectedDescendant(path string, protected []string) bool {
+	for _, p := range protected {
+		if !filepath.IsAbs(p) || filepath.Clean(p) != p {
+			continue
+		}
+		if pathBelow(path, p) {
+			return true
+		}
+	}
+	return false
+}
+
 // IsProtected also protects an ancestor candidate that contains a protected path.
 func IsProtected(path string, protected []string) bool {
 	if isCoveredByProtection(path, protected) {

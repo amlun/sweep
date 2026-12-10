@@ -218,7 +218,9 @@ func TestBrowserSharedStoresAreWholeEvenWhenRecent(t *testing.T) {
 				writeFile(t, filepath.Join(root, name), "cache")
 			}
 		}
-		r := Run(context.Background(), Options{Mode: mode, Home: home, Process: idleOwners, OpenFile: closedBrowserFiles}, nil)
+		r := Run(context.Background(), Options{Mode: mode, Home: home, Process: idleOwners, OpenFile: closedBrowserFiles, RunningBundles: func(context.Context) (map[string]struct{}, bool, error) {
+			return map[string]struct{}{"com.apple.Safari": {}}, true, nil
+		}}, nil)
 		if len(r.Entries) != len(browserCacheFixtures) {
 			t.Fatal(r)
 		}

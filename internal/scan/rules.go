@@ -219,7 +219,7 @@ func scanRuleScopes(ctx context.Context, o Options, r *Result, tick func(int64),
 			}
 			if hold, note, err := options.holdRunningBundle(ctx, de.Name()); err != nil {
 				return err
-			} else if hold {
+			} else if hold && !containsProtectedDescendant(path, options.ProtectedPaths) {
 				entry := withRule(Entry{Path: path, Root: scope.Root, Name: de.Name(), Category: scope.Category, Directory: de.IsDir()}, options.policy)
 				entry.Note = note
 				return add(entry)
