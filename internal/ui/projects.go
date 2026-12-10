@@ -42,23 +42,7 @@ func (a *app) removeProjectRoot(path string) {
 }
 
 func (a *app) chooseProjectRoot() {
-	if a.busy {
-		return
-	}
-	a.busy = true
-	go func() {
-		paths, err := mygo.Dialog.Open(mygo.OpenDialogOptions{Parent: a.win, Title: "添加项目目录", DefaultPath: a.home, Directory: true})
-		a.post(func() {
-			a.busy = false
-			if err != nil {
-				a.message = "无法选择目录：" + err.Error()
-				return
-			}
-			if len(paths) > 0 {
-				a.addProjectRoot(paths[0])
-			}
-		})
-	}()
+	a.chooseDirectory(mygo.OpenDialogOptions{Title: "添加项目目录", DefaultPath: a.home, Directory: true}, a.addProjectRoot)
 }
 
 func (a *app) projectSettingRow(c *native.Context) {

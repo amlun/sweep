@@ -77,12 +77,15 @@ func (d *pageData) needsRescan() bool {
 }
 
 type app struct {
-	win              *mygo.Window
-	home, configPath string
-	config           settings.Config
-	page             page
-	pages            map[page]*pageData
-	busy             bool
+	win               *mygo.Window
+	home, configPath  string
+	config            settings.Config
+	page              page
+	pages             map[page]*pageData
+	busy              bool
+	choosingDirectory bool
+	// directoryDialog is nil in the app; tests can hold the native picker open.
+	directoryDialog  func(mygo.OpenDialogOptions, func([]string, error))
 	cancel           context.CancelFunc
 	progress         scan.Progress
 	message          string
@@ -235,7 +238,7 @@ func (a *app) refreshDisk() {
 }
 
 func (a *app) navigate(p page) {
-	if a.busy || a.uninstall != nil {
+	if a.busy || a.choosingDirectory || a.uninstall != nil {
 		return
 	}
 	a.page = p
@@ -247,7 +250,7 @@ func (a *app) navigate(p page) {
 }
 
 func (a *app) start(p page) {
-	if a.busy || a.ruleLoading || p == page(scan.Applications) && a.appLoading {
+	if a.busy || a.choosingDirectory || a.ruleLoading || p == page(scan.Applications) && a.appLoading {
 		return
 	}
 	a.page = p
@@ -321,27 +324,40 @@ func (a *app) start(p page) {
 	}()
 }
 
-func (a *app) chooseScope() {
-	if a.busy {
+// chooseDirectory keeps the picker separate from scan/cleanup activity. Completion
+// runs on the UI thread, releasing the guard before starting the chosen action.
+func (a *app) chooseDirectory(options mygo.OpenDialogOptions, chosen func(string)) {
+	if a.busy || a.choosingDirectory || a.ruleLoading || a.uninstall != nil {
 		return
 	}
-	p := a.page
-	a.busy = true
-	scope := a.pages[p].scope
+	a.choosingDirectory = true
+	options.Parent = a.win
+	complete := func(paths []string, err error) {
+		a.choosingDirectory = false
+		if err != nil {
+			a.message = "无法选择目录：" + err.Error()
+			return
+		}
+		if len(paths) > 0 {
+			chosen(filepath.Clean(paths[0]))
+		}
+	}
+	if a.directoryDialog != nil {
+		a.directoryDialog(options, complete)
+		return
+	}
 	go func() {
-		paths, err := mygo.Dialog.Open(mygo.OpenDialogOptions{Parent: a.win, Title: "选择扫描目录", DefaultPath: scope, Directory: true})
-		a.post(func() {
-			a.busy = false
-			if err != nil {
-				a.message = "无法选择目录：" + err.Error()
-				return
-			}
-			if len(paths) > 0 {
-				a.pages[p] = &pageData{scope: filepath.Clean(paths[0]), scopeRoot: filepath.Clean(paths[0])}
-				a.start(p)
-			}
-		})
+		paths, err := mygo.Dialog.Open(options)
+		a.post(func() { complete(paths, err) })
 	}()
+}
+
+func (a *app) chooseScope() {
+	p := a.page
+	a.chooseDirectory(mygo.OpenDialogOptions{Title: "选择扫描目录", DefaultPath: a.pages[p].scope, Directory: true}, func(path string) {
+		a.pages[p] = &pageData{scope: path, scopeRoot: path}
+		a.start(p)
+	})
 }
 
 func (d *pageData) filter() {
@@ -421,7 +437,7 @@ func (a *app) recycle() {
 		return
 	}
 	d := a.pages[a.page]
-	if a.busy || d.count == 0 || d.needsRescan() {
+	if a.busy || a.choosingDirectory || d.count == 0 || d.needsRescan() {
 		return
 	}
 	entries := make([]scan.Entry, 0, d.count)

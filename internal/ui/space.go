@@ -139,7 +139,7 @@ func (a *app) applySpaceSnapshot(d *pageData, cached bool) {
 }
 
 func (a *app) openSpace(path string) {
-	if a.busy || !filepath.IsAbs(path) || filepath.Clean(path) != path {
+	if a.busy || a.choosingDirectory || !filepath.IsAbs(path) || filepath.Clean(path) != path {
 		return
 	}
 	d := a.pages[page(scan.Space)]

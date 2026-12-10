@@ -11,21 +11,24 @@ import (
 type palette struct {
 	bg, side, card, text, muted, border, accent, tint, soft native.Color
 	canvas, cardBottom, rim, shadow, control                native.Color
+	sidebarDivider                                          native.Color
 	blue, violet, amber, rose, green                        native.Color
 }
 
 var lightPalette = palette{
 	bg: native.Hex("#F2F2F7"), side: native.Hex("#EBEBF0"), card: native.Hex("#FFFFFF"),
-	text: native.Hex("#27272b"), muted: native.Hex("#6c6c74"), border: native.Hex("#e1e7eb"),
-	accent: native.Hex("#188438"), tint: native.Hex("#E5F7E9"), soft: native.Hex("#EDEDF2"),
+	text: native.Hex("#27272b"), muted: native.Hex("#52525A"), border: native.Hex("#e1e7eb"),
+	sidebarDivider: native.Hex("#C8C8D0"),
+	accent:         native.Hex("#188438"), tint: native.Hex("#E5F7E9"), soft: native.Hex("#EDEDF2"),
 	canvas: native.Hex("#F2F2F7"), cardBottom: native.Hex("#FFFFFF"), rim: native.Hex("#e1e7eb"),
 	shadow: native.Transparent, control: native.Hex("#EAEAEF"),
 	blue: native.Hex("#4267a8"), violet: native.Hex("#735a9f"), amber: native.Hex("#a66a22"), rose: native.Hex("#b95763"), green: native.Hex("#3d8b68"),
 }
 var darkPalette = palette{
 	bg: native.Hex("#1C1C1E"), side: native.Hex("#18181A"), card: native.Hex("#242426"),
-	text: native.Hex("#eeeef0"), muted: native.Hex("#a3a3ab"), border: native.Hex("#383f47"),
-	accent: native.Hex("#30D158"), tint: native.Hex("#203A28"), soft: native.Hex("#2A2A2D"),
+	text: native.Hex("#eeeef0"), muted: native.Hex("#C4C4CC"), border: native.Hex("#383f47"),
+	sidebarDivider: native.Hex("#4A4A52"),
+	accent:         native.Hex("#30D158"), tint: native.Hex("#203A28"), soft: native.Hex("#2A2A2D"),
 	canvas: native.Hex("#1C1C1E"), cardBottom: native.Hex("#242426"), rim: native.Hex("#383f47"),
 	shadow: native.Transparent, control: native.Hex("#2C2C2E"),
 	blue: native.Hex("#8eb7f0"), violet: native.Hex("#c1a7ec"), amber: native.Hex("#e6b36b"), rose: native.Hex("#f09aa4"), green: native.Hex("#8dd9ad"),
@@ -139,6 +142,7 @@ func surfacePalette(dark, vibrant bool, preferences native.Preferences) palette 
 		p.cardBottom = p.cardBottom.Alpha(.68)
 		p.soft = p.soft.Alpha(.60)
 		p.border = p.border.Alpha(.90)
+		p.sidebarDivider = p.sidebarDivider.Alpha(.90)
 	}
 	if preferences.ReduceTransparency || preferences.HighContrast {
 		p.cardBottom = p.card
@@ -148,6 +152,7 @@ func surfacePalette(dark, vibrant bool, preferences native.Preferences) palette 
 	if preferences.HighContrast {
 		p.muted = p.text
 		p.border = p.text
+		p.sidebarDivider = p.text
 		p.rim = p.text
 		p.blue, p.violet, p.amber, p.rose, p.green = p.text, p.text, p.text, p.text, p.text
 	}

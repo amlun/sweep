@@ -16,7 +16,7 @@ func TestSceneIllustrationsThemesAndMotion(t *testing.T) {
 	for _, dark := range []bool{false, true} {
 		for _, contrast := range []bool{false, true} {
 			for _, reduced := range []bool{false, true} {
-				for _, symbol := range []string{"smart-clean", "deep-clean", "apps", "space", "disk", "large", "code", "file", "package", "folder", "copy", "clock", "trash", "search", "launch"} {
+				for _, symbol := range []string{"hero", "smart-clean", "deep-clean", "apps", "space", "disk", "large", "code", "file", "package", "folder", "copy", "clock", "trash", "search", "launch"} {
 					t.Run(fmt.Sprintf("%s-dark%t-contrast%t-reduced%t", symbol, dark, contrast, reduced), func(t *testing.T) {
 						a := newApp("/Users/demo")
 						preferences := native.Preferences{HighContrast: contrast, ReduceMotion: reduced}
@@ -25,6 +25,16 @@ func TestSceneIllustrationsThemesAndMotion(t *testing.T) {
 							c.Root().Background(a.palette.canvas)
 							native.Column(c).Padding(12).Children(func() { a.sceneIllustration(c, symbol, 280, 192) })
 						}, 304, 216, native.TesterOptions{Preferences: preferences})
+						v.Advance(80 * time.Millisecond)
+						entering := append([]byte(nil), v.Image().Pix...)
+						v.Advance(180 * time.Millisecond)
+						changed := !bytes.Equal(entering, v.Image().Pix)
+						if reduced && changed {
+							t.Fatal("reduced motion still animates entry")
+						}
+						if !reduced && !changed {
+							t.Fatal("main artwork did not animate on entry")
+						}
 						v.Advance(time.Second)
 						bounds, ok := v.Find("整理主题插画")
 						if !ok || bounds.X < 0 || bounds.Y < 0 || bounds.X+bounds.W > 304 || bounds.Y+bounds.H > 216 {
@@ -74,7 +84,7 @@ func TestSceneIllustrationsThemesAndMotion(t *testing.T) {
 }
 
 func TestSceneVariantsRemainDistinct(t *testing.T) {
-	symbols := []string{"smart-clean", "deep-clean", "apps", "space", "disk", "large", "code", "file", "package", "folder", "copy", "clock", "trash", "search", "launch"}
+	symbols := []string{"hero", "smart-clean", "deep-clean", "apps", "space", "disk", "large", "code", "file", "package", "folder", "copy", "clock", "trash", "search", "launch"}
 	seen := make(map[string]string)
 	for _, symbol := range symbols {
 		a := newApp("/Users/demo")

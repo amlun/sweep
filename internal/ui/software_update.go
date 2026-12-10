@@ -64,7 +64,7 @@ func checkSoftwareVersion(ctx context.Context) (*softwareUpdate, error) {
 
 func (a *app) checkSoftwareUpdate() {
 	s := &a.software
-	if !s.enabled || s.checking || s.ready || a.busy || s.ctx == nil || s.ctx.Err() != nil {
+	if !s.enabled || s.checking || s.ready || a.busy || a.choosingDirectory || s.ctx == nil || s.ctx.Err() != nil {
 		return
 	}
 	ctx, cancel := context.WithTimeout(s.ctx, 20*time.Second)
@@ -81,7 +81,7 @@ func (a *app) checkSoftwareUpdate() {
 			s.checking = false
 			s.cancelCheck = nil
 			s.checked(candidate, err)
-			if candidate != nil && err == nil && !a.busy {
+			if candidate != nil && err == nil && !a.busy && !a.choosingDirectory {
 				a.message = "Sweep " + candidate.version + " 已可用，可在设置中下载更新"
 			}
 		})
@@ -127,7 +127,7 @@ func prepareSoftwareUpdate(ctx context.Context, candidate *softwareUpdate, confi
 
 func (a *app) installSoftwareUpdate() {
 	s := &a.software
-	if a.busy || a.uninstall != nil || s.checking || s.ready || s.candidate == nil || s.ctx == nil || s.ctx.Err() != nil {
+	if a.busy || a.choosingDirectory || a.uninstall != nil || s.checking || s.ready || s.candidate == nil || s.ctx == nil || s.ctx.Err() != nil {
 		return
 	}
 	candidate := s.candidate
