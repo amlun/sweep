@@ -21,9 +21,8 @@ const (
 // can be exercised without a macOS metadata server.
 var spotlightSearch = mdfindBundlePaths
 
-// installedBundleIDsWithSearch builds an ownership index from Spotlight. A
-// successful probe is required before accepting an empty or partial result;
-// otherwise a disabled or incomplete index could make user data look orphaned.
+// installedBundleIDsWithSearch discovers positive ownership evidence only.
+// Spotlight exclusions cannot be detected by probing an indexed application.
 func installedBundleIDsWithSearch(ctx context.Context, search func(context.Context, string) ([]string, error)) (map[string]struct{}, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
@@ -64,7 +63,7 @@ func installedBundleIDsWithSearch(ctx context.Context, search func(context.Conte
 	if _, ok := ids["com.apple.finder"]; !ok {
 		return nil, errors.New("Spotlight 索引不完整：应用结果缺少系统探针")
 	}
-	return ids, nil
+	return ids, errors.New("无法确认 Spotlight 覆盖所有应用位置")
 }
 
 // mdfindBundlePaths runs a bounded, cancelable Spotlight query. The output is

@@ -135,8 +135,33 @@ var appSupportProfileCacheOwners = map[string][]string{
 // to known network/code cache layouts, never arbitrary Library or container data.
 var browserCacheOwners = map[string][]string{
 	"Caches/Google/Chrome":                                                {"Google Chrome", "Google Chrome Helper"},
+	"Application Support/Google/Chrome":                                   {"Google Chrome", "Google Chrome Helper"},
+	"Caches/Microsoft Edge":                                               {"Microsoft Edge", "Microsoft Edge Helper"},
+	"Application Support/Microsoft Edge":                                  {"Microsoft Edge", "Microsoft Edge Helper"},
+	"Caches/BraveSoftware/Brave-Browser":                                  {"Brave Browser", "Brave Browser Helper"},
+	"Application Support/BraveSoftware/Brave-Browser":                     {"Brave Browser", "Brave Browser Helper"},
+	"Caches/Firefox":                                                      {"firefox", "plugin-container"},
+	"Application Support/Firefox/Profiles":                                {"firefox", "plugin-container"},
+	"Caches/Firefox/Profiles":                                             {"firefox", "plugin-container"},
 	"Caches/com.apple.Safari/WebKit/NetworkCache":                         {"Safari"},
 	"Containers/com.apple.Safari/Data/Library/Caches/WebKit/NetworkCache": {"Safari"},
+}
+
+// BrowserLeaves defines the engine's exact cache units. Empty means the root
+// itself is the cache leaf. Rules cannot supply leaf names or wildcards.
+func BrowserLeaves(root string) (profile, shared []string) {
+	switch {
+	case strings.HasSuffix(root, "/Firefox/Profiles"), strings.HasSuffix(root, "/Caches/Firefox"):
+		return []string{"cache2"}, nil
+	case strings.HasSuffix(root, "/NetworkCache"):
+		return nil, nil
+	default:
+		profile = []string{"Cache", "Code Cache", "GPUCache", "ShaderCache", "DawnCache", "DawnGraphiteCache", "DawnWebGPUCache", "GrShaderCache", "GraphiteDawnCache"}
+		if strings.Contains(root, "/Application Support/") {
+			shared = []string{"ShaderCache", "GrShaderCache", "GraphiteDawnCache", "DawnCache", "component_crx_cache"}
+		}
+		return profile, shared
+	}
 }
 
 // Load validates a rule pack without reading the filesystem or executing code.
@@ -366,7 +391,7 @@ func validateProcesses(names []string) error {
 	seen := make(map[string]bool)
 	for _, name := range names {
 		// Keep arbitrary commands invalid; these are known macOS executable names.
-		knownSpacedName := name == "Google Chrome" || name == "Google Chrome Helper"
+		knownSpacedName := slices.Contains([]string{"Google Chrome", "Google Chrome Helper", "Microsoft Edge", "Microsoft Edge Helper", "Brave Browser", "Brave Browser Helper"}, name)
 		if seen[name] || len(name) > 64 || !identifier(name) && !knownSpacedName {
 			return errors.New("owner process must be an executable name")
 		}

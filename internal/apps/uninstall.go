@@ -304,8 +304,8 @@ func Execute(ctx context.Context, plan Plan, trash func(string) error, running f
 	return out
 }
 
-// InstalledBundleIDs combines live installation roots with a probed Spotlight
-// index. It never uses the display cache to establish absence of an application.
+// InstalledBundleIDs returns known owners and an error when global coverage
+// cannot be established. The display cache never establishes application absence.
 func InstalledBundleIDs(ctx context.Context, home string) (map[string]struct{}, error) {
 	if runtime.GOOS != "darwin" {
 		owners, err := installedOwners(ctx, []string{"/Applications", filepath.Join(home, "Applications")})
@@ -316,11 +316,12 @@ func InstalledBundleIDs(ctx context.Context, home string) (map[string]struct{}, 
 		for id := range owners {
 			ids[id] = struct{}{}
 		}
-		return ids, nil
+		return ids, errors.New("无法确认所有应用位置的安装状态")
 	}
 	ids, err := installedBundleIDsWithSearch(ctx, spotlightSearch)
-	if err != nil {
-		return nil, err
+	indexErr := err
+	if ids == nil {
+		ids = make(map[string]struct{})
 	}
 	owners, err := installedOwners(ctx, []string{"/Applications", filepath.Join(home, "Applications")})
 	if err != nil {
@@ -329,5 +330,5 @@ func InstalledBundleIDs(ctx context.Context, home string) (map[string]struct{}, 
 	for id := range owners {
 		ids[id] = struct{}{}
 	}
-	return ids, nil
+	return ids, indexErr
 }

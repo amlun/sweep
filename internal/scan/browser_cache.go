@@ -6,37 +6,76 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
 
 	"github.com/amlun/sweep/internal/rules"
 )
 
-// Chromium maps each macOS profile to Library/Caches/Google/Chrome/<profile>.
-// Only its HTTP and code cache leaves are candidates. Offline storage and
-// unknown children never enter the snapshot or parent-promotion tree.
+// Browser caches are indivisible leaves: index and shared blocks travel with
+// their payload. Owner and open-file checks remain mandatory at execution.
 func scanBrowserProfiles(ctx context.Context, scope rules.Cleanup, o Options, r *Result, tick func(int64), add func(Entry) error) error {
+	scan := func(path string) error {
+		fi, err := os.Lstat(path)
+		if errors.Is(err, os.ErrNotExist) {
+			return nil
+		}
+		if err != nil {
+			r.warnError(err)
+			return nil
+		}
+		if !fi.IsDir() || fi.Mode()&os.ModeSymlink != 0 {
+			return nil
+		}
+		policy := *o.policy
+		policy.scope.Root = filepath.Dir(path)
+		policy.scope.BrowserProfiles = false
+		policy.exact = path
+		policy.cutoff = time.Time{}
+		if err := securePath(path); err != nil {
+			r.warnError(err)
+			return nil
+		}
+		e, err := capture(ctx, policy.scope.Root, path, scope.Category, tick)
+		if err != nil {
+			if ctx.Err() != nil {
+				return ctx.Err()
+			}
+			r.warnError(err)
+			return nil
+		}
+		if e.Size == 0 || IsProtected(path, o.ProtectedPaths) {
+			return nil
+		}
+		e = withRule(e, &policy)
+		checks := newRecycleChecks()
+		checks.openFiles = o.openFiles
+		if err := policy.validate(ctx, e, treeSnapshot{}, checks); err != nil {
+			e.Removable = false
+			e.Note = err.Error()
+		}
+		return add(e)
+	}
 	if err := securePath(scope.Root); err != nil {
 		if !errors.Is(err, os.ErrNotExist) {
 			r.warnError(err)
 		}
 		return nil
 	}
+	profiles, shared := rules.BrowserLeaves(scope.Root)
+	if len(profiles) == 0 {
+		return scan(scope.Root)
+	}
+	for _, leaf := range shared {
+		if err := scan(filepath.Join(scope.Root, leaf)); err != nil {
+			return err
+		}
+	}
 	err := eachDir(ctx, scope.Root, func(profile os.DirEntry) error {
 		if !profile.IsDir() || !oneDirectoryName(profile.Name()) {
 			return nil
 		}
-		for _, leaf := range []string{"Cache", "Code Cache"} {
-			path := filepath.Join(scope.Root, profile.Name(), leaf)
-			info, err := os.Lstat(path)
-			if errors.Is(err, os.ErrNotExist) {
-				continue
-			} else if err != nil {
-				r.warnError(err)
-				continue
-			}
-			if !info.IsDir() || info.Mode()&os.ModeSymlink != 0 {
-				continue
-			}
-			if err := deepCandidate(ctx, scope.Root, path, scope.Category, 0, o, r, tick, add); err != nil {
+		for _, leaf := range profiles {
+			if err := scan(filepath.Join(scope.Root, profile.Name(), leaf)); err != nil {
 				return err
 			}
 		}

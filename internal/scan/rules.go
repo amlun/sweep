@@ -122,6 +122,16 @@ func scanRuleScopes(ctx context.Context, o Options, r *Result, tick func(int64),
 				return err
 			}
 			if held {
+				if scope.BrowserCache {
+					if err := scanBrowserProfiles(ctx, scope, options, r, tick, func(e Entry) error {
+						e.Removable = false
+						e.Note = note
+						return add(e)
+					}); err != nil {
+						return err
+					}
+					continue
+				}
 				info, err := os.Lstat(scope.Root)
 				if err != nil {
 					r.warnError(err)
@@ -141,7 +151,7 @@ func scanRuleScopes(ctx context.Context, o Options, r *Result, tick func(int64),
 			}
 			continue
 		}
-		if scope.BrowserProfiles {
+		if scope.BrowserCache {
 			if err := scanBrowserProfiles(ctx, scope, options, r, tick, add); err != nil {
 				return err
 			}
@@ -246,6 +256,9 @@ func (p *cleanupPolicy) validate(ctx context.Context, e Entry, snap treeSnapshot
 		return err
 	}
 	if p.scope.BrowserCache {
+		if p.exact == "" {
+			return errors.New("浏览器缓存必须整项清理")
+		}
 		if err := validateBrowserCachePath(p.scope, e.Path); err != nil {
 			return err
 		}

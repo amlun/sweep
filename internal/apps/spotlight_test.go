@@ -20,7 +20,8 @@ func TestSpotlightInstalledIndex(t *testing.T) {
 		probeErr, indexErr error
 		wantOK             bool
 	}{
-		{name: "complete includes custom locations", probe: []string{finder.Path}, paths: []string{finder.Path, outside.Path, library.Path, outside.Path}, wantOK: true},
+		{name: "discovery includes custom locations with unknown coverage", probe: []string{finder.Path}, paths: []string{finder.Path, outside.Path, library.Path, outside.Path}, wantOK: true},
+		{name: "Finder indexed but external app missing", probe: []string{finder.Path}, paths: []string{finder.Path}},
 		{name: "disabled probe"},
 		{name: "probe failed", probeErr: errors.New("mdfind failed")},
 		{name: "probe timeout", probeErr: context.DeadlineExceeded},
@@ -43,13 +44,17 @@ func TestSpotlightInstalledIndex(t *testing.T) {
 				return tc.paths, tc.indexErr
 			})
 			if tc.wantOK {
-				if err != nil || len(ids) != 3 {
+				if err == nil || len(ids) != 3 {
 					t.Fatalf("index: %v, %v", ids, err)
 				}
 				for _, id := range []string{"com.apple.finder", "com.example.editor", "com.example.helper"} {
 					if _, ok := ids[id]; !ok {
 						t.Fatalf("installed application missing: %s", id)
 					}
+				}
+			} else if tc.name == "Finder indexed but external app missing" {
+				if err == nil || len(ids) != 1 {
+					t.Fatalf("missing external app accepted as complete: %v, %v", ids, err)
 				}
 			} else if err == nil || ids != nil {
 				t.Fatalf("incomplete index accepted: %v, %v", ids, err)

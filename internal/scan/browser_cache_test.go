@@ -8,6 +8,9 @@ import (
 )
 
 var browserCacheFixtures = []string{
+	"Library/Caches/Firefox/Profiles/abc.default/cache2/entries",
+	"Library/Caches/Firefox/xyz.default/cache2/entries",
+	"Library/Application Support/Firefox/Profiles/abc.default/cache2/entries",
 	"Library/Caches/Google/Chrome/Default/Cache/Cache_Data",
 	"Library/Caches/Google/Chrome/Profile 1/Code Cache/js",
 	"Library/Caches/com.apple.Safari/WebKit/NetworkCache/Version 16/Records/partition/type",
@@ -17,7 +20,7 @@ var browserCacheFixtures = []string{
 func closedBrowserFiles(context.Context, string) (bool, bool, error)          { return false, true, nil }
 func closedBrowserBundles(context.Context) (map[string]struct{}, bool, error) { return nil, true, nil }
 
-func TestBrowserCachesFindOldEntriesBesideFreshIndex(t *testing.T) {
+func TestClosedBrowserCachesIncludeRecentContents(t *testing.T) {
 	for _, mode := range []Mode{Smart, Deep} {
 		t.Run(string(mode), func(t *testing.T) {
 			home := testDir(t)
@@ -32,6 +35,12 @@ func TestBrowserCachesFindOldEntriesBesideFreshIndex(t *testing.T) {
 			for _, rel := range []string{
 				"Library/Caches/Google/Chrome/Default/Service Worker/CacheStorage/data",
 				"Library/Caches/Google/Chrome/Default/unknown/data",
+				"Library/Caches/Firefox/abc.default/Cache/data",
+				"Library/Caches/Firefox/Profiles/abc.default/GPUCache/data",
+				"Library/Application Support/Firefox/Profiles/abc.default/Code Cache/data",
+				"Library/Application Support/Firefox/Profiles/abc.default/cookies.sqlite",
+				"Library/Application Support/Firefox/Profiles/abc.default/places.sqlite",
+				"Library/Application Support/Firefox/Profiles/abc.default/logins.json",
 				"Library/Application Support/Google/Chrome/Default/Cookies",
 				"Library/Application Support/Google/Chrome/Default/History",
 				"Library/Containers/com.apple.Safari/Data/Library/Caches/WebKit/CacheStorage/data",
@@ -47,16 +56,16 @@ func TestBrowserCachesFindOldEntriesBesideFreshIndex(t *testing.T) {
 			}
 			found := map[string]bool{}
 			for _, e := range r.Entries {
-				if e.Name != "old-entry" || !e.Removable {
+				if !e.Directory || !e.Removable {
 					t.Fatalf("unexpected browser candidate: %+v", e)
 				}
-				found[filepath.Dir(e.Path)] = true
+				found[e.Path] = true
 				if err := Revalidate(context.Background(), e); err != nil {
 					t.Fatalf("browser entry failed revalidation: %v", err)
 				}
 			}
 			for _, rel := range browserCacheFixtures {
-				if !found[filepath.Join(home, rel)] {
+				if !found[browserFixtureLeaf(home, rel)] {
 					t.Errorf("cache was missed: %s", rel)
 				}
 			}
@@ -114,7 +123,11 @@ func TestBrowserCacheSafety(t *testing.T) {
 				if err := Revalidate(context.Background(), entry); err == nil {
 					t.Fatal("owner was not checked again")
 				}
-				for _, e := range Run(context.Background(), opts, nil).Entries {
+				held := Run(context.Background(), opts, nil)
+				if len(held.Entries) != 1 {
+					t.Fatalf("held browser cache was hidden: %+v", held)
+				}
+				for _, e := range held.Entries {
 					if e.Removable {
 						t.Fatalf("generic rule bypassed browser owner hold: %+v", e)
 					}
@@ -126,8 +139,14 @@ func TestBrowserCacheSafety(t *testing.T) {
 				if err := Revalidate(context.Background(), entry); err == nil {
 					t.Fatal("open or unknown cache accepted")
 				}
-				if r := Run(context.Background(), opts, nil); len(r.Entries) != 0 {
-					t.Fatalf("open or unknown cache listed: %+v", r)
+				held := Run(context.Background(), opts, nil)
+				if len(held.Entries) != 1 {
+					t.Fatalf("held browser cache was hidden: %+v", held)
+				}
+				for _, e := range held.Entries {
+					if e.Removable {
+						t.Fatalf("open or unknown cache removable: %+v", e)
+					}
 				}
 			}
 			busy, fileKnown = false, true
@@ -190,68 +209,90 @@ func TestBrowserCachePromotionLimitAndCancellation(t *testing.T) {
 	}
 }
 
-func TestBrowserCacheKeepsOldMetadataBesideRecentPayload(t *testing.T) {
+func TestBrowserSharedStoresAreWholeEvenWhenRecent(t *testing.T) {
 	for _, mode := range []Mode{Smart, Deep} {
-		t.Run(string(mode), func(t *testing.T) {
-			home := testDir(t)
-			chrome := filepath.Join(home, "Library/Caches/Google/Chrome/Default/Cache/Cache_Data")
-			safari := filepath.Join(home, "Library/Containers/com.apple.Safari/Data/Library/Caches/WebKit/NetworkCache/Version 16")
-			for _, path := range []string{
-				filepath.Join(chrome, "index"),
-				filepath.Join(chrome, "index-dir/the-real-index"),
-				filepath.Join(chrome, "data_0"),
-				filepath.Join(chrome, "data_1"),
-				filepath.Join(chrome, "data_2"),
-				filepath.Join(chrome, "data_3"),
-				filepath.Join(chrome, "data_4"),
-				filepath.Join(safari, "salt"),
-				filepath.Join(safari, "Blobs/shared-payload"),
-			} {
-				writeFile(t, path, "shared metadata")
+		home := testDir(t)
+		for _, rel := range browserCacheFixtures {
+			root := filepath.Join(home, rel)
+			for _, name := range []string{"index", "data_0", "data_1", "f_000001", "Blobs/body", "recent"} {
+				writeFile(t, filepath.Join(root, name), "cache")
 			}
-			ageTree(t, home)
-			for _, root := range []string{chrome, filepath.Join(safari, "Records/partition/Resource")} {
-				writeFile(t, filepath.Join(root, "recent-entry"), "recent cache")
-				writeFile(t, filepath.Join(root, "old-entry"), "old cache")
-				ageTree(t, filepath.Join(root, "old-entry"))
+		}
+		r := Run(context.Background(), Options{Mode: mode, Home: home, Process: idleOwners, OpenFile: closedBrowserFiles}, nil)
+		if len(r.Entries) != len(browserCacheFixtures) {
+			t.Fatal(r)
+		}
+		for _, e := range r.Entries {
+			if !e.Directory || !e.Removable {
+				t.Fatal(e)
 			}
-			opts := Options{Mode: mode, Home: home, Process: idleOwners, OpenFile: closedBrowserFiles, RunningBundles: closedBrowserBundles}
-			r := Run(context.Background(), opts, nil)
-			// Chromium block stores stay whole; only Safari's independent old
-			// record can be offered beside recent payloads.
-			if len(r.Entries) != 1 || r.Skipped != 0 {
-				t.Fatalf("metadata entered partial cleanup: %+v", r)
+			if err := Revalidate(context.Background(), e); err != nil {
+				t.Fatal(err)
 			}
-			for _, e := range r.Entries {
-				if e.Name != "old-entry" || e.RuleID != "browser.safari-sandbox-cache" {
-					t.Fatalf("shared metadata was split from recent cache: %+v", e)
-				}
-				paths := []string{filepath.Join(safari, "salt"), filepath.Join(safari, "Blobs"), filepath.Join(safari, "Blobs/shared-payload")}
-				for _, path := range paths {
-					metadata, err := Capture(context.Background(), e.Root, path, e.Category)
-					if err != nil {
-						t.Fatal(err)
-					}
-					if err := Revalidate(context.Background(), withRule(metadata, e.policy)); err == nil {
-						t.Fatalf("shared metadata passed execution checks: %s", path)
-					}
+			var fragmentPath string
+			for _, rel := range browserCacheFixtures {
+				if browserFixtureLeaf(home, rel) == e.Path {
+					fragmentPath = filepath.Join(home, rel, "index")
 				}
 			}
-			// A complete old cache can still be selected as a directory; keeping
-			// metadata must not make every inactive cache permanently ineligible.
-			ageTree(t, home)
-			r = Run(context.Background(), opts, nil)
-			if len(r.Entries) != 2 {
-				t.Fatalf("whole old caches were hidden: %+v", r)
+			fragment, err := Capture(context.Background(), e.Root, fragmentPath, e.Category)
+			if err != nil {
+				t.Fatal(err)
 			}
-			for _, e := range r.Entries {
-				if !e.Directory || e.Name != "Cache" && e.Name != "Version 16" {
-					t.Fatalf("old cache was split unnecessarily: %+v", e)
-				}
-				if err := Revalidate(context.Background(), e); err != nil {
-					t.Fatal(err)
-				}
+			if Revalidate(context.Background(), withRule(fragment, e.policy)) == nil {
+				t.Fatal("partial store accepted")
 			}
-		})
+		}
+	}
+}
+
+func browserFixtureLeaf(home, rel string) string {
+	path := filepath.Join(home, rel)
+	for filepath.Base(path) != "Cache" && filepath.Base(path) != "Code Cache" && filepath.Base(path) != "NetworkCache" && filepath.Base(path) != "cache2" {
+		path = filepath.Dir(path)
+	}
+	return path
+}
+
+func TestExpandedBrowserCacheLeavesExcludePersonalData(t *testing.T) {
+	for _, mode := range []Mode{Smart, Deep} {
+		home := testDir(t)
+		paths := []string{
+			"Application Support/Google/Chrome/Default/GPUCache",
+			"Application Support/Google/Chrome/ShaderCache",
+			"Application Support/Microsoft Edge/Profile 1/Code Cache",
+			"Caches/Microsoft Edge/Default/Cache",
+			"Application Support/BraveSoftware/Brave-Browser/Default/DawnCache",
+			"Caches/BraveSoftware/Brave-Browser/Default/Cache",
+			"Caches/Firefox/Profiles/abc.default/cache2",
+		}
+		for _, path := range paths {
+			writeFile(t, filepath.Join(home, "Library", path, "data_0"), "recent cache")
+		}
+		for _, name := range []string{"Cookies", "History", "Login Data", "Local Storage/db", "IndexedDB/db", "Service Worker/CacheStorage/data", "Service Worker/ScriptCache/data"} {
+			writeFile(t, filepath.Join(home, "Library/Application Support/Google/Chrome/Default", name), "personal")
+		}
+		r := Run(context.Background(), Options{Mode: mode, Home: home, Process: idleOwners, OpenFile: closedBrowserFiles}, nil)
+		if len(r.Entries) != len(paths) {
+			t.Fatal(r)
+		}
+		expected := map[string]bool{}
+		for _, path := range paths {
+			expected[filepath.Join(home, "Library", path)] = true
+		}
+		for _, e := range r.Entries {
+			if !expected[e.Path] || !e.Removable {
+				t.Fatal(e)
+			}
+			report := Recycle(context.Background(), []Entry{e}, func(path string) error {
+				if path != e.Path {
+					t.Fatal(path)
+				}
+				return nil
+			})
+			if report.Moved != 1 {
+				t.Fatal(report)
+			}
+		}
 	}
 }

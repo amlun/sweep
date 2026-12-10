@@ -63,7 +63,11 @@ func measureKnownLocations(ctx context.Context, o Options, r *Result, tick func(
 					cutoff := o.Now.AddDate(0, 0, -90)
 					err = eachDir(ctx, path, func(de os.DirEntry) error {
 						child := filepath.Join(path, de.Name())
-						if oldLocationTree(ctx, child, cutoff) {
+						old, checkErr := checkOldLocationTree(ctx, child, cutoff)
+						if checkErr != nil {
+							measured.warnError(checkErr)
+						}
+						if old {
 							fi, readErr := os.Lstat(child)
 							if readErr != nil {
 								measured.warnError(readErr)
@@ -95,18 +99,36 @@ func measureKnownLocations(ctx context.Context, o Options, r *Result, tick func(
 	return nil
 }
 
+// oldLocationTree is a convenience predicate; inventory uses the error too.
 func oldLocationTree(ctx context.Context, path string, cutoff time.Time) bool {
-	info, err := os.Lstat(path)
-	if err != nil || info.ModTime().After(cutoff) {
-		return false
+	old, _ := checkOldLocationTree(ctx, path, cutoff)
+	return old
+}
+
+// oldLocationLstat permits deterministic read-failure tests without changing permissions.
+var oldLocationLstat = os.Lstat
+
+var errLocationExcluded = errors.New("近期活动或链接")
+
+func checkOldLocationTree(ctx context.Context, path string, cutoff time.Time) (bool, error) {
+	info, err := oldLocationLstat(path)
+	if err != nil {
+		return false, err
+	}
+	if info.ModTime().After(cutoff) || info.Mode()&os.ModeSymlink != 0 {
+		return false, nil
 	}
 	if !info.IsDir() {
-		return info.Mode().IsRegular()
+		return info.Mode().IsRegular(), nil
 	}
-	return walkProjectCheck(ctx, path, func(_ string, fi os.FileInfo) (bool, error) {
+	err = walkProjectCheck(ctx, path, func(_ string, fi os.FileInfo) (bool, error) {
 		if fi.ModTime().After(cutoff) || fi.Mode()&os.ModeSymlink != 0 {
-			return false, errors.New("近期活动或链接")
+			return false, errLocationExcluded
 		}
 		return fi.IsDir(), nil
-	}) == nil
+	})
+	if errors.Is(err, errLocationExcluded) {
+		return false, nil
+	}
+	return err == nil, err
 }

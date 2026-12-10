@@ -32,8 +32,8 @@ Sweep 是一款开源的 macOS 清理与空间整理工具，用 Go 和 [mygo](h
 
 | | |
 | --- | --- |
-| **日常清理** | 常用应用缓存、Chrome / Safari 网页缓存、日志和 Xcode 构建缓存。最近 7 天内修改的内容默认保留，天数可在设置中调整。浏览器退出后，可列出独立的旧缓存；有关联文件或共享数据的缓存会一起保留，整个目录都过期后才可整项清理。 |
-| **空间整理** | 开发工具缓存、VS Code、Cursor 与 CodeBuddy CN 的可重建缓存、Xcode 构建产物、默认项目目录与已登记项目里的构建产物、按 Bundle ID 识别的已卸载应用残留，以及下载和桌面中的旧安装包。安装包可在子目录中查找；ZIP 只有在内容完整且确认为应用或安装包时才会列出。 |
+| **日常清理** | 常用应用缓存、Chrome / Safari / Edge / Brave / Firefox 缓存、日志和 Xcode 构建缓存。一般缓存和日志默认保留最近 7 天的内容。浏览器确认退出且缓存未被占用时，可整项清理已知缓存目录，不受该期限限制。Firefox 覆盖 `Library/Caches/Firefox/{Profiles/*,*}/cache2` 和 `Library/Application Support/Firefox/Profiles/*/cache2`。 |
+| **空间整理** | 开发工具缓存、VS Code、Cursor 与 CodeBuddy CN 的可重建缓存、Xcode 构建产物、默认项目目录与已登记项目里的构建产物、按 Bundle ID 盘点应用归属不明的数据，以及下载和桌面中的旧安装包。安装包可在子目录中查找；ZIP 只有在内容完整且确认为应用或安装包时才会列出。 |
 | **AI 与开发** | Codex、Claude Code、Gemini CLI、Cursor、Ollama、LM Studio、Hugging Face 等工具的数据。会话、模型、运行环境和项目产物分开列出，可清理项显示可选容量，筛选可切换“可清理”和“仅查看”。 |
 | **空间分析** | 目录列表与矩形图联动，一层层看清空间去了哪里；已经测过的目录不会重新扫描。另有“常见大占用”入口，点击后计量设备备份、模拟器、归档、容器数据、依赖缓存、系统日志及旧下载，不提供清理操作。 |
 | **状态监控** | CPU、内存、磁盘、网络、电池和最活跃的进程；只在页面可见时每 2 秒采样。 |
@@ -59,7 +59,7 @@ Sweep 是一款开源的 macOS 清理与空间整理工具，用 Go 和 [mygo](h
 - **AI 数据**需要逐项明确选择。只读或无法确认归属的数据交还给原工具管理，例如 Codex 会话、Ollama 模型和 Playwright 浏览器。
 - **项目产物**在扫描和移入前都会检查源码活动、Git 已跟踪内容和嵌套仓库。
 - **保护清单**里的路径，以及包含它们的父目录，在扫描和移入时都会保留。
-- **浏览器缓存**中的旧索引和共享数据不会单独清理，避免影响仍保留的缓存；整个目录都超过保留期限后，才会一并列出。
+- **浏览器缓存**按精确缓存目录整项列出，索引和共享数据不拆分清理。保留 Cookie、历史、密码、Local Storage、IndexedDB 和 Service Worker 数据；进程或文件占用状态未知时保留缓存。
 - **uv 缓存**由 uv 自己管理。Sweep 会保护 `~/.cache/uv` 和 `~/Library/Caches/uv`，请改用 [uv 官方缓存命令](https://docs.astral.sh/uv/concepts/cache/#cache-safety)。
 
 清理缓存或卸载应用前，请先退出相关应用。
@@ -165,9 +165,9 @@ Hugging Face 中，某个模型的全部缓存版本都已过期，且没有本�
 
 项目产物还包括 `dist`、`.turbo`、`.output`、`.astro`、`.angular`、`.expo`、`.dart_tool`、`zig-cache` / `zig-out`、`coverage`、`.tox` / `.nox`、`vendor`、`obj`、`.cxx`、`.terragrunt-cache`。这些目录需要项目标记和顶层 `.gitignore` 记录；`vendor` 还需要 Go modules 或 Composer 的安装元数据。
 
-“常见大占用”只计量目录，可打开空间分析或在 Finder 中查看，不能从这里清理。各位置可能重叠，容量不相加。旧下载只统计完整子项都超过 90 天的内容。
+“常见大占用”只计量目录，可打开空间分析或在 Finder 中查看，不能从这里清理。各位置可能重叠，容量不相加。旧下载只统计完整子项都超过 90 天的内容，检查读取失败或达到预算上限时标为部分计量。
 
-应用残留检查用户资源库 `Caches`、`Application Support`、`Containers`、`Logs` 中以 Bundle ID 命名的目录，默认不选。是否仍安装，根据 `/Applications`、`~/Applications` 和 Spotlight 判断。Spotlight 查询失败或不完整时，跳过残留识别。残留枚举超过 20,000 个节点后停止这项检查，未检查完的资源库目录不交给通用缓存规则，下载、桌面和项目产物继续扫描。
+应用归属检查覆盖用户资源库 `Caches`、`Application Support`、`Containers`、`Logs` 中以 Bundle ID 命名的目录。`/Applications`、`~/Applications` 和 Spotlight 仅提供已安装证据，不能证明其他位置没有应用；覆盖范围无法确认时，`Application Support` 和 `Containers` 数据仅供查看并受保护；`Caches` 和 `Logs` 仍按常规期限、进程及文件占用检查清理。枚举上限为 20,000 个节点，下载、桌面和项目扫描继续。
 
 保护清单保存到偏好配置；扫描和回收时都保留受保护路径及包含它们的父级候选。应用卸载也保留已保护的关联文件。设置损坏或无法读取时暂停清理，可在设置页重新读取。空间分析只做计量。
 

@@ -39,16 +39,16 @@
 - 开发缓存覆盖 Poetry、Ruff、Mypy、pyenv、Corepack 与 npm 原生预编译缓存；编辑器缓存只覆盖内置清单中的精确 Cache/CachedData/GPUCache 等路径，WebStorage 仅识别每个配置目录下的 `CacheStorage`，不扫描 Local Storage、IndexedDB 或其他配置数据。
 - 编辑器日志额外检查期限和占用。对应工具运行或状态未知时保留，Poetry 默认虚拟环境路径受保护。
 - 两页使用相同安全校验。备份识别需要内容证据。选择范围和筛选外已选项保持可见。
-- Chrome 网页缓存仅扫描 `Library/Caches/Google/Chrome` 各直接配置目录下的 `Cache` / `Code Cache`；Safari 仅扫描普通及沙盒位置的 `WebKit/NetworkCache`。两种清理模式均在这些精确范围中逐层筛选旧内容，不将 Chrome 配置目录整体列为候选。混合新旧内容时，索引（含 `index-dir` 子树）、`salt` 和 `Blobs` 子树保留，执行前重查；整个父级都过期后可随父级回收。浏览器运行、属主状态未知、文件被占用或占用状态未知时保留，执行前重新检查。规则包不能通过 `browser_cache` 能力扩大到整个 Library、Safari 容器或其他网站数据目录。
+- 浏览器缓存覆盖 Chrome、Edge、Brave 的 `Library/Caches` 与 `Library/Application Support` 中已知配置缓存叶目录和共享 shader/component 缓存、Firefox `Library/Caches/Firefox/{Profiles/*,*}/cache2` 与 `Library/Application Support/Firefox/Profiles/*/cache2` 及 Safari 普通/沙盒 `WebKit/NetworkCache`。引擎固定根目录与叶目录白名单，规则不能扩大到整个配置或资源库。确认浏览器退出且文件占用状态已知并未占用后，按完整缓存叶目录列出，不受缓存天数限制；执行前重新检查。Cookie、历史、密码、Local Storage、IndexedDB、Service Worker 的 ScriptCache / CacheStorage 保留。
 - 内置规则保护已知 uv 缓存，不直接删除其桶或条目；通用缓存规则也不能覆盖。npx 仅列出已验证元数据的完整旧执行环境，不拆分回收其内部片段，扫描与执行均检查属主和文件占用。Ruff、Parcel、SvelteKit 项目缓存由引擎验证缓存标记或实际依赖/配置证据，执行前重新读取。pytest 和 mypy 同样要求有效缓存标记；pytest 仅支持已知内置缓存布局，`d/` 插件数据、自定义键及未知文件使整项保留。
 - npx 还需精确匹配已知元数据键、已知版本且依赖一致的锁文件、固定根目录布局，并拒绝嵌套 Git 标记及祖先仓库已跟踪的内容；规则不得改为子目录或绕过占用检查。
 - 已知项目缓存的最小属主与文件占用检查由引擎强制执行。
-- Chromium 缓存中的 `data_*` 共享块及子项只随整个过期目录回收。`f_*` 和 `todelete_*` 不单独回收；Simple Cache 的 `_1` / `_s` 和 Safari 的 `-blob` 关联内容保留，独立 `_0` / record 在执行前重查伴随文件。编辑器的 Cache、Code Cache、GPUCache、DawnGraphiteCache、DawnWebGPUCache 由引擎强制检查占用，远程规则不能关闭。
+- 浏览器缓存的索引、共享块、Simple Cache 伴随文件和 Safari blob 随完整缓存叶目录回收，不能单独列为候选。编辑器缓存仍保留期限与片段复核：共享块只随完整过期目录回收，关联流与未知伴随文件保留；Cache、Code Cache、GPUCache、DawnGraphiteCache、DawnWebGPUCache 的占用检查由引擎强制执行。
 - 普通清理仅在真实权限错误时显示权限入口。
 - AI 与开发已盘点 Codex、Claude Code、Gemini CLI、Cursor、Hugging Face、Ollama、LM Studio 和 Playwright 的已知布局，支持自定义存储位置。可清理项显示可选容量，筛选可切换“可清理”和“仅查看”。结果按目录聚合，点击进入后通过面包屑返回；目录信息与子项详情在同一虚拟列表中按需展开。
 - 可清理项支持行内复选框和详情选择，汇总候选包含通过校验的产物、会话和模型；批选仍仅限可重建产物，批选和取消选择只影响当前列表，其他目录或筛选外的已有选择继续显示并保留。
-- 空间分析提供用户触发的“常见大占用”盘点，列出备份、模拟器、归档、容器数据、依赖缓存、系统日志及 90 天以上旧下载；不提供选择和清理。目录可能重叠，不合计为可回收容量。
-- 空间整理按 Bundle ID 检查用户资源库 `Caches`、`Application Support`、`Containers`、`Logs` 中的应用残留，默认不选。安装状态来自 `/Applications`、`~/Applications` 和 Spotlight；Spotlight 不可用时跳过残留识别。Apple、共享命名空间和已知保护项不列为残留。残留枚举超过 20,000 个节点时标记结果不完整，保护未检查完和尚未开始的资源库目录，下载、桌面和项目扫描继续。结果总数达到扫描上限时，深度扫描停止。
+- 空间分析提供用户触发的“常见大占用”盘点，列出备份、模拟器、归档、容器数据、依赖缓存、系统日志及 90 天以上旧下载；不提供选择和清理。旧下载期限检查读取失败或预算耗尽时标为部分计量。目录可能重叠，不合计为可回收容量。
+- 空间整理按 Bundle ID 检查用户资源库 `Caches`、`Application Support`、`Containers`、`Logs` 中的应用归属，默认不选。安装目录与 Spotlight 只证明已发现的安装，Finder 探针不能证明全局索引完整；覆盖未知时 `Application Support` 和 `Containers` 中归属不明的数据只展示、不清理，并阻止通用规则绕过；`Caches` 和 `Logs` 仍按常规期限、进程及文件占用检查处理，不保护整个 Caches 根目录。Apple、共享命名空间和已知保护项不列为残留。枚举上限 20,000 个节点，耗尽时保护未完成范围，其他扫描继续。
 - 扩展项目产物类型要求明确的顶层 Git 忽略项和项目标记，vendor 还验证依赖安装元数据；执行前重新读取证据。
 - 应用管理有真实图标、版本、大小和持久展示缓存。卸载按 Bundle ID 审阅本体及关联文件；个人数据默认保留，共享安装或归属无法确认时保留关联数据。
 - 重复文件先按大小筛选；至少 1 MiB 的文件用头/中/尾各 4 KiB 样本排除不同内容，匹配后仍流式 SHA-256 校验，小文件保持单遍完整哈希。同一 inode 仅在完整哈希成功后去重，以保留硬链接别名失败回退，不重复计为可回收副本。保留副本在回收前再次完整校验。

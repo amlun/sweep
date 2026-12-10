@@ -74,11 +74,33 @@ func TestResidualOwnershipProtectionAndExecution(t *testing.T) {
 			t.Fatal("protected descendant ignored")
 		}
 	}
+	opts.ProtectedPaths = nil
+	healthy := Run(context.Background(), opts, nil)
+	found := false
+	for _, item := range healthy.Entries {
+		if item.Path == path && item.Category == "应用残留" && item.Removable {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatal("healthy index did not find fixture", healthy)
+	}
 	opts.InstalledBundleIDs = func(context.Context) (map[string]struct{}, error) { return nil, errors.New("incomplete") }
-	for _, item := range Run(context.Background(), opts, nil).Entries {
-		if item.Category == "应用残留" {
+	incomplete := Run(context.Background(), opts, nil)
+	if len(incomplete.Warnings) == 0 {
+		t.Fatal("missing incomplete-index warning")
+	}
+	found = false
+	for _, item := range incomplete.Entries {
+		if item.Path == path {
+			found = true
+		}
+		if item.Category == "应用残留" || item.Path == path && item.Removable {
 			t.Fatal("incomplete index accepted")
 		}
+	}
+	if !found {
+		t.Fatal("uncertain ownership was hidden")
 	}
 	for _, id := range []string{"com.apple.finder", "group.com.example.app", "app.amlun.sweep", "com.example.editor.helper"} {
 		if residualID(id, map[string]struct{}{"com.example.editor": {}}) {
@@ -169,5 +191,98 @@ func TestDefaultProjectRootsMergeAndArtifactSafety(t *testing.T) {
 	ageTree(t, root)
 	if projectEntries(Run(context.Background(), opts, nil))[path].Removable {
 		t.Fatal("nested repository offered")
+	}
+}
+
+func TestOldDownloadsIncompleteChecksArePartial(t *testing.T) {
+	for _, failure := range []string{"read", "budget"} {
+		t.Run(failure, func(t *testing.T) {
+			home := testDir(t)
+			path := filepath.Join(home, "Downloads/old/data")
+			writeFile(t, path, "old download")
+			old := time.Now().AddDate(0, 0, -100)
+			if err := filepath.Walk(home, func(p string, _ os.FileInfo, err error) error {
+				if err != nil {
+					return err
+				}
+				return os.Chtimes(p, old, old)
+			}); err != nil {
+				t.Fatal(err)
+			}
+			savedStat, savedBudget := oldLocationLstat, maxProjectCheckNodes
+			defer func() { oldLocationLstat = savedStat; maxProjectCheckNodes = savedBudget }()
+			if failure == "read" {
+				oldLocationLstat = func(p string) (os.FileInfo, error) {
+					if p == filepath.Dir(path) {
+						return nil, os.ErrPermission
+					}
+					return os.Lstat(p)
+				}
+			} else {
+				maxProjectCheckNodes = 0
+			}
+			var entry Entry
+			err := measureKnownLocations(context.Background(), Options{Home: home, Now: time.Now()}, &Result{}, func(int64) {}, func(e Entry) error { entry = e; return nil }, []struct{ name, path string }{{"旧下载", "Downloads"}})
+			if err != nil || entry.State != Partial || entry.Removable {
+				t.Fatalf("incomplete size presented as complete: %+v %v", entry, err)
+			}
+		})
+	}
+}
+
+func TestIncompleteOwnershipPreservesPersonalDataAndAllowsCaches(t *testing.T) {
+	for _, dir := range []string{"Caches", "Logs", "Application Support", "Containers"} {
+		t.Run(dir, func(t *testing.T) {
+			home := testDir(t)
+			path := filepath.Join(home, "Library", dir, "com.example.cache")
+			writeFile(t, filepath.Join(path, "data"), "data")
+			ageTree(t, home)
+			opts := projectOptions(home)
+			opts.InstalledBundleIDs = func(context.Context) (map[string]struct{}, error) {
+				return nil, errors.New("coverage unknown")
+			}
+			personal := dir == "Application Support" || dir == "Containers"
+			set, err := rules.Builtin()
+			if err != nil {
+				t.Fatal(err)
+			}
+			owned, err := scanResiduals(context.Background(), opts, set, &Result{}, func(e Entry) error {
+				if !personal || e.Path != path || e.Removable || e.Category != "应用数据" {
+					t.Fatalf("unexpected uncertain entry: %+v", e)
+				}
+				return nil
+			})
+			if err != nil || isCoveredByProtection(path, owned) != personal {
+				t.Fatalf("wrong ownership: %v %v", owned, err)
+			}
+			r := Run(context.Background(), opts, nil)
+			if len(r.Entries) != 1 {
+				t.Fatalf("missing or duplicate result: %+v", r)
+			}
+			e := r.Entries[0]
+			if e.Path != path || e.Removable == personal || personal && e.Category != "应用数据" || !personal && e.RuleID != map[string]string{"Caches": "macos.user-caches", "Logs": "macos.user-logs"}[dir] {
+				t.Fatalf("wrong cache/personal handling: %+v", e)
+			}
+			if !personal {
+				if err := Revalidate(context.Background(), e); err != nil {
+					t.Fatal(err)
+				}
+				writeFile(t, filepath.Join(path, "data"), "recent data")
+				for _, recent := range Run(context.Background(), opts, nil).Entries {
+					if recent.Removable {
+						t.Fatalf("ordinary cache bypassed age: %+v", recent)
+					}
+				}
+				if dir == "Logs" {
+					ageTree(t, home)
+					opts.OpenFile = func(context.Context, string) (bool, bool, error) { return true, true, nil }
+					for _, busy := range Run(context.Background(), opts, nil).Entries {
+						if busy.Removable {
+							t.Fatalf("busy log offered: %+v", busy)
+						}
+					}
+				}
+			}
+		})
 	}
 }

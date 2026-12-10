@@ -128,8 +128,24 @@ func TestBrowserRulesStayWithinKnownCaches(t *testing.T) {
 		valid bool
 	}{
 		{"known-chrome", func(*rule) {}, true},
+		{"firefox-direct", func(r *rule) {
+			r.Target.Path = "Caches/Firefox"
+			r.Processes = []string{"firefox", "plugin-container"}
+		}, true},
+		{"firefox-support", func(r *rule) {
+			r.Target.Path = "Application Support/Firefox/Profiles"
+			r.Processes = []string{"firefox", "plugin-container"}
+		}, true},
+		{"firefox-support-parent", func(r *rule) {
+			r.Target.Path = "Application Support/Firefox"
+			r.Processes = []string{"firefox", "plugin-container"}
+		}, false},
+		{"firefox-missing-plugin-owner", func(r *rule) {
+			r.Target.Path = "Application Support/Firefox/Profiles"
+			r.Processes = []string{"firefox"}
+		}, false},
 		{"library-root", func(r *rule) { r.Target.Path = "" }, false},
-		{"chrome-profile-data", func(r *rule) { r.Target.Path = "Application Support/Google/Chrome" }, false},
+		{"chrome-profile-cache-layout", func(r *rule) { r.Target.Path = "Application Support/Google/Chrome" }, true},
 		{"chrome-fragment", func(r *rule) { r.Target.Path += "/Default" }, false},
 		{"safari-container", func(r *rule) { r.Target.Path = "Containers/com.apple.Safari" }, false},
 		{"safari-cache-storage", func(r *rule) { r.Target.Path = "Containers/com.apple.Safari/Data/Library/Caches/WebKit/CacheStorage" }, false},
@@ -288,7 +304,7 @@ func TestRuleResolutionIsImmutableAndBounded(t *testing.T) {
 		t.Fatal(err)
 	}
 	items, err := set.Cleanup("/Users/demo", "deep", 30)
-	if err != nil || len(items) != 58 {
+	if err != nil || len(items) != 66 {
 		t.Fatalf("unexpected cleanup rules: %+v %v", items, err)
 	}
 	roots := map[string]bool{}

@@ -36,9 +36,12 @@ func scanResiduals(ctx context.Context, o Options, set *rules.Set, r *Result, ad
 		return nil, nil
 	}
 	installed, err := o.InstalledBundleIDs(ctx)
+	uncertain := err != nil
 	if err != nil {
-		r.warn("无法确认已安装应用，未检查残留：" + err.Error())
-		return nil, ctx.Err()
+		r.warn("无法确认已安装应用，归属不明的个人数据已保留；缓存和日志按常规规则检查：" + err.Error())
+		if ctx.Err() != nil {
+			return nil, ctx.Err()
+		}
 	}
 	preserved, err := set.Protected(o.Home, "uninstall")
 	if err != nil {
@@ -52,6 +55,10 @@ func scanResiduals(ctx context.Context, o Options, set *rules.Set, r *Result, ad
 	nodes := 0
 	dirs := []string{"Caches", "Application Support", "Containers", "Logs"}
 	for i, dir := range dirs {
+		if uncertain && (dir == "Caches" || dir == "Logs") {
+			// Regenerable locations retain their normal age and idle checks.
+			continue
+		}
 		root := filepath.Join(o.Home, "Library", dir)
 		if _, err := os.Lstat(root); errors.Is(err, os.ErrNotExist) {
 			continue
@@ -97,6 +104,13 @@ func scanResiduals(ctx context.Context, o Options, set *rules.Set, r *Result, ad
 				r.warnError(err)
 				return nil
 			}
+			if uncertain {
+				e.Removable = false
+				e.Category = "应用数据"
+				e.Note = "无法确认应用是否仍安装，已保留"
+				e.BundleID = id
+				return add(e)
+			}
 			p := &cleanupPolicy{scope: rules.Cleanup{ID: "application.residual", Name: "已卸载应用残留", Root: root, Reason: "未在安装目录发现对应应用；可能包含个人数据，请审阅"}, version: set.Version(), protected: protected, idle: true, openFile: o.OpenFile, bundles: o.RunningBundles, residualID: id, installed: func(context.Context) (map[string]struct{}, error) { return installed, nil }}
 			e = withRule(e, p)
 			e.BundleID = id
@@ -110,6 +124,9 @@ func scanResiduals(ctx context.Context, o Options, set *rules.Set, r *Result, ad
 			// Generic cache/log rules must not bypass a failed residual check.
 			// Protect the unfinished root and every root not yet enumerated.
 			for _, remaining := range dirs[i:] {
+				if uncertain && (remaining == "Caches" || remaining == "Logs") {
+					continue
+				}
 				owned = append(owned, filepath.Join(o.Home, "Library", remaining))
 			}
 			return owned, nil

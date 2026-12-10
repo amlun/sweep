@@ -22,7 +22,7 @@ func TestChromiumMultiFileEntriesStayTogether(t *testing.T) {
 			writeFile(t, filepath.Join(root, "index"), "current index")
 			o := Options{Mode: Deep, Home: home, Process: idleOwners, OpenFile: closedBrowserFiles, RunningBundles: closedBrowserBundles}
 			r := Run(context.Background(), o, nil)
-			if r.Skipped != 0 || len(r.Entries) != 1 || r.Entries[0].Name != "fedcba9876543210_0" {
+			if r.Skipped != 0 || len(r.Entries) != 1 || (r.Entries[0].Name != "fedcba9876543210_0" && r.Entries[0].Name != "Cache") {
 				t.Fatalf("split cache entry was offered: %+v", r)
 			}
 			e := r.Entries[0]
@@ -179,7 +179,7 @@ func TestSafariBlobStaysWithItsRecord(t *testing.T) {
 			ageTree(t, record)
 			o := Options{Mode: Deep, Home: home, Process: idleOwners, OpenFile: closedBrowserFiles, RunningBundles: closedBrowserBundles}
 			r := Run(context.Background(), o, nil)
-			if len(r.Entries) != 1 || r.Entries[0].Path != record {
+			if len(r.Entries) != 1 || !r.Entries[0].Directory || !r.Entries[0].Removable {
 				t.Fatalf("standalone old record missed: %+v", r)
 			}
 			e := r.Entries[0]
@@ -190,8 +190,8 @@ func TestSafariBlobStaysWithItsRecord(t *testing.T) {
 			}
 			writeFile(t, record, "recently accessed record")
 			r = Run(context.Background(), o, nil)
-			if len(r.Entries) != 0 {
-				t.Fatalf("body of a retained record was offered: %+v", r)
+			if len(r.Entries) != 1 || !r.Entries[0].Directory || !r.Entries[0].Removable {
+				t.Fatalf("whole closed-browser cache missing: %+v", r)
 			}
 		})
 	}
