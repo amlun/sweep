@@ -74,13 +74,13 @@ func TestProjectArtifactsRequireMarkersAndIdleProjects(t *testing.T) {
 	}
 }
 
-func TestActiveProjectsAndUnregisteredRootsAreSkipped(t *testing.T) {
+func TestActiveProjectsAndDefaultRoots(t *testing.T) {
 	home := testDir(t)
 	root := filepath.Join(home, "Projects")
 	makeProject(t, filepath.Join(root, "web"), "package.json", "package-lock.json", "README.md", "node_modules/a/index.js")
 	ageTree(t, root)
-	if got := projectEntries(Run(context.Background(), projectOptions(home), nil)); len(got) != 0 {
-		t.Fatal("artifacts listed without a registered project root")
+	if got := projectEntries(Run(context.Background(), projectOptions(home), nil)); len(got) != 1 {
+		t.Fatal("default project root not scanned")
 	}
 	now := time.Now()
 	for _, touch := range []string{"web/package-lock.json", "web/node_modules/a/index.js", "web/README.md"} {

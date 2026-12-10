@@ -62,9 +62,9 @@ func (a *app) chooseProjectRoot() {
 }
 
 func (a *app) projectSettingRow(c *native.Context) {
-	description := "添加目录后，空间整理会检查闲置项目的构建产物"
+	description := "默认检查常见项目目录与 Agent worktrees，可补充目录"
 	if n := len(a.config.ProjectRoots); n > 0 {
-		description = fmt.Sprintf("%d 个目录 · 超过所选天数未修改才列出", n)
+		description = fmt.Sprintf("已登记 %d 个目录 · 默认常见目录与 Agent worktrees 仍会检查 · 超过所选天数未修改才列出", n)
 	}
 	a.settingRowWithAction(c, "项目产物", description, func() {
 		for _, days := range []int{14, 30, 90} {

@@ -65,7 +65,13 @@ func (h *monitorTimeline) trend(c *native.Context, cpu bool, p palette) {
 		}{{"100", 0}, {"50", .5}, {"0%", 1}} {
 			y := r.Y + r.H*tick.ratio
 			painter.Line(r.X, y, r.X+r.W, y, 1, p.border.Alpha(.65))
-			painter.Text(rect.X, y-5, tick.label, 9, p.muted)
+			textY := y - 5
+			// Painter.Text includes antialiased pixels below its nominal line
+			// height. Keep the bottom label inside the clipped chart bounds.
+			if tick.ratio == 1 {
+				textY = min(textY, rect.Y+rect.H-11)
+			}
+			painter.Text(rect.X, textY, tick.label, 9, p.muted)
 		}
 		var path, area native.Path
 		var lastX, lastY float32

@@ -106,8 +106,8 @@ func TestAIWorktreeFindsFixedContainersInRegisteredProjects(t *testing.T) {
 		t.Fatalf("fixed hidden container discovery escaped its boundary: %+v", workspaces)
 	}
 	opts.Mode = Deep
-	if got := projectEntries(Run(context.Background(), opts, nil)); len(got) != 0 {
-		t.Fatalf("ordinary project cleanup entered hidden Agent worktrees: %+v", got)
+	if got := projectEntries(Run(context.Background(), opts, nil)); len(got) != 1 || !got[filepath.Join(path, "node_modules")].Removable {
+		t.Fatalf("deep cleanup did not isolate verified worktree artifacts: %+v", got)
 	}
 }
 

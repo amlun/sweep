@@ -2,6 +2,7 @@ package scan
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"io"
 	"os"
@@ -22,7 +23,52 @@ func projectToolEvidence(path, artifact string) bool {
 			return false
 		}
 	}
+	project := filepath.Dir(path)
+	if extraProjectArtifact(artifact) && !gitIgnores(project, artifact) {
+		return false
+	}
 	switch artifact {
+	case "vendor":
+		if anyRegular(project, []string{"go.mod"}) && anyRegular(project, []string{"go.sum"}) {
+			data, ok := readProjectEvidence(filepath.Join(path, "modules.txt"), maxProjectManifestBytes)
+			return ok && bytes.HasPrefix(data, []byte("# ")) && bytes.Contains(data, []byte("\n## "))
+		}
+		data, ok := readProjectEvidence(filepath.Join(path, "composer/installed.json"), maxProjectManifestBytes)
+		if !ok || !anyRegular(project, []string{"composer.lock"}) {
+			return false
+		}
+		var v struct {
+			Packages []json.RawMessage `json:"packages"`
+		}
+		if json.Unmarshal(data, &v) == nil && len(v.Packages) > 0 {
+			return true
+		}
+		var legacy []json.RawMessage
+		return json.Unmarshal(data, &legacy) == nil && len(legacy) > 0
+	case "obj":
+		found := false
+		count := 0
+		err := eachDir(context.Background(), project, func(de os.DirEntry) error {
+			count++
+			if count > 4096 {
+				return errProjectCheckSize
+			}
+			if !de.IsDir() && (strings.HasSuffix(de.Name(), ".csproj") || strings.HasSuffix(de.Name(), ".fsproj") || strings.HasSuffix(de.Name(), ".vbproj")) {
+				found = found || anyRegular(project, []string{de.Name()})
+			}
+			return nil
+		})
+		return err == nil && found
+	case ".turbo":
+		return projectDeclaresTool(project, "turbo")
+	case ".output":
+		return projectDeclaresTool(project, "nuxt", "nitropack")
+	case ".astro":
+		return projectDeclaresTool(project, "astro")
+	case ".angular":
+		return projectDeclaresTool(project, "@angular/core", "@angular/cli")
+	case ".expo":
+		return projectDeclaresTool(project, "expo")
 	case ".ruff_cache", ".mypy_cache":
 		return true
 	case ".pytest_cache":
@@ -128,4 +174,12 @@ func readProjectEvidence(path string, limit int64) ([]byte, bool) {
 		return nil, false
 	}
 	return data, true
+}
+
+func extraProjectArtifact(artifact string) bool {
+	switch artifact {
+	case "dist", ".turbo", ".output", ".astro", ".angular", ".expo", ".dart_tool", "zig-cache", "zig-out", "coverage", ".tox", ".nox", "vendor", "obj", ".cxx", ".terragrunt-cache":
+		return true
+	}
+	return false
 }

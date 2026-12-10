@@ -82,7 +82,11 @@ func Run(ctx context.Context, opts Options, progress func(Progress)) Result {
 		}
 	case Large, Old, Duplicates, Space:
 		if opts.Mode == Space {
-			err = scanSpace(ctx, opts, &r, tick, add)
+			if opts.Scope == KnownLocationsScope {
+				err = scanKnownLocations(ctx, opts, &r, tick, add)
+			} else {
+				err = scanSpace(ctx, opts, &r, tick, add)
+			}
 		} else if err = validScope(opts.Scope, opts.Home); err == nil {
 			err = scanFiles(ctx, opts, &r, tick, add)
 		}
@@ -214,9 +218,6 @@ func scanChildren(ctx context.Context, root, category string, readOnly bool, o O
 		e := Entry{Path: path, Root: root, Name: de.Name(), Category: category, Size: snap.size, Modified: fi.ModTime(), Removable: !readOnly, Directory: fi.IsDir(), info: fi, fingerprint: snap.fingerprint}
 		if o.Mode == Smart {
 			e.Note = "近期无修改 · 请关闭相关应用后清理"
-		}
-		if o.Mode == Startup {
-			e.Note = "只读配置；不代表当前运行状态"
 		}
 		return add(withRule(e, o.policy))
 	})

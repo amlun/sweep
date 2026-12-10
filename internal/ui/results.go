@@ -74,11 +74,19 @@ func (a *app) resultList(c *native.Context, d *pageData) {
 			})
 			native.Column(c).Width(103).Gap(5).AlignItems(native.End).Children(func() {
 				label := system.Bytes(e.Size)
+				if d.scope == scan.KnownLocationsScope {
+					label = spaceSize(e)
+				}
 				native.Text(c, label).FontSize(13).Bold()
 				if a.page == page(scan.Applications) && e.Version != "" {
 					native.Text(c, e.Version).FillWidth().FontSize(10).TextColor(p.muted).MaxLines(1).Tooltip(e.Version)
 				}
 			})
+			if d.scope == scan.KnownLocationsScope && e.Directory {
+				if native.Button(c.Key("analyze-"+e.Path), "分析").FontSize(11).Border(0, native.Transparent).Background(native.Transparent).Tooltip("分析此目录的空间占用").Disabled(a.busy).Clicked() {
+					a.openSpace(e.Path)
+				}
+			}
 			if native.Button(c.Key("reveal-"+e.Path), "显示").FontSize(11).Border(0, native.Transparent).Background(native.Transparent).Tooltip("在 Finder 中显示").Disabled(a.busy).Clicked() {
 				mygo.Shell.ShowItemInFolder(e.Path)
 			}
@@ -114,8 +122,8 @@ func (a *app) resultFooter(c *native.Context, d *pageData) {
 			}
 		}
 		if readOnly {
-			label := "只读"
-			if a.page == page(scan.Space) {
+			label := ""
+			if a.page == page(scan.Space) && d.scope != scan.KnownLocationsScope {
 				d.prepareSpace()
 				label = "已计量 " + system.Bytes(d.space.bytes)
 				if d.query != "" {
@@ -125,7 +133,9 @@ func (a *app) resultFooter(c *native.Context, d *pageData) {
 					label += " · 缓存 " + d.scannedAt.Format("15:04")
 				}
 			}
-			native.Text(c, label).FontSize(11).TextColor(p.muted).Tooltip("只读 · 逻辑大小，符号链接和跨卷内容未计入\n" + a.message)
+			if label != "" {
+				native.Text(c, label).FontSize(11).TextColor(p.muted).Tooltip(a.message)
+			}
 			native.Spacer(c)
 			if notice, detail := a.workflowNoticeText(d); notice != "" {
 				native.Text(c, notice).MinWidth(0).MaxWidth(360).FontSize(11).TextColor(p.muted).MaxLines(1).Tooltip(detail)

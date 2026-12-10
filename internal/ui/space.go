@@ -143,6 +143,16 @@ func (a *app) openSpace(path string) {
 		return
 	}
 	d := a.pages[page(scan.Space)]
+	if d.scope == scan.KnownLocationsScope {
+		for _, e := range d.result.Entries {
+			if e.Path == path && e.Directory {
+				a.pages[page(scan.Space)] = &pageData{scope: path, scopeRoot: path}
+				a.start(page(scan.Space))
+				return
+			}
+		}
+		return
+	}
 	if path != d.scopeRoot && !strings.HasPrefix(path, d.scopeRoot+string(filepath.Separator)) {
 		return
 	}
@@ -177,6 +187,10 @@ func (a *app) openSpace(path string) {
 
 func (a *app) spaceShortcuts(c *native.Context) {
 	native.Row(c).FillWidth().Gap(8).Children(func() {
+		if native.Button(c, "常见大占用").FontSize(11).Disabled(a.busy).Clicked() {
+			a.pages[page(scan.Space)] = &pageData{scope: scan.KnownLocationsScope, scopeRoot: scan.KnownLocationsScope}
+			a.start(page(scan.Space))
+		}
 		for _, item := range []struct{ label, path string }{{"个人目录", a.home}, {"应用程序", "/Applications"}, {"用户资源库", filepath.Join(a.home, "Library")}} {
 			if native.Button(c, item.label).FontSize(11).Disabled(a.busy).Clicked() {
 				a.pages[page(scan.Space)] = &pageData{scope: item.path, scopeRoot: item.path}

@@ -13,7 +13,7 @@ func (a *app) preferences(c *native.Context) {
 	p := a.palette
 	native.Row(c).FillWidth().AlignItems(native.Center).Gap(10).Children(func() {
 		native.Column(c).Grow(1).MinWidth(0).Children(func() {
-			a.heading(c, destination{id: settingsPage, title: "设置", description: "调整外观、扫描条件与需要保留的位置"})
+			a.heading(c, destination{id: settingsPage, title: "设置", description: ""})
 		})
 		status := "更改会自动保存"
 		dot := p.accent
@@ -115,10 +115,10 @@ func (a *app) preferenceSections(c *native.Context) {
 			}()
 		}
 	}
-	a.preferenceSectionHeader(c, "general", "通用", "按你的习惯显示 Sweep")
+	a.preferenceSectionHeader(c, "general", "通用", "")
 	a.settingsGroup(c, native.Column(c), func() {
 		native.Column(c).FillWidth().Disabled(a.busy || a.configProblem != "").Children(func() {
-			a.settingRow(c, "外观", "跟随系统，或单独指定浅色与深色", func() {
+			a.settingRow(c, "外观", "", func() {
 				for _, option := range []struct{ value, label string }{{"system", "跟随系统"}, {"light", "浅色"}, {"dark", "深色"}} {
 					b := a.preferenceOption(c, "appearance-"+option.value, option.label, a.config.Appearance == option.value)
 					if b.Clicked() && a.config.Appearance != option.value {
@@ -135,7 +135,7 @@ func (a *app) preferenceSections(c *native.Context) {
 	})
 	a.preferenceSectionHeader(c, "scan", "扫描条件", "修改条件后，已有结果需要重新扫描")
 	a.settingsGroup(c, native.Column(c).Disabled(a.busy || a.configProblem != ""), func() {
-		a.settingRow(c, "大型文件", "只列出达到所选大小的文件", func() {
+		a.settingRow(c, "大型文件", "", func() {
 			for _, size := range []int{50, 100, 500} {
 				b := a.preferenceOption(c, fmt.Sprint("size-", size), fmt.Sprintf("%d MB", size), a.config.MinSizeMB == size)
 				if b.Clicked() && a.config.MinSizeMB != size {
@@ -145,7 +145,7 @@ func (a *app) preferenceSections(c *native.Context) {
 				}
 			}
 		})
-		a.settingRow(c, "陈旧文件", "只列出超过所选天数未修改的文件", func() {
+		a.settingRow(c, "陈旧文件", "", func() {
 			for _, days := range []int{90, 180, 365} {
 				b := a.preferenceOption(c, fmt.Sprint("old-", days), fmt.Sprintf("%d 天", days), a.config.OldDays == days)
 				if b.Clicked() && a.config.OldDays != days {
@@ -168,7 +168,7 @@ func (a *app) preferenceSections(c *native.Context) {
 			}
 		})
 	})
-	a.preferenceSectionHeader(c, "storage", "存储目录", "指定项目范围与 AI 工具的数据位置，不会移动原文件")
+	a.preferenceSectionHeader(c, "storage", "存储目录", "指定项目范围与 AI 工具的数据位置")
 	a.settingsGroup(c, native.Column(c), func() {
 		native.Column(c).FillWidth().Disabled(a.busy || a.configProblem != "").Children(func() { a.projectSettingRow(c) })
 		a.projectRootList(c)

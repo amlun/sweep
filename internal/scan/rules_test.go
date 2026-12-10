@@ -109,7 +109,7 @@ func TestInstallerRuleDoesNotCaptureDocumentsDirectoriesOrLinks(t *testing.T) {
 	if err := os.Symlink(filepath.Join(outside, "data"), filepath.Join(home, "Downloads/linked.dmg")); err != nil {
 		t.Fatal(err)
 	}
-	r := Run(context.Background(), Options{Mode: Deep, Home: home}, nil)
+	r := Run(context.Background(), Options{Mode: Deep, Home: home, Process: idleOwners, OpenFile: closedBrowserFiles}, nil)
 	if len(r.Entries) != 1 || r.Entries[0].Name != "setup.DMG" || r.Entries[0].RuleID != "downloads.installers" {
 		t.Fatalf("installer rule widened file selection: %+v", r)
 	}

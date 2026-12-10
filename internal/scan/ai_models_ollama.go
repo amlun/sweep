@@ -55,7 +55,7 @@ func (s *aiModelScan) ollama(root string) error {
 					Impact:     "模型数据块可能由多个版本共享，请在 Ollama 中管理模型", Evidence: "Ollama manifest 模型名称与 config/layer 引用"}}
 			e.Allocated, e.AllocatedKnown = fileAllocation(info)
 			if s.parsed > maxAIModelParseBytes-(1<<20) {
-				e.Note = "模型清单解析已达字节上限，保留只读盘点"
+				e.Note = "模型清单解析已达字节上限"
 				s.r.Truncated = true
 				return false, s.add(e)
 			}
@@ -63,7 +63,7 @@ func (s *aiModelScan) ollama(root string) error {
 			s.parsed += int64(len(data))
 			var manifest aiOllamaManifest
 			if err != nil || json.Unmarshal(data, &manifest) != nil {
-				e.Note = "模型清单格式无法确认，保留只读盘点"
+				e.Note = "模型清单格式无法确认"
 				return false, s.add(e)
 			}
 			layers := map[string]int64{}

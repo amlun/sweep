@@ -93,27 +93,25 @@ func (a *app) aiOverviewCard(c *native.Context) {
 					arrow.Translate(arrow.AnimateTo("hover-x", x, interactionAnimation), 0)
 				}
 			})
-			if !d.scanned {
-				native.Text(c, "进入后盘点工具空间，逐项审阅清理影响").FontSize(11).TextColor(p.muted)
-				return
+			if d.scanned {
+				native.Row(c).FillWidth().Gap(16).AlignItems(native.Center).Children(func() {
+					size := system.Bytes(d.ai.bytes)
+					if d.ai.partial {
+						size += " +"
+					}
+					native.Text(c, "已识别 "+size).FontSize(14).Bold().TextColor(p.text)
+					native.Text(c, "可重建 "+system.Bytes(d.ai.candidateBytes)).FontSize(11).TextColor(p.muted)
+					native.Spacer(c)
+					label := fmt.Sprintf("%d 个工具", d.ai.toolCount)
+					if !d.scannedAt.IsZero() {
+						label += " · " + d.scannedAt.Format("01-02 15:04")
+					}
+					if d.stale || d.result.Canceled {
+						label += " · 待刷新"
+					}
+					native.Text(c, label).FontSize(11).TextColor(p.muted).MaxLines(1).Tooltip(label)
+				})
 			}
-			native.Row(c).FillWidth().Gap(16).AlignItems(native.Center).Children(func() {
-				size := system.Bytes(d.ai.bytes)
-				if d.ai.partial {
-					size += " +"
-				}
-				native.Text(c, "已识别 "+size).FontSize(14).Bold().TextColor(p.text)
-				native.Text(c, "可重建 "+system.Bytes(d.ai.candidateBytes)).FontSize(11).TextColor(p.muted)
-				native.Spacer(c)
-				label := fmt.Sprintf("%d 个工具", d.ai.toolCount)
-				if !d.scannedAt.IsZero() {
-					label += " · " + d.scannedAt.Format("01-02 15:04")
-				}
-				if d.stale || d.result.Canceled {
-					label += " · 待刷新"
-				}
-				native.Text(c, label).FontSize(11).TextColor(p.muted).MaxLines(1).Tooltip(label)
-			})
 		})
 	})
 	if b.Clicked() {
