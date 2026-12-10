@@ -367,11 +367,16 @@ func drawSceneIllustration(g *native.Painter, bounds native.Rect, symbol string,
 	c := colors
 	lift := depth * 6
 	spread := depth * 4
-	slide := (1 - draw) * 12
+	if symbol != "hero" && symbol != "copy" {
+		// With no satellite cards, center the subject vertically and let the
+		// artwork itself rise into place. Hover still lifts its individual layers.
+		p.oy += (4 + (1-draw)*8) * scale
+	}
 	p.glow(140, 94, 112, 1+depth*.45)
 	tx, ty := float32(78), 28-lift
 	switch symbol {
 	case "hero":
+		slide := (1 - draw) * 12
 		p.chip(26-depth*8-slide, 42-depth*4, 84, 30, c.chipBlue)
 		p.chip(14-depth*12-slide*1.4, 84, 98, 30, c.chipAmber)
 		p.chip(34-depth*6-slide*1.8, 126+depth*4, 78, 28, c.chipRose)
@@ -383,7 +388,7 @@ func drawSceneIllustration(g *native.Painter, bounds native.Rect, symbol string,
 	case "deep-clean":
 		p.tile(tx, ty, 124, 124, 32, lift)
 		for i, layer := range []struct{ y, move float32 }{{116, 6}, {92, 0}, {68, -9}} {
-			y := layer.y - lift + depth*layer.move - (1-draw)*float32(i)*10
+			y := layer.y - lift + depth*layer.move + (1-draw)*(92-layer.y)
 			diamond := p.path(140, y-22, 186, y, 140, y+22, 94, y)
 			diamond.Close()
 			switch i {
@@ -395,7 +400,6 @@ func drawSceneIllustration(g *native.Painter, bounds native.Rect, symbol string,
 				p.fillPath(diamond, c.mint, c.deepGreen, 200)
 			}
 		}
-		p.chip(184+depth*10+slide, 30-depth*6, 66, 28, c.chipAmber)
 		p.trail(212, 142-lift, depth, draw)
 	case "apps":
 		p.tile(tx, ty, 124, 124, 32, lift)
@@ -412,7 +416,6 @@ func drawSceneIllustration(g *native.Painter, bounds native.Rect, symbol string,
 			}
 			p.fill(x+9, y+7, 18, 3, 1.5, native.Hex("#FFFFFF").Alpha(.22))
 		}
-		p.chip(170+depth*10+slide, 128+depth*4, 80, 30, c.chipRose)
 		p.trail(214, 60-lift, depth, draw)
 	case "space":
 		p.tile(tx, ty, 124, 124, 32, lift)
@@ -421,7 +424,6 @@ func drawSceneIllustration(g *native.Painter, bounds native.Rect, symbol string,
 		p.hueFill(154+spread*.5, 44-lift-spread*.4, 32, 40*grow, 9, c.blue)
 		p.hueFill(154+spread*.5, 44+44*grow-lift, 32, 24*grow, 8, c.violet)
 		p.hueFill(154+spread*.5, 44+72*grow-lift+spread*.4, 32, 20*grow, 7, c.amber)
-		p.chip(24-depth*10-slide, 34-depth*4, 72, 28, c.chipBlue)
 		p.trail(212, 66-lift, depth, draw)
 	case "code":
 		p.tile(tx-6, ty+4, 136, 116, 28, lift)
@@ -439,7 +441,6 @@ func drawSceneIllustration(g *native.Painter, bounds native.Rect, symbol string,
 			}
 		}
 		p.fill(168+spread, 122-lift, 3, 12, 1.5, c.green)
-		p.chip(180+depth*10+slide, 104+depth*4, 74, 30, c.chipViolet)
 		p.star(232+depth*4, 38-depth*6, 8*(1+depth*.3), depth*45, c.chipViolet)
 		p.star(214, 58-depth*3, 4, -depth*30, c.chipViolet.Alpha(.6))
 	case "disk":
@@ -466,7 +467,6 @@ func drawSceneIllustration(g *native.Painter, bounds native.Rect, symbol string,
 		p.dot(cx, cy, 9, c.raised)
 		p.dot(cx, cy, 4, c.mint)
 		p.fill(120, 128-lift, 40, 5, 2.5, c.raised)
-		p.chip(26-depth*10-slide, 112+depth*4, 76, 30, c.chipBlue)
 		p.trail(214, 70-lift, depth, draw)
 	case "large", "file":
 		p.shadow(92, 22-lift, 96, 134, 20, lift)
@@ -499,13 +499,11 @@ func drawSceneIllustration(g *native.Painter, bounds native.Rect, symbol string,
 				hh := h*draw + depth*float32(i+1)*4
 				p.greenFill(110+float32(i)*24, 142-lift-hh, 16, hh, 6)
 			}
-			p.chip(178+depth*10+slide, 36-depth*6, 72, 28, c.chipAmber)
 			p.trail(208, 96-lift, depth, draw)
 		} else {
 			p.fill(108, 76-lift, 64, 5, 2.5, c.raised)
 			p.fill(108, 90-lift, 48, 5, 2.5, c.raised)
 			p.curve(108, 140-lift, 128, 112-lift, 172, 96-lift-depth*4, 7, draw)
-			p.chip(176+depth*10+slide, 110+depth*4, 74, 28, c.chipViolet)
 			p.trail(206, 78-lift, depth, draw)
 		}
 	case "folder":
@@ -523,11 +521,10 @@ func drawSceneIllustration(g *native.Painter, bounds native.Rect, symbol string,
 		}
 		p.outline(74, 60-lift, 132, 94, 24)
 		p.curve(96, 136-lift, 126, 104-lift, 182, 84-lift-depth*4, 8, draw)
-		p.chip(186+depth*10+slide, 118+depth*4, 66, 28, c.chipRose)
 		p.trail(212, 66-lift, depth, draw)
 	case "package":
 		p.floorShadow(140, 150, 96, 6)
-		top := 74 - lift - depth*8
+		top := 74 - lift - depth*8 + (1-draw)*10
 		left := p.path(90, 76-lift, 140, 100-lift, 140, 150-lift, 90, 126-lift)
 		left.Close()
 		right := p.path(140, 100-lift, 190, 76-lift, 190, 126-lift, 140, 150-lift)
@@ -545,7 +542,6 @@ func drawSceneIllustration(g *native.Painter, bounds native.Rect, symbol string,
 			label.Trim(0, draw)
 			p.strokeGreen(label, 5)
 		}
-		p.chip(24-depth*10-slide, 40-depth*4, 72, 28, c.chipAmber)
 		p.trail(212, 52-lift-depth*4, depth, draw)
 	case "launch":
 		p.tile(tx, ty, 124, 124, 34, lift)
@@ -583,7 +579,6 @@ func drawSceneIllustration(g *native.Painter, bounds native.Rect, symbol string,
 			f := float32(i)
 			p.dot(108-f*10-depth*f*3, 124-lift+f*7+depth*f*2, (4-f)*draw, c.raised.Mix(c.tileBottom, f*.25))
 		}
-		p.chip(180+depth*10+slide, 116+depth*4, 72, 28, c.chipAmber)
 		p.star(226+depth*4, 40-depth*6, 7*(1+depth*.3), depth*40, c.chipAmber)
 	case "copy":
 		p.tile(84-spread*1.5, 30-lift, 86, 104, 22, lift)
@@ -628,7 +623,6 @@ func drawSceneIllustration(g *native.Painter, bounds native.Rect, symbol string,
 		hand := p.path(cx, cy, cx+32*float32(math.Sin(minute+math.Pi)), cy-32*float32(math.Cos(minute+math.Pi)))
 		p.strokeGreen(hand, 5)
 		p.dot(cx, cy, 6, c.mint)
-		p.chip(180+depth*10+slide, 116+depth*4, 72, 28, c.chipRose)
 		p.trail(212, 52-lift, depth, draw)
 	case "trash":
 		p.shadow(96, 62-lift, 88, 92, 20, lift)
@@ -641,13 +635,12 @@ func drawSceneIllustration(g *native.Painter, bounds native.Rect, symbol string,
 			p.line(x, 80-lift, x, 128-lift, 4, c.raised.Mix(c.tileBottom, .2))
 		}
 		lx, ly := p.pt(90, 56-lift)
-		p.g.Transform(native.Rotation(-depth*12).Then(native.Translation(0, -depth*6*p.s)), lx, ly, func() {
+		p.g.Transform(native.Rotation(-depth*12).Then(native.Translation(0, (-depth*6-(1-draw)*8)*p.s)), lx, ly, func() {
 			p.g.Stroke(p.rect(124, 40-lift, 32, 16), c.green, 6*p.s, 4*p.s)
 			p.gradient(84, 50-lift, 112, 13, 6.5, c.raised, c.tileTop, 180)
 			p.outline(84, 50-lift, 112, 13, 6.5)
 		})
 		p.curve(108, 146-lift, 134, 116-lift, 174, 96-lift, 6, draw)
-		p.chip(24-depth*10-slide, 98+depth*4, 72, 28, c.chipRose)
 		p.trail(206, 72-lift-depth*4, depth, draw)
 	case "search":
 		p.tile(tx, ty, 124, 124, 34, lift)
@@ -668,11 +661,8 @@ func drawSceneIllustration(g *native.Painter, bounds native.Rect, symbol string,
 		p.strokeGreen(handle, 10)
 		shine := p.path(lx-14, ly-4, lx-8, ly-14)
 		p.g.StrokePath(shine, 3*p.s, c.mint.Alpha(.7))
-		p.chip(24-depth*10-slide, 36-depth*4, 70, 28, c.chipGreen)
 	default:
 		// The cleaning scene directly recalls the logo's asymmetric sweep.
-		p.chip(22-depth*10-slide, 118+depth*4, 72, 30, c.chipAmber)
-		p.chip(36-depth*8-slide*1.4, 40-depth*6, 56, 26, c.chipBlue)
 		p.tile(tx, ty, 124, 124, 32, lift)
 		p.sweepMark(tx+6, ty+6, 112, depth, draw)
 		p.star(226+depth*5, 132+depth*3, 6*(1+depth*.3), depth*40, c.chipGreen)
