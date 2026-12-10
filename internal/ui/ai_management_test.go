@@ -164,7 +164,7 @@ func TestOverviewUsesCurrentInventoryAndRecentResultWithoutScanning(t *testing.T
 	}
 	a = newApp("/Users/demo")
 	v = native.NewTester(a.view, 960, 680)
-	if !v.HasText("进入后盘点工具空间，逐项审阅清理影响") || v.HasText("已识别 0 B") || v.HasText("已回收 0 项") || a.busy {
+	if v.HasText("已识别 0 B") || v.HasText("已回收 0 项") || a.busy {
 		t.Fatal("first-use overview invents a completed scan or execution")
 	}
 }

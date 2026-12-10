@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -301,4 +302,32 @@ func Execute(ctx context.Context, plan Plan, trash func(string) error, running f
 	out.Unprocessed -= out.Moved
 	out.Canceled = ctx.Err() != nil && out.Unprocessed > 0
 	return out
+}
+
+// InstalledBundleIDs combines live installation roots with a probed Spotlight
+// index. It never uses the display cache to establish absence of an application.
+func InstalledBundleIDs(ctx context.Context, home string) (map[string]struct{}, error) {
+	if runtime.GOOS != "darwin" {
+		owners, err := installedOwners(ctx, []string{"/Applications", filepath.Join(home, "Applications")})
+		if err != nil {
+			return nil, err
+		}
+		ids := make(map[string]struct{}, len(owners))
+		for id := range owners {
+			ids[id] = struct{}{}
+		}
+		return ids, nil
+	}
+	ids, err := installedBundleIDsWithSearch(ctx, spotlightSearch)
+	if err != nil {
+		return nil, err
+	}
+	owners, err := installedOwners(ctx, []string{"/Applications", filepath.Join(home, "Applications")})
+	if err != nil {
+		return nil, err
+	}
+	for id := range owners {
+		ids[id] = struct{}{}
+	}
+	return ids, nil
 }

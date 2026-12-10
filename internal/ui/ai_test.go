@@ -49,7 +49,7 @@ func TestAIInventoryTotalsAvoidDoubleCountingAndKeepReviewData(t *testing.T) {
 		t.Fatalf("included artifacts were not grouped beneath their workspace: rows=%v children=%v", d.ai.listEntries, d.ai.children)
 	}
 	v := native.NewTester(a.view, 960, 680)
-	for _, text := range []string{"AI 与开发", "已识别占用", "14.7 GB", "可清理候选", "2.5 GB", "5 个", "扫描于 11-26 15:04 · 逻辑大小"} {
+	for _, text := range []string{"AI 与开发", "已识别占用", "14.7 GB", "可清理候选", "2.5 GB", "5 个", "扫描于 11-26 15:04"} {
 		if !v.HasText(text) {
 			t.Fatalf("missing AI review information %q in %v", text, v.Texts())
 		}
@@ -68,7 +68,7 @@ func TestAIInventoryTotalsAvoidDoubleCountingAndKeepReviewData(t *testing.T) {
 	if err := v.Click("目录信息"); err != nil {
 		t.Fatal(err)
 	}
-	for _, text := range []string{"node_modules", ".next", "保留原因", "所属项目", "来源", "Git worktree 注册信息与工具存储位置"} {
+	for _, text := range []string{"node_modules", ".next", "用途说明", "所属项目", "来源", "Git worktree 注册信息与工具存储位置"} {
 		if !v.HasText(text) {
 			t.Fatalf("folder view is missing %q", text)
 		}

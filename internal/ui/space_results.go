@@ -80,7 +80,7 @@ func (a *app) spaceSummary(c *native.Context, d *pageData) {
 	p := a.palette
 	headline, insight := d.space.headline, d.space.insight
 	native.Column(c).FillWidth().Padding(14, 0, 0, 16).Gap(5).Children(func() {
-		native.Text(c, headline).FillWidth().MinWidth(0).FontSize(13).Bold().MaxLines(1).Tooltip("当前目录 · 图块面积按逻辑大小分配。占用是按设备号和 inode 去重后的分配块，同一硬链接在整个分析范围内只计入最先遍历到的目录，不含 APFS 克隆或快照共享，也不等于可释放空间。筛选时不显示目录占用。")
+		native.Text(c, headline).FillWidth().MinWidth(0).FontSize(13).Bold().MaxLines(1).Tooltip("当前目录 · 图块面积按逻辑大小分配。占用是按设备号和 inode 去重后的分配块，同一硬链接在整个分析范围内只计入最先遍历到的目录，不含 APFS 克隆或快照共享。筛选时不显示目录占用。")
 		if insight != "" {
 			native.Text(c, insight).FillWidth().FontSize(10).TextColor(p.muted).MaxLines(1).Tooltip(insight)
 		}
@@ -251,7 +251,7 @@ func (a *app) spaceDetail(c *native.Context, d *pageData) {
 			return
 		}
 		native.Row(c).FillWidth().Gap(10).AlignItems(native.Center).Children(func() {
-			native.Text(c, spaceAllocation(e)).Grow(1).MinWidth(0).FontSize(12).Bold().MaxLines(1).Tooltip("逻辑大小按文件长度累加。占用是 512 字节分配块，目录合计按设备号和 inode 去重。不含 APFS 克隆或快照共享，也不等于可释放空间。")
+			native.Text(c, spaceAllocation(e)).Grow(1).MinWidth(0).FontSize(12).Bold().MaxLines(1).Tooltip("逻辑大小按文件长度累加。占用是 512 字节分配块，目录合计按设备号和 inode 去重。不含 APFS 克隆或快照共享。")
 		})
 		native.Text(c, displayPath(e.Path, a.home)).FillWidth().MinWidth(0).FontSize(11).TextColor(p.muted).MaxLines(2).Tooltip(e.Path + "\n" + e.Note)
 		if e.Note != "" {

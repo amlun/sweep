@@ -48,7 +48,7 @@ func TestDeepRulesPreserveDataAndSelectOldChildren(t *testing.T) {
 	for _, item := range []string{".npm/_cacache/old", "Library/Caches/Editor/old", "Downloads/setup.dmg", "Downloads/report.pdf", "Library/Application Support/Editor/document"} {
 		ageTree(t, filepath.Join(home, item))
 	}
-	r := Run(context.Background(), Options{Mode: Deep, Home: home, Process: idleOwners}, nil)
+	r := Run(context.Background(), Options{Mode: Deep, Home: home, Process: idleOwners, OpenFile: closedBrowserFiles}, nil)
 	if len(r.Entries) != 3 || r.Skipped != 0 || r.Visited != 5 {
 		t.Fatalf("wrong deep candidates: %+v", r)
 	}
@@ -58,7 +58,7 @@ func TestDeepRulesPreserveDataAndSelectOldChildren(t *testing.T) {
 		}
 	}
 	protected := filepath.Join(home, "Library/Caches/Editor/old/data")
-	r = Run(context.Background(), Options{Mode: Deep, Home: home, ProtectedPaths: []string{protected}, Process: idleOwners}, nil)
+	r = Run(context.Background(), Options{Mode: Deep, Home: home, ProtectedPaths: []string{protected}, Process: idleOwners, OpenFile: closedBrowserFiles}, nil)
 	if len(r.Entries) != 2 {
 		t.Fatalf("protected descendant was not retained: %+v", r)
 	}

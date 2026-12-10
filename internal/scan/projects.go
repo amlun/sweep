@@ -145,7 +145,17 @@ type projectWalk struct {
 }
 
 func scanProjects(ctx context.Context, o Options, set *rules.Set, r *Result, tick func(int64), add func(Entry) error) error {
-	if len(set.Projects(string(Deep))) == 0 || len(o.ProjectRoots) == 0 {
+	seen := map[string]bool{}
+	addEntry := add
+	add = func(e Entry) error {
+		if seen[e.Path] {
+			return nil
+		}
+		seen[e.Path] = true
+		return addEntry(e)
+	}
+	o.ProjectRoots = DefaultProjectRoots(o.Home, o.ProjectRoots)
+	if len(set.Projects(string(Deep))) == 0 {
 		return nil
 	}
 	var valid []string
@@ -163,7 +173,17 @@ func scanProjects(ctx context.Context, o Options, set *rules.Set, r *Result, tic
 		}
 		valid = append(valid, filepath.Clean(root))
 	}
-	return walkProjects(ctx, o, set, r, tick, add, valid)
+	if err := walkProjects(ctx, o, set, r, tick, add, valid); err != nil {
+		return err
+	}
+	o.ProjectRoots = valid
+	return scanAIWorktrees(ctx, o, aiDefaultPaths(o.Home), r, tick, func(e Entry) error {
+		if e.Category != rules.ProjectCategory {
+			return nil
+		}
+		e.AI = nil
+		return add(e)
+	})
 }
 
 // walkProjects expects roots that already passed ValidProjectRoot.
@@ -344,4 +364,29 @@ func (w *projectWalk) artifact(path string, rule rules.Project) (bool, error) {
 	e := withRule(Entry{Path: path, Root: w.root, Name: project + " / " + rule.Artifact, Category: rules.ProjectCategory, Size: snap.size, Modified: fi.ModTime(), Directory: true, Removable: true, info: fi, fingerprint: snap.fingerprint}, policy)
 	e.Note = rule.Reason + " · 项目 " + project
 	return true, w.add(e)
+}
+
+// DefaultProjectRoots merges existing conventional directories with explicit roots.
+// Case-sensitive filesystems may contain both dev and Dev; identity, rather than
+// spelling alone, decides whether those roots are duplicates.
+func DefaultProjectRoots(home string, registered []string) []string {
+	roots := slices.Clone(registered)
+	for _, name := range []string{"Projects", "dev", "Dev", "GitHub", "Code", "Developer", "src", "workspace", "repos"} {
+		path := filepath.Join(home, name)
+		info, err := os.Lstat(path)
+		if err != nil || !info.IsDir() {
+			continue
+		}
+		duplicate := false
+		for _, other := range roots {
+			if fi, err := os.Lstat(other); err == nil && os.SameFile(info, fi) {
+				duplicate = true
+				break
+			}
+		}
+		if !duplicate {
+			roots = append(roots, path)
+		}
+	}
+	return roots
 }

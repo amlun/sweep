@@ -377,16 +377,32 @@ func validateProcesses(names []string) error {
 
 // artifactNames is fixed in the engine: a signed pack must not be able to
 // turn source directories into artifacts, so new names need an app release.
-var artifactNames = []string{"node_modules", "target", ".build", "build", ".gradle", ".next", ".nuxt", ".pytest_cache", ".mypy_cache", "__pycache__", ".venv", "venv", "Pods", ".ruff_cache", ".parcel-cache", ".svelte-kit"}
+var artifactNames = []string{"node_modules", "target", ".build", "build", ".gradle", ".next", ".nuxt", ".pytest_cache", ".mypy_cache", "__pycache__", ".venv", "venv", "Pods", ".ruff_cache", ".parcel-cache", ".svelte-kit", "dist", ".turbo", ".output", ".astro", ".angular", ".expo", ".dart_tool", "zig-cache", "zig-out", "coverage", ".tox", ".nox", "vendor", "obj", ".cxx", ".terragrunt-cache"}
 
 // These known caches must not lose their live-use checks through a rule-pack
 // edit. The lists are fixed engine capabilities, like artifactNames itself.
 var projectCacheOwners = map[string][]string{
-	".pytest_cache": {"pytest", "py.test", "python", "python3"},
-	".mypy_cache":   {"mypy", "dmypy", "python", "python3"},
-	".ruff_cache":   {"ruff", "ruff-lsp"},
-	".parcel-cache": {"parcel", "node", "bun"},
-	".svelte-kit":   {"vite", "node", "bun"},
+	".pytest_cache":     {"pytest", "py.test", "python", "python3"},
+	".mypy_cache":       {"mypy", "dmypy", "python", "python3"},
+	".ruff_cache":       {"ruff", "ruff-lsp"},
+	".parcel-cache":     {"parcel", "node", "bun"},
+	".svelte-kit":       {"vite", "node", "bun"},
+	"dist":              {"node", "bun"},
+	".turbo":            {"node", "bun"},
+	".output":           {"node", "bun"},
+	".astro":            {"node", "bun"},
+	".angular":          {"node"},
+	".expo":             {"node"},
+	".dart_tool":        {"dart", "flutter"},
+	"zig-cache":         {"zig"},
+	"zig-out":           {"zig"},
+	"coverage":          {"node", "python3", "go", "cargo"},
+	".tox":              {"tox", "python", "python3"},
+	".nox":              {"nox", "python", "python3"},
+	"vendor":            {"go", "composer", "php"},
+	"obj":               {"dotnet"},
+	".cxx":              {"cmake", "ninja", "gradle"},
+	".terragrunt-cache": {"terragrunt", "terraform", "tofu"},
 }
 
 func validateProject(r rule) error {

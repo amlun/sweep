@@ -47,7 +47,7 @@ func (a *app) monitorView(c *native.Context) {
 	s := a.monitor
 	native.Row(c).FillWidth().AlignItems(native.Center).Gap(10).Children(func() {
 		native.Column(c).Grow(1).MinWidth(0).Children(func() {
-			a.heading(c, destination{id: statusPage, title: "状态监控", description: "本机负载、吞吐与电池 · 仅在此页可见时采样"})
+			a.heading(c, destination{id: statusPage, title: "状态监控", description: "本机负载、吞吐与电池"})
 		})
 		label := "正在采样…"
 		if !s.At.IsZero() {
@@ -266,7 +266,7 @@ func (a *app) batteryBody(c *native.Context, s system.Status) {
 	if s.Battery.CyclesReady {
 		detail += fmt.Sprintf(" · 循环 %d", s.Battery.Cycles)
 	}
-	native.Text(c, detail).FontSize(10).TextColor(p.muted).Tooltip("健康度按满充容量相对设计容量估算，可能略高于 100%。不代表维修结论。")
+	native.Text(c, detail).FontSize(10).TextColor(p.muted).Tooltip("健康度按满充容量相对设计容量估算，可能略高于 100%。")
 }
 
 func (a *app) processRows(c *native.Context, s system.Status) {
@@ -315,7 +315,7 @@ func (a *app) processRows(c *native.Context, s system.Status) {
 			})
 			column(fmt.Sprintf("%.0f%%", row.Memory), 64, p.muted, "占物理内存的比例")
 		})
-	}).FillWidth().Grow(1).MinHeight(0).Label("进程列表").Tooltip("按 CPU 占用排序的前 8 个进程，只读展示")
+	}).FillWidth().Grow(1).MinHeight(0).Label("进程列表").Tooltip("按 CPU 占用排序的前 8 个进程")
 }
 
 // rateSummary and the chart use the same stable device/interface identity.

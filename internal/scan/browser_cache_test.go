@@ -72,7 +72,7 @@ func TestCursorCachesFindOldEntriesAndHoldRunningOwner(t *testing.T) {
 	writeFile(t, filepath.Join(root, "index"), "fresh index")
 	running, known := false, true
 	probe := func(context.Context, []string) (bool, bool, error) { return running, known, nil }
-	opts := Options{Mode: Deep, Home: home, Process: probe}
+	opts := Options{Mode: Deep, Home: home, Process: probe, OpenFile: closedBrowserFiles}
 	r := Run(context.Background(), opts, nil)
 	if len(r.Entries) != 1 || r.Entries[0].Name != "old-entry" || !r.Entries[0].Removable {
 		t.Fatalf("Cursor cache missed while closed: %+v", r)

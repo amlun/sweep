@@ -153,7 +153,7 @@ func TestEditorCacheOwnerIsRecheckedBeforeRecycle(t *testing.T) {
 		calls++
 		return calls > 1, true, nil
 	}
-	r := Run(context.Background(), Options{Mode: Deep, Home: home, Rules: set, Process: probe}, nil)
+	r := Run(context.Background(), Options{Mode: Deep, Home: home, Rules: set, Process: probe, OpenFile: closedBrowserFiles}, nil)
 	if len(r.Entries) != 1 || !r.Entries[0].Removable || calls != 1 {
 		t.Fatalf("expected an idle editor cache candidate before the owner starts: calls=%d result=%+v", calls, r)
 	}

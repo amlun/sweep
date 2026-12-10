@@ -15,17 +15,19 @@ import (
 // cleanupPolicy is immutable after a scan; live checks are cached only while
 // validating one candidate and its retained duplicate.
 type cleanupPolicy struct {
-	scope     rules.Cleanup
-	version   string
-	cutoff    time.Time
-	protected []string
-	exact     string
-	processes []string
-	probe     func(context.Context, []string) (running, known bool, err error)
-	bundles   func(context.Context) (map[string]struct{}, bool, error)
-	idle      bool
-	openFile  func(context.Context, string) (open, known bool, err error)
-	project   *projectCheck
+	scope      rules.Cleanup
+	version    string
+	cutoff     time.Time
+	protected  []string
+	exact      string
+	processes  []string
+	probe      func(context.Context, []string) (running, known bool, err error)
+	bundles    func(context.Context) (map[string]struct{}, bool, error)
+	idle       bool
+	openFile   func(context.Context, string) (open, known bool, err error)
+	project    *projectCheck
+	residualID string
+	installed  func(context.Context) (map[string]struct{}, error)
 }
 
 func withRule(e Entry, p *cleanupPolicy) Entry {
@@ -66,6 +68,13 @@ func scanRuleScopes(ctx context.Context, o Options, r *Result, tick func(int64),
 			owned = append(owned, scope.Root)
 		}
 	}
+	var residuals []string
+	if o.Mode == Deep {
+		residuals, err = scanResiduals(ctx, o, set, r, add)
+		if err != nil {
+			return err
+		}
+	}
 	r.RuleVersion = set.Version()
 	o.bundles = &bundleLookup{fn: o.RunningBundles}
 	if o.openFiles == nil {
@@ -78,6 +87,9 @@ func scanRuleScopes(ctx context.Context, o Options, r *Result, tick func(int64),
 		options := o
 		options.CacheDays = scope.MinAgeDays
 		options.ProtectedPaths = slices.Clone(o.ProtectedPaths)
+		// Residual protection includes whole unfinished roots, which may equal
+		// or contain this scope's root rather than be strict descendants.
+		options.ProtectedPaths = append(options.ProtectedPaths, residuals...)
 		for _, item := range preserved {
 			options.ProtectedPaths = append(options.ProtectedPaths, item.Path)
 		}
@@ -218,6 +230,18 @@ func scanRuleScopes(ctx context.Context, o Options, r *Result, tick func(int64),
 }
 
 func (p *cleanupPolicy) validate(ctx context.Context, e Entry, snap treeSnapshot, c *recycleChecks) error {
+	if p.residualID != "" {
+		if p.installed == nil {
+			return errors.New("缺少应用归属检查")
+		}
+		ids, err := p.installed(ctx)
+		if err != nil {
+			return err
+		}
+		if !residualID(p.residualID, ids) {
+			return errors.New("应用已重新安装或归属不明，已保留")
+		}
+	}
 	if err := validateCacheDependencies(ctx, p.scope, e.Path, e.Directory); err != nil {
 		return err
 	}

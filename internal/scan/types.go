@@ -44,6 +44,8 @@ type Options struct {
 	RunningBundles func(context.Context) (map[string]struct{}, bool, error)
 	// OpenFile reports whether a process currently holds path open.
 	OpenFile func(context.Context, string) (open, known bool, err error)
+	// InstalledBundleIDs must return a fresh, complete application ownership index.
+	InstalledBundleIDs func(context.Context) (map[string]struct{}, error)
 	// ProjectRoots are user-registered directories searched for build
 	// artifacts during deep cleanup; ProjectIdleDays < 1 uses 30.
 	ProjectRoots    []string

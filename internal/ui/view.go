@@ -208,7 +208,7 @@ func initialDescription(p page) string {
 	case page(scan.Smart):
 		return "查找常用应用缓存、日志和 Xcode 构建缓存；近期修改的缓存与日志按设置保留"
 	case page(scan.Deep):
-		return "进一步整理历史缓存与日志、开发工具缓存、登记项目产物和下载的安装包；逐项审阅后选择"
+		return "检查开发工具缓存、默认与登记项目产物、应用残留及下载和桌面的旧安装包"
 	case page(scan.Applications):
 		return "查看本机应用，卸载时可一并整理关联文件"
 	case page(scan.Startup):

@@ -259,6 +259,10 @@ func (a *app) start(p page) {
 	ctx, cancel := context.WithCancel(context.Background())
 	a.cancel = cancel
 	o := a.scanOptions(p, data)
+	if p == page(scan.Deep) {
+		home := a.home
+		o.InstalledBundleIDs = func(ctx context.Context) (map[string]struct{}, error) { return apps.InstalledBundleIDs(ctx, home) }
+	}
 	if p == page(scan.Space) {
 		scope := data.scopeRoot
 		a.spaceReplaceRoot = false

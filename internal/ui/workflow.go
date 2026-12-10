@@ -14,13 +14,13 @@ import (
 func (a *app) workflow(c *native.Context) {
 	d := a.pages[a.page]
 	a.workflowHeader(c, d)
+	if a.page == page(scan.Space) && !a.busy {
+		a.spaceShortcuts(c)
+	}
 	if !d.scanned || len(d.result.Entries) == 0 {
 		if a.busy {
 			a.scanActivity(c)
 			return
-		}
-		if a.page == page(scan.Space) && !d.scanned {
-			a.spaceShortcuts(c)
 		}
 		title, detail := "准备扫描", initialDescription(a.page)
 		if d.scanned {
@@ -67,7 +67,7 @@ func (a *app) workflow(c *native.Context) {
 		if a.busy {
 			native.Progress(c, -1).FillWidth().Height(2)
 		}
-		if a.page == page(scan.Space) {
+		if a.page == page(scan.Space) && d.scope != scan.KnownLocationsScope {
 			a.spaceResults(c, d)
 		} else {
 			a.resultList(c, d)
@@ -92,11 +92,11 @@ func (a *app) workflowHeader(c *native.Context, d *pageData) {
 			label := fmt.Sprintf("常用缓存与日志 · 保留最近 %d 天内修改的内容", a.config.CacheDays)
 			switch a.page {
 			case page(scan.Deep):
-				label = fmt.Sprintf("缓存与日志保留最近 %d 天 · 另查开发缓存、项目产物和安装包", a.config.CacheDays)
+				label = fmt.Sprintf("缓存与日志保留最近 %d 天 · 开发缓存、默认与登记项目、应用残留、旧安装包", a.config.CacheDays)
 			case page(scan.AI):
 				label = "工具数据与项目工作目录"
 				if d.scanned && !d.scannedAt.IsZero() {
-					label = "扫描于 " + d.scannedAt.Format("01-02 15:04") + " · 逻辑大小"
+					label = "扫描于 " + d.scannedAt.Format("01-02 15:04")
 				}
 				if d.stale {
 					label = "空间数据待刷新"
@@ -110,12 +110,15 @@ func (a *app) workflowHeader(c *native.Context, d *pageData) {
 					label = "缓存不可用，请刷新"
 				}
 			case page(scan.Startup):
-				label = "启动配置 · 只读"
+				label = ""
 			case page(scan.Trash):
 				label = "当前用户废纸篓 · 删除后无法恢复"
 			}
 			if needsScope {
 				label = displayPath(d.scope, a.home)
+				if d.scope == scan.KnownLocationsScope {
+					label = "常见大占用"
+				}
 			}
 			if a.busy {
 				label = fmt.Sprintf("%s · %d 个文件 · %s", a.progress.Phase, a.progress.Files, system.Bytes(a.progress.Bytes))
@@ -140,7 +143,9 @@ func (a *app) workflowHeader(c *native.Context, d *pageData) {
 				if needsScope {
 					detail = d.scope
 				}
-				native.Text(c, label).Grow(1).MinWidth(0).FontSize(11).TextColor(a.palette.muted).MaxLines(1).TruncateMiddle().Tooltip(detail)
+				if label != "" {
+					native.Text(c, label).Grow(1).MinWidth(0).FontSize(11).TextColor(a.palette.muted).MaxLines(1).TruncateMiddle().Tooltip(detail)
+				}
 			})
 		})
 		native.Row(c).Gap(8).Shrink(0).AlignItems(native.Center).Children(func() {
@@ -149,7 +154,7 @@ func (a *app) workflowHeader(c *native.Context, d *pageData) {
 					a.operation.open = true
 				}
 			}
-			if a.page == page(scan.Space) && d.scope != d.scopeRoot {
+			if a.page == page(scan.Space) && d.scope != d.scopeRoot && d.scopeRoot != scan.KnownLocationsScope {
 				if native.Button(c, "上一级").Height(36).Disabled(a.busy).Tooltip("返回父目录").Clicked() {
 					a.openSpace(filepath.Dir(d.scope))
 				}

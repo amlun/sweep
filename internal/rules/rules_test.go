@@ -352,7 +352,7 @@ func TestBuiltinProjectRules(t *testing.T) {
 		t.Fatal(err)
 	}
 	projects := set.Projects("deep")
-	if len(projects) != 16 || len(set.Projects("smart")) != 0 {
+	if len(projects) != 32 || len(set.Projects("smart")) != 0 {
 		t.Fatalf("unexpected project rules: %d", len(projects))
 	}
 	byArtifact := map[string]Project{}

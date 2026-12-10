@@ -248,6 +248,14 @@ func (w *aiWorktreeScan) workspace(container aiWorktreeContainer, path string) e
 	}
 	w.worktrees++
 	started = time.Now()
+	if w.o.Mode == Deep {
+		return walkProjects(w.ctx, w.o, w.rules, w.r, w.tick, func(e Entry) error {
+			if e.policy != nil && e.policy.project != nil {
+				e.policy.project.workspace = identity
+			}
+			return w.add(e)
+		}, []string{path})
+	}
 	evidence := aiWorktreeStatus(w.ctx, identity)
 	w.gitTime += time.Since(started)
 	if err := w.ctx.Err(); err != nil {

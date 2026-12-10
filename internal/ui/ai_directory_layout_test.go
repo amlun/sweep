@@ -44,7 +44,7 @@ func TestAIFolderInformationPushesContentDown(t *testing.T) {
 			if err := v.Click("目录信息"); err != nil {
 				t.Fatal(err)
 			}
-			info, ok := v.Find("保留原因")
+			info, ok := v.Find("用途说明")
 			if !ok || info.H <= 0 || info.Y < first.Y || info.Y+info.H > 600 {
 				t.Fatalf("expanded information is above the viewport: first=%+v info=%+v found=%t", first, info, ok)
 			}

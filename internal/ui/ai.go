@@ -463,7 +463,9 @@ func (a *app) aiList(c *native.Context, d *pageData) {
 						} else if aiCanRecycle(e) {
 							color = p.accent
 						}
-						native.Text(c, label).FontSize(10).TextColor(color).MaxLines(1).Tooltip(label)
+						if label != "仅查看" {
+							native.Text(c, label).FontSize(10).TextColor(color).MaxLines(1).Tooltip(label)
+						}
 					})
 					a.icon(c, "arrow", 12, p.muted)
 				})
@@ -547,7 +549,6 @@ func (a *app) aiFolderHeader(c *native.Context, d *pageData) {
 			})
 			native.Column(c).Shrink(0).AlignItems(native.End).Gap(5).Children(func() {
 				native.Text(c, spaceSize(e)).FontSize(20).Bold().TextColor(p.text)
-				native.Text(c, "逻辑大小").FontSize(10).TextColor(p.muted)
 			})
 		})
 		note := e.AI.Impact
@@ -594,8 +595,8 @@ func (a *app) aiFolderHeader(c *native.Context, d *pageData) {
 // another scrolling surface or reads files during rendering.
 func (a *app) aiEntryInfo(c *native.Context, e scan.Entry) {
 	native.Column(c).FillWidth().Padding(4, 16, 12).Children(func() {
-		if !aiCanRecycle(e) {
-			a.aiDetailField(c, "保留原因", fallback(e.Note, "仅查看"))
+		if !aiCanRecycle(e) && e.Note != "" {
+			a.aiDetailField(c, "保留原因", e.Note)
 		}
 		label := "用途说明"
 		if aiCanRecycle(e) {
@@ -789,7 +790,9 @@ func (a *app) aiFolderChildRow(c *native.Context, d *pageData, index, row int) {
 						if aiCanRecycle(e) {
 							color = p.accent
 						}
-						native.Text(c, aiAvailability(e)).FontSize(10).TextColor(color)
+						if aiAvailability(e) != "仅查看" {
+							native.Text(c, aiAvailability(e)).FontSize(10).TextColor(color)
+						}
 					})
 					arrow := a.icon(c, "arrow", 12, p.muted)
 					if expanded {
@@ -836,7 +839,7 @@ func (a *app) aiFooter(c *native.Context, d *pageData) {
 		d.prepareAI()
 		label := fmt.Sprintf("当前可清理 %d 项", d.ai.visibleRecycleCount)
 		if d.ai.recycleCount == 0 {
-			label = "仅查看 · 当前没有可清理项目"
+			label = "当前没有可清理项目"
 		}
 		if d.count > 0 {
 			label = fmt.Sprintf("已选 %d 项 · %s", d.count, system.Bytes(d.bytes))
