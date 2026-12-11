@@ -21,6 +21,10 @@ func (a *app) resultList(c *native.Context, d *pageData) {
 		a.cleanupList(c, d)
 		return
 	}
+	if a.page == page(scan.Startup) && len(d.visible) > 0 {
+		a.startupList(c, d)
+		return
+	}
 	p := a.palette
 	if len(d.visible) == 0 {
 		native.Column(c).Grow(1).MinHeight(0).FillWidth().Center().Gap(8).Children(func() {
@@ -49,11 +53,10 @@ func (a *app) resultList(c *native.Context, d *pageData) {
 			}
 			if a.page == page(scan.Applications) {
 				symbol = "apps"
-			} else if a.page == page(scan.Startup) {
-				symbol = "launch"
 			}
 			if a.page == page(scan.Applications) {
 				a.applicationIcon(c, e)
+				a.applicationRunningDot(c, e.Path)
 			} else {
 				a.icon(c, symbol, 21, p.categoryColor(e.Category))
 			}

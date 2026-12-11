@@ -121,8 +121,8 @@ func TestRecycleConfirmationExplainsOnlySelectedManagementConsequences(t *testin
 			if strings.Contains(options.Detail, "本地历史将无法继续使用") != test.session || strings.Contains(options.Detail, "重新下载或重建工具索引") != test.model {
 				t.Fatalf("consequences do not match selected data: %s", options.Detail)
 			}
-			for _, entry := range entries {
-				if !strings.Contains(options.Detail, entry.Path) {
+			for i, entry := range entries {
+				if options.Items[i].path != entry.Path {
 					t.Fatal("confirmed target is absent from path review")
 				}
 				if entry.AI.Action != "" && !strings.Contains(options.Detail, entry.AI.Impact) {

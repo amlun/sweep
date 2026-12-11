@@ -78,12 +78,20 @@ func TestGlassAccessibilityFallbackIsOpaqueAndStatic(t *testing.T) {
 		if glass.muted != muted || glass.sidebarDivider != divider.Alpha(.90) || glass.border != border.Alpha(.90) {
 			t.Fatal("glass changed text opacity or divider and card border handling")
 		}
-		if glass.canvas.A > 191 || glass.side.A > 128 || glass.card.A > 204 || glass.text.A != 255 || glass.control.A != 255 {
+		for _, surface := range []struct {
+			color native.Color
+			alpha float32
+		}{{glass.canvas, .78}, {glass.side, .58}, {glass.card, .84}, {glass.cardBottom, .80}, {glass.soft, .74}} {
+			if surface.color.A != native.Hex("#ffffff").Alpha(surface.alpha).A || surface.color.A == 255 {
+				t.Fatal("glass surface opacity changed or lost translucency")
+			}
+		}
+		if glass.text.A != 255 || glass.control.A != 255 {
 			t.Fatal("glass surfaces lost translucency or control legibility")
 		}
 		for _, preferences := range []native.Preferences{{ReduceTransparency: true}, {HighContrast: true}} {
 			fallback := surfacePalette(dark, true, preferences)
-			if fallback.canvas.A != 255 || fallback.side.A != 255 || fallback.card.A != 255 || fallback.cardBottom.A != 255 || fallback.shadow.A != 0 {
+			if fallback.canvas.A != 255 || fallback.side.A != 255 || fallback.card.A != 255 || fallback.cardBottom.A != 255 || fallback.soft.A != 255 || fallback.shadow.A != 0 {
 				t.Fatal("accessibility settings did not restore opaque surfaces")
 			}
 			if fallback.sidebarDivider.A != 255 {

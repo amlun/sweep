@@ -92,18 +92,39 @@ var bases = map[string]capability{
 	"app_support_cache":    {"Library/Application Support", true, false, false},
 	"vscode_extensions":    {".vscode/extensions", true, false, false},
 	"cursor_extensions":    {".cursor/extensions", true, false, false},
+	"cookies":              {"Library/Cookies", false, true, true},
+	"webkit_content":       {"Library/WebKit/com.apple.WebKit.WebContent", false, true, true},
+	"file_provider":        {"Library/Application Support/FileProvider", false, true, true},
 	"preferences":          {"Library/Preferences", false, true, true},
 	"saved_state":          {"Library/Saved Application State", false, true, false},
 	"http_storage":         {"Library/HTTPStorages", false, true, false},
 	"application_support":  {"Library/Application Support", false, true, true},
 	"containers":           {"Library/Containers", false, true, true},
+	"application_scripts":  {"Library/Application Scripts", false, true, true},
+	"group_containers":     {"Library/Group Containers", false, true, true},
 	"webkit":               {"Library/WebKit", false, true, true},
 	"project_roots":        {"", true, false, false},
 }
 
 // Application Support contains settings, sessions and extension data alongside
-// caches. Only these exact editor-owned cache leaves may enter cleanup rules.
+// caches. Only these exact application-owned cache leaves may enter cleanup rules.
 var appSupportCacheOwners = map[string][]string{
+	"obsidian/Cache":                    {"Obsidian", "Electron"},
+	"obsidian/Code Cache":               {"Obsidian", "Electron"},
+	"Microsoft/Teams/Application Cache": {"Microsoft Teams", "Teams", "Electron"},
+	"discord/Cache":                     {"Discord", "Electron"},
+	"discord/Code Cache":                {"Discord", "Electron"},
+	"discord/GPUCache":                  {"Discord", "Electron"},
+	"Slack/Cache":                       {"Slack", "Electron"},
+	"Slack/Code Cache":                  {"Slack", "Electron"},
+	"Slack/GPUCache":                    {"Slack", "Electron"},
+	"Microsoft/Teams/Cache":             {"Microsoft Teams", "Teams", "Electron"},
+	"Microsoft/Teams/Code Cache":        {"Microsoft Teams", "Teams", "Electron"},
+	"Microsoft/Teams/GPUCache":          {"Microsoft Teams", "Teams", "Electron"},
+	"Microsoft/Teams/logs":              {"Microsoft Teams", "Teams", "Electron"},
+	"iDingTalk/log":                     {"DingTalk"},
+	"iDingTalk/holmeslogs":              {"DingTalk"},
+
 	"Code/Cache":                        {"Code", "Electron"},
 	"Code/CachedData":                   {"Code", "Electron"},
 	"Code/CachedExtensionVSIXs":         {"Code", "Electron"},
@@ -134,6 +155,9 @@ var appSupportProfileCacheOwners = map[string][]string{
 // Browser data and caches often share a parent. Keep this capability limited
 // to known network/code cache layouts, never arbitrary Library or container data.
 var browserCacheOwners = map[string][]string{
+	"Application Support/Arc":                                             {"Arc", "Arc Helper"},
+	"Application Support/Arc/User Data":                                   {"Arc", "Arc Helper"},
+	"Application Support/Vivaldi":                                         {"Vivaldi", "Vivaldi Helper"},
 	"Caches/Google/Chrome":                                                {"Google Chrome", "Google Chrome Helper"},
 	"Application Support/Google/Chrome":                                   {"Google Chrome", "Google Chrome Helper"},
 	"Caches/Microsoft Edge":                                               {"Microsoft Edge", "Microsoft Edge Helper"},
@@ -151,6 +175,8 @@ var browserCacheOwners = map[string][]string{
 // itself is the cache leaf. Rules cannot supply leaf names or wildcards.
 func BrowserLeaves(root string) (profile, shared []string) {
 	switch {
+	case strings.HasSuffix(root, "/Application Support/Arc"):
+		return []string{"Code Cache", "GPUCache", "DawnCache", "GrShaderCache", "GraphiteDawnCache"}, []string{"ShaderCache", "GrShaderCache", "GraphiteDawnCache"}
 	case strings.HasSuffix(root, "/Firefox/Profiles"), strings.HasSuffix(root, "/Caches/Firefox"):
 		return []string{"cache2"}, nil
 	case strings.HasSuffix(root, "/NetworkCache"):
@@ -327,7 +353,7 @@ func validate(r rule) error {
 				if !supported || !slices.Equal(r.Processes, owners) || len(r.Modes) != 1 || r.Modes[0] != "deep" {
 					return errors.New("application-support cleanup requires a known cache path and owner")
 				}
-				if strings.HasSuffix(path, "/logs") {
+				if appSupportLogPath(path) {
 					if r.Category != "日志文件" || !r.Idle || r.MinAgeDays < 7 {
 						return errors.New("application-support logs require an age and open-file check")
 					}
@@ -353,6 +379,9 @@ func validate(r rule) error {
 			return errors.New("application preservation requires exact bundle ids")
 		}
 	case "uninstall":
+		if (r.Target.Base == "application_scripts" || r.Target.Base == "group_containers" || r.Target.Base == "file_provider" || r.Target.Base == "webkit_content") && path != "{bundle_id}" {
+			return errors.New("identifier-owned directories require an exact bundle id")
+		}
 		if !base.uninstall || path == "" || len(r.Modes) != 1 || !modes["uninstall"] || !label(r.Category, 120) || r.MinAgeDays != 0 || len(r.Extensions) > 0 || len(r.Processes) > 0 || r.Obsolete || r.Idle || r.ProfileCache {
 			return errors.New("uninstall exceeds engine capabilities")
 		}
@@ -391,7 +420,7 @@ func validateProcesses(names []string) error {
 	seen := make(map[string]bool)
 	for _, name := range names {
 		// Keep arbitrary commands invalid; these are known macOS executable names.
-		knownSpacedName := slices.Contains([]string{"Google Chrome", "Google Chrome Helper", "Microsoft Edge", "Microsoft Edge Helper", "Brave Browser", "Brave Browser Helper"}, name)
+		knownSpacedName := slices.Contains([]string{"Google Chrome", "Google Chrome Helper", "Microsoft Edge", "Microsoft Edge Helper", "Brave Browser", "Brave Browser Helper", "Microsoft Teams", "Arc Helper", "Vivaldi Helper"}, name)
 		if seen[name] || len(name) > 64 || !identifier(name) && !knownSpacedName {
 			return errors.New("owner process must be an executable name")
 		}
@@ -569,7 +598,7 @@ func editorChromiumCache(t target) bool {
 		return false
 	}
 	switch filepath.Base(t.Path) {
-	case "Cache", "Code Cache", "GPUCache", "DawnGraphiteCache", "DawnWebGPUCache":
+	case "Application Cache", "Cache", "Code Cache", "GPUCache", "DawnGraphiteCache", "DawnWebGPUCache":
 		return true
 	}
 	return false
@@ -659,4 +688,8 @@ func (s *Set) Projects(mode string) []Project {
 		})
 	}
 	return out
+}
+
+func appSupportLogPath(path string) bool {
+	return strings.HasSuffix(path, "/logs") || path == "iDingTalk/log" || path == "iDingTalk/holmeslogs"
 }

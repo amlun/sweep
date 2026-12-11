@@ -136,11 +136,11 @@ func surfacePalette(dark, vibrant bool, preferences native.Preferences) palette 
 	if vibrant && !preferences.ReduceTransparency && !preferences.HighContrast {
 		// Reveal the OS window material through existing surfaces; text and
 		// controls remain opaque, with no per-card or per-row blur passes.
-		p.canvas = p.canvas.Alpha(.65)
-		p.side = p.side.Alpha(.42)
-		p.card = p.card.Alpha(.72)
-		p.cardBottom = p.cardBottom.Alpha(.68)
-		p.soft = p.soft.Alpha(.60)
+		p.canvas = p.canvas.Alpha(.78)
+		p.side = p.side.Alpha(.58)
+		p.card = p.card.Alpha(.84)
+		p.cardBottom = p.cardBottom.Alpha(.80)
+		p.soft = p.soft.Alpha(.74)
 		p.border = p.border.Alpha(.90)
 		p.sidebarDivider = p.sidebarDivider.Alpha(.90)
 	}

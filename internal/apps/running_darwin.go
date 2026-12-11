@@ -15,8 +15,16 @@ func Running(bundle string) (bool, error) {
 
 // RunningContext checks whether an executable inside bundle is running, honoring ctx.
 func RunningContext(ctx context.Context, bundle string) (bool, error) {
-	if err := ctx.Err(); err != nil {
+	output, err := runningProcessSnapshot(ctx)
+	if err != nil {
 		return false, err
+	}
+	return hasRunningBundle(output, bundle), nil
+}
+
+func runningProcessSnapshot(ctx context.Context) (string, error) {
+	if err := ctx.Err(); err != nil {
+		return "", err
 	}
 	bounded, cancel := context.WithTimeout(ctx, 3*time.Second)
 	defer cancel()
@@ -24,7 +32,7 @@ func RunningContext(ctx context.Context, bundle string) (bool, error) {
 	cmd.Env = []string{"LC_ALL=C", "PATH=/bin:/usr/bin"}
 	output, err := cmd.Output()
 	if err != nil {
-		return false, err
+		return "", err
 	}
-	return hasRunningBundle(string(output), bundle), nil
+	return string(output), nil
 }

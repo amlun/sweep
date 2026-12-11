@@ -145,7 +145,7 @@ func stamp(path string, fi os.FileInfo) [32]byte {
 	buf = append(buf, 0)
 	buf = strconv.AppendUint(buf, uint64(fi.Mode()), 10)
 	buf = append(buf, 0)
-	buf = append(buf, identity(fi)...)
+	buf = appendIdentity(buf, fi)
 	return sha256.Sum256(buf)
 }
 

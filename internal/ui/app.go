@@ -16,6 +16,7 @@ import (
 	"github.com/amlun/sweep/internal/rules"
 	"github.com/amlun/sweep/internal/scan"
 	"github.com/amlun/sweep/internal/settings"
+	"github.com/amlun/sweep/internal/startup"
 	"github.com/amlun/sweep/internal/system"
 	"github.com/egoist/mygo"
 	native "github.com/egoist/mygo/ui"
@@ -61,6 +62,7 @@ type pageData struct {
 	selectable             int
 	hiddenSelected         int
 	list                   native.ListState
+	startupRows            []startupRow
 	cached                 bool
 	scannedAt              time.Time
 	scopeRoot              string
@@ -77,6 +79,10 @@ func (d *pageData) needsRescan() bool {
 }
 
 type app struct {
+	startupItems      map[string]startup.Item
+	startupStop       context.CancelFunc
+	startupEpoch      uint64
+	startupPending    bool
 	win               *mygo.Window
 	home, configPath  string
 	config            settings.Config
@@ -84,6 +90,9 @@ type app struct {
 	pages             map[page]*pageData
 	busy              bool
 	choosingDirectory bool
+	confirmation      *confirmationPanel
+	// recycleItems is an execution boundary for synthetic confirmation tests.
+	recycleItems func(context.Context, []scan.Entry) scan.RecycleReport
 	// directoryDialog is nil in the app; tests can hold the native picker open.
 	directoryDialog  func(mygo.OpenDialogOptions, func([]string, error))
 	cancel           context.CancelFunc
@@ -99,6 +108,9 @@ type app struct {
 	appCachePath     string
 	appLoading       bool
 	appChanged       bool
+	appRunning       map[string]bool
+	appRunningEpoch  uint64
+	appRunningStop   context.CancelFunc
 	iconCache        map[string]*appIcon
 	iconQueue        chan iconJob
 	iconClock        uint64
@@ -182,7 +194,9 @@ func Run() error {
 		a.iconStop = stopIcons
 		go a.loadIcons(iconContext)
 		a.win.OnClose(func(*mygo.CloseEvent) {
+			a.stopApplicationRunning()
 			a.stopSoftwareUpdates()
+			a.stopStartup()
 			a.stopMonitor()
 			if a.cancel != nil {
 				a.cancel()
@@ -200,7 +214,9 @@ func Run() error {
 		a.startSoftwareUpdates()
 	})
 	mygo.App.OnBeforeQuit(func(*mygo.QuitEvent) {
+		a.stopApplicationRunning()
 		a.stopSoftwareUpdates()
+		a.stopStartup()
 		a.stopMonitor()
 		if a.cancel != nil {
 			a.cancel()
@@ -242,6 +258,11 @@ func (a *app) navigate(p page) {
 		return
 	}
 	a.page = p
+	if p == page(scan.Applications) {
+		a.refreshApplicationRunning()
+	} else {
+		a.stopApplicationRunning()
+	}
 	if a.operation != nil {
 		a.operation.open = false
 	}
@@ -250,10 +271,14 @@ func (a *app) navigate(p page) {
 }
 
 func (a *app) start(p page) {
-	if a.busy || a.choosingDirectory || a.ruleLoading || p == page(scan.Applications) && a.appLoading {
+	if a.startupPending || a.busy || a.choosingDirectory || a.ruleLoading || p == page(scan.Applications) && a.appLoading {
 		return
 	}
 	a.page = p
+	if p == page(scan.Startup) {
+		a.stopStartup()
+		a.startupItems = nil
+	}
 	a.syncMonitor()
 	data := a.pages[p]
 	a.busy = true
@@ -311,10 +336,14 @@ func (a *app) start(p page) {
 			data.count = 0
 			data.bytes = 0
 			data.filter()
+			if p == page(scan.Startup) {
+				a.refreshStartup()
+			}
 			a.busy = false
 			a.cancel = nil
 			a.message = fmt.Sprintf("扫描用时 %.1f 秒 · 检查 %d 个文件", result.Duration.Seconds(), result.Visited)
 			if p == page(scan.Applications) {
+				a.refreshApplicationRunning()
 				a.appChanged = false
 				if cacheErr != nil {
 					a.message += " · 缓存保存失败：" + cacheErr.Error()
@@ -399,6 +428,7 @@ func (d *pageData) filter() {
 		}
 	}
 	d.list = native.ListState{}
+	d.startupRows = nil
 	d.cleanup.dirty = true
 	d.space.dirty = true
 	d.ai.dirty = true
@@ -458,33 +488,22 @@ func (a *app) recycle() {
 		return
 	}
 	options := recycleConfirmation(entries)
-	options.Parent = a.win
-	a.busy = true
-	a.progress = scan.Progress{Phase: "等待清理确认"}
-	ctx, cancel := context.WithCancel(context.Background())
-	a.cancel = cancel
-	go func() {
-		defer cancel()
-		answer, err := mygo.Dialog.Message(options)
-		if err != nil || answer.Button != 1 || ctx.Err() != nil {
-			a.post(func() {
-				a.busy = false
-				a.cancel = nil
-				if err != nil {
-					a.message = err.Error()
-				}
-			})
-			return
-		}
+	a.openConfirmation(options, "等待清理确认", func(ctx context.Context) {
 		a.post(func() { a.progress = scan.Progress{Phase: "移入废纸篓"} })
-		report := scan.Recycle(ctx, entries, mygo.Shell.TrashItem)
+		recycle := a.recycleItems
+		if recycle == nil {
+			recycle = func(ctx context.Context, items []scan.Entry) scan.RecycleReport {
+				return scan.Recycle(ctx, items, mygo.Shell.TrashItem)
+			}
+		}
+		report := recycle(ctx, entries)
 		a.post(func() {
 			a.busy = false
 			a.cancel = nil
-			a.recycled(d, report)
+			a.recycledSelection(d, report, entries)
 			a.refreshDisk()
 		})
-	}()
+	})
 }
 
 // recycled refreshes the page in place: moved entries disappear, and the rest
@@ -497,6 +516,10 @@ func (a *app) recycled(d *pageData, report scan.RecycleReport) {
 			reviewed = append(reviewed, d.result.Entries[i])
 		}
 	}
+	a.recycledSelection(d, report, reviewed)
+}
+
+func (a *app) recycledSelection(d *pageData, report scan.RecycleReport, reviewed []scan.Entry) {
 	a.operation = newOperationReview(a.page, "清理结果", "已回收", operationTargets(reviewed), report.Removed, report.Failed, report.Canceled)
 	d.dropEntries(report.Removed)
 	for id, data := range a.pages {

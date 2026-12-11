@@ -75,24 +75,17 @@ func (a *app) trashFooter(c *native.Context, d *pageData) {
 	})
 }
 
-func trashConfirmation(entries []scan.Entry, all bool) mygo.MessageOptions {
+func trashConfirmation(entries []scan.Entry, all bool) confirmationOptions {
 	var bytes int64
-	var detail strings.Builder
-	for i, e := range entries {
+	for _, e := range entries {
 		bytes += e.Size
-		if i < 8 {
-			detail.WriteString(e.Path + "\n")
-		}
 	}
-	if len(entries) > 8 {
-		fmt.Fprintf(&detail, "另有 %d 项，完整条目已在列表中展示。\n", len(entries)-8)
-	}
-	detail.WriteString("仅处理当前用户的 ~/.Trash，不包含外接磁盘。永久删除后无法从废纸篓恢复。扫描后新增、已变化或受保护的文件将保留。")
+	detail := "仅处理当前用户的 ~/.Trash，不包含外接磁盘。永久删除后无法从废纸篓恢复。扫描后新增、已变化或受保护的文件将保留。"
 	message := fmt.Sprintf("永久删除所选 %d 项（%s）？", len(entries), system.Bytes(bytes))
 	if all {
 		message = fmt.Sprintf("永久删除本次扫描的全部 %d 项（%s）？", len(entries), system.Bytes(bytes))
 	}
-	return mygo.MessageOptions{Type: mygo.MessageWarning, Title: "确认清理废纸篓", Message: message, Detail: detail.String(), Buttons: []string{"取消", "永久删除"}, DefaultButton: 0, CancelButton: 0, DestructiveButtons: []int{1}}
+	return confirmationOptions{Items: operationTargets(entries), MessageOptions: mygo.MessageOptions{Type: mygo.MessageWarning, Title: "确认清理废纸篓", Message: message, Detail: detail, Buttons: []string{"取消", "永久删除"}, DefaultButton: 0, CancelButton: 0, DestructiveButtons: []int{1}}}
 }
 
 func (a *app) emptyTrash(all bool) {
@@ -113,26 +106,9 @@ func (a *app) emptyTrash(all bool) {
 		return
 	}
 	options := trashConfirmation(entries, all)
-	options.Parent = a.win
 	protected := append([]string(nil), a.config.ProtectedPaths...)
-	a.busy = true
 	a.message = ""
-	a.progress = scan.Progress{Phase: "等待清理确认"}
-	ctx, cancel := context.WithCancel(context.Background())
-	a.cancel = cancel
-	go func() {
-		defer cancel()
-		answer, err := mygo.Dialog.Message(options)
-		if err != nil || answer.Button != 1 || ctx.Err() != nil {
-			a.post(func() {
-				a.busy = false
-				a.cancel = nil
-				if err != nil {
-					a.message = "无法确认清理：" + err.Error()
-				}
-			})
-			return
-		}
+	a.openConfirmation(options, "等待清理确认", func(ctx context.Context) {
 		a.post(func() { a.progress = scan.Progress{Phase: "清理废纸篓"} })
 		last := time.Time{}
 		report := scan.EmptyTrash(ctx, a.home, entries, protected, func(p scan.Progress) {
@@ -158,5 +134,5 @@ func (a *app) emptyTrash(all bool) {
 			a.message += " · 请刷新查看剩余内容"
 			a.refreshDisk()
 		})
-	}()
+	})
 }

@@ -27,6 +27,9 @@ func writeFixture(t *testing.T, path, data string) {
 
 func fixture(t *testing.T) (string, string, scan.Entry) {
 	t.Helper()
+	previous := uninstallApplicationSearch
+	uninstallApplicationSearch = func(context.Context) ([]string, error) { return nil, nil }
+	t.Cleanup(func() { uninstallApplicationSearch = previous })
 	home, err := filepath.EvalSymlinks(t.TempDir())
 	if err != nil {
 		t.Fatal(err)

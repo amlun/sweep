@@ -35,11 +35,21 @@ func defaultRunningBundles(ctx context.Context) (map[string]struct{}, bool, erro
 	return ids, known, nil
 }
 
+var runningBundleIdentifiers bundleIdentifierCache
+
 func bundleIdentifier(ctx context.Context, bundle string) (string, bool) {
-	plist := bundle + "/Contents/Info.plist"
+	return runningBundleIdentifiers.get(ctx, bundle, readBundleIdentifier)
+}
+
+func readBundleIdentifier(ctx context.Context, bundle string) (string, bool) {
 	bounded, cancel := context.WithTimeout(ctx, 800*time.Millisecond)
 	defer cancel()
-	cmd := exec.CommandContext(bounded, "/usr/bin/plutil", "-extract", "CFBundleIdentifier", "raw", "-o", "-", plist)
+	return readBundleIdentifierWithFallback(bounded, bundle, readBundleIdentifierPlutil)
+}
+
+func readBundleIdentifierPlutil(ctx context.Context, bundle string) (string, bool) {
+	plist := bundle + "/Contents/Info.plist"
+	cmd := exec.CommandContext(ctx, "/usr/bin/plutil", "-extract", "CFBundleIdentifier", "raw", "-o", "-", plist)
 	cmd.Env = []string{"LC_ALL=C", "PATH=/usr/bin:/bin"}
 	out, err := cmd.Output()
 	if err != nil || ctx.Err() != nil {

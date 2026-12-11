@@ -48,6 +48,25 @@ func TestMoleAlignedCachesAreFoundWithoutScanningEditorState(t *testing.T) {
 		"Library/Application Support/Cursor/workspaceStorage/workspace/state.vscdb":                "durable",
 		"Library/Application Support/CodeBuddy CN/User/settings.json":                              "durable",
 	}
+	for _, app := range []struct{ id, path string }{{"discord", "discord"}, {"slack", "Slack"}, {"teams", "Microsoft/Teams"}} {
+		for _, leaf := range []struct{ id, path string }{{"cache", "Cache/Cache_Data/index"}, {"code-cache", "Code Cache/js/index"}, {"gpucache", "GPUCache/data"}} {
+			fixtures["Library/Application Support/"+app.path+"/"+leaf.path] = "app." + app.id + "." + leaf.id
+		}
+		for _, leaf := range []string{"Cookies", "Local Storage/leveldb/data", "IndexedDB/data", "Service Worker/CacheStorage/data"} {
+			fixtures["Library/Application Support/"+app.path+"/"+leaf] = "durable"
+		}
+	}
+	for _, leaf := range []struct{ id, path string }{{"cache", "Cache/Cache_Data/index"}, {"code-cache", "Code Cache/js/index"}} {
+		fixtures["Library/Application Support/obsidian/"+leaf.path] = "app.obsidian." + leaf.id
+	}
+	for _, leaf := range []string{"Cookies", "Local Storage/db", "IndexedDB/db", "Service Worker/CacheStorage/data", "vault/note.md", "GPUCache/data"} {
+		fixtures["Library/Application Support/obsidian/"+leaf] = "durable"
+	}
+	fixtures["Library/Application Support/Microsoft/Teams/Application Cache/data"] = "app.teams.application-cache"
+	fixtures["Library/Application Support/Microsoft/Teams/tmp/data"] = "durable"
+	fixtures["Library/Application Support/Microsoft/Teams/logs/main.log"] = "app.teams.logs"
+	fixtures["Library/Application Support/iDingTalk/log/main.log"] = "app.dingtalk.log"
+	fixtures["Library/Application Support/iDingTalk/holmeslogs/main.log"] = "app.dingtalk.holmeslogs"
 	for rel := range fixtures {
 		writeFile(t, filepath.Join(home, rel), "fixture")
 	}
@@ -72,6 +91,13 @@ func TestMoleAlignedCachesAreFoundWithoutScanningEditorState(t *testing.T) {
 	for _, entry := range r.Entries {
 		if entry.Removable {
 			found[entry.RuleID] = true
+		}
+		if entry.Removable {
+			for path, id := range fixtures {
+				if id == "durable" && (entry.Path == filepath.Join(home, path) || strings.HasPrefix(filepath.Join(home, path), entry.Path+string(filepath.Separator))) {
+					t.Fatalf("durable state entered cleanup: %+v", entry)
+				}
+			}
 		}
 		for _, durable := range []string{"/Code/User/", "/Code/workspaceStorage/", "/Cursor/User/", "/Cursor/workspaceStorage/", "/CodeBuddy CN/User/", "/WebStorage/LinkedProfile/", "/WebStorage/Profile 1/Local Storage/", "/WebStorage/Profile 1/IndexedDB/", "/WebStorage/Default/Local Storage/"} {
 			if strings.Contains(entry.Path, durable) {

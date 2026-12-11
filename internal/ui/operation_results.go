@@ -290,11 +290,20 @@ func (a *app) operationResultsView(c *native.Context) {
 		r.list.Key = func(i int) any { return r.visible[i] }
 		native.List(c, &r.list, len(r.visible), func(row int) {
 			item := r.items[r.visible[row]]
-			native.Row(c).FillWidth().MinHeight(84).Padding(12, 16).Gap(14).AlignItems(native.Center).BorderWidth(0, 0, 1, 0).BorderColor(p.border).Children(func() {
+			native.Row(c).FillWidth().MinHeight(42).Padding(8, 16).Gap(14).AlignItems(native.Center).BorderWidth(0, 0, 1, 0).BorderColor(p.border).Children(func() {
 				native.Column(c).Grow(1).MinWidth(0).Gap(5).Children(func() {
-					native.Text(c, item.name).FontSize(13).Bold().MaxLines(1).Tooltip(item.name)
-					if item.path != "" {
-						native.Text(c, displayPath(item.path, a.home)).FillWidth().FontSize(11).TextColor(p.muted).Tooltip(item.path)
+					if item.status == operationSucceeded {
+						native.Row(c).FillWidth().Gap(12).AlignItems(native.Center).Children(func() {
+							native.Text(c, item.name).FontSize(13).Bold().MaxWidth(240).MaxLines(1).Tooltip(item.name)
+							if item.path != "" {
+								native.Text(c, displayPath(item.path, a.home)).Grow(1).MinWidth(0).SingleLine().TruncateMiddle().FontSize(11).TextColor(p.muted).Tooltip(item.path)
+							}
+						})
+					} else {
+						native.Text(c, item.name).FontSize(13).Bold().MaxLines(1).Tooltip(item.name)
+						if item.path != "" {
+							native.Text(c, displayPath(item.path, a.home)).FillWidth().FontSize(11).TextColor(p.muted).Tooltip(item.path)
+						}
 					}
 					if item.status != operationSucceeded {
 						native.Text(c, item.detail).FillWidth().FontSize(12).TextColor(p.text).Tooltip(item.detail)

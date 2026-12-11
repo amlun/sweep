@@ -58,6 +58,9 @@ func (a *app) loadApplicationIndex() {
 			d.scannedAt = at
 			d.selected = make([]bool, len(entries))
 			d.filter()
+			if a.page == page(scan.Applications) {
+				a.refreshApplicationRunning()
+			}
 		})
 	}()
 }
@@ -174,6 +177,7 @@ func (a *app) prepareUninstall() {
 				}
 			}
 			a.uninstall = state
+			a.refreshApplicationRunning()
 			a.message = ""
 		})
 	}()
@@ -191,6 +195,7 @@ func (a *app) uninstallView(c *native.Context) {
 			}
 		} else if native.Button(c, "返回").Disabled(a.busy).Clicked() {
 			a.uninstall = nil
+			a.refreshApplicationRunning()
 		}
 	})
 	native.Text(c, "关联文件将一并移入废纸篓；个人数据默认保留。").FontSize(12).TextColor(p.muted)
@@ -204,6 +209,7 @@ func (a *app) uninstallView(c *native.Context) {
 			native.Column(c).FillWidth().Padding(16).Gap(8).Background(p.soft).Children(func() {
 				native.Row(c).FillWidth().Gap(10).AlignItems(native.Center).Children(func() {
 					a.applicationIcon(c, g.Application)
+					a.applicationRunningDot(c, g.Application.Path)
 					native.Text(c, g.Application.Name).Grow(1).MinWidth(0).FontSize(14).Bold().MaxLines(2)
 				})
 				if len(g.Warnings) > 0 {
@@ -260,27 +266,12 @@ func (a *app) uninstallView(c *native.Context) {
 }
 
 func (a *app) confirmUninstall() {
-	if a.busy || a.choosingDirectory || a.uninstall == nil {
+	if a.busy || a.choosingDirectory || a.configProblem != "" || a.uninstall == nil {
 		return
 	}
-	plan := a.uninstall.plan // Disabled review controls keep the backing slices immutable until completion.
-	a.busy = true
-	a.progress = scan.Progress{Phase: "等待卸载确认"}
-	ctx, cancel := context.WithCancel(context.Background())
-	a.cancel = cancel
-	go func() {
-		defer cancel()
-		answer, err := mygo.Dialog.Message(mygo.MessageOptions{Parent: a.win, Type: mygo.MessageWarning, Title: "确认卸载", Message: fmt.Sprintf("卸载 %d 个应用及勾选的关联文件？", len(plan.Groups)), Detail: "请先退出这些应用。所有选中项将移入废纸篓，可在 Finder 中恢复。需要厂商卸载器的服务、驱动和共享数据不会自动移除。", Buttons: []string{"取消", "卸载"}, DefaultButton: 0, CancelButton: 0, DestructiveButtons: []int{1}})
-		if err != nil || answer.Button != 1 || ctx.Err() != nil {
-			a.post(func() {
-				a.busy = false
-				a.cancel = nil
-				if err != nil {
-					a.message = err.Error()
-				}
-			})
-			return
-		}
+	plan := snapshotUninstallPlan(a.uninstall.plan)
+	options := uninstallConfirmation(plan)
+	a.openConfirmation(options, "等待卸载确认", func(ctx context.Context) {
 		a.post(func() { a.progress = scan.Progress{Phase: "正在卸载应用"} })
 		var movedPaths []string
 		outcome := apps.Execute(ctx, plan, func(path string) error {
@@ -301,6 +292,7 @@ func (a *app) confirmUninstall() {
 			a.markPagesStale(page(scan.Applications))
 			a.uninstall = nil
 			a.cancel = nil
+			a.refreshApplicationRunning()
 			message := cleanupOutcome(fmt.Sprintf("已卸载 %d 个应用 · 已移入废纸篓 %s", len(outcome.RemovedApps), system.Bytes(outcome.Bytes)), outcome.Failed, outcome.Canceled)
 			if len(outcome.Failed) > 0 {
 				message += "：" + outcome.Failed[0]
@@ -325,7 +317,7 @@ func (a *app) confirmUninstall() {
 				})
 			}()
 		})
-	}()
+	})
 }
 
 func cacheLabel(d *pageData) string {
