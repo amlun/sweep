@@ -125,6 +125,7 @@ func prepareWithRules(ctx context.Context, home string, selected []scan.Entry, r
 			}
 			agents := userLaunchAgents(ctx, home, m.ID, owners)
 			related = append(related, agents...)
+			related = append(related, userPersonalAssociations(ctx, home, m.ID, owners)...)
 			if len(agents) > 0 {
 				group.Warnings = append(group.Warnings, "用户启动项仅移入废纸篓，已加载的服务可能继续运行至退出登录或重启")
 			}
@@ -162,10 +163,8 @@ func prepareWithRules(ctx context.Context, home string, selected []scan.Entry, r
 		// System-wide services require a vendor-specific workflow. Never remove
 		// them or execute an untrusted uninstaller automatically.
 		for _, dir := range []string{"/Library/LaunchAgents", "/Library/LaunchDaemons"} {
-			if m.ID != "" {
-				if _, err := os.Lstat(filepath.Join(dir, m.ID+".plist")); err == nil {
-					group.Warnings = append(group.Warnings, "检测到系统级启动配置，请同时使用厂商卸载器")
-				}
+			if systemHelperExists(ctx, dir, m.ID) {
+				group.Warnings = append(group.Warnings, "检测到系统级启动配置，请同时使用厂商卸载器")
 			}
 		}
 		plan.Groups = append(plan.Groups, group)
@@ -295,6 +294,10 @@ func Execute(ctx context.Context, plan Plan, trash func(string) error, running f
 					out.Failed = append(out.Failed, group.Application.Name+"：应用归属已变化或无法确认，关联文件已保留")
 					warnedShared = true
 				}
+				continue
+			}
+			if target.Entry.RuleID == "uninstall.derived-personal" && associationHasOtherOwner(strings.TrimSuffix(filepath.Base(target.Entry.Path), ".plist"), group.BundleID, owners) {
+				out.Failed = append(out.Failed, target.Entry.Path+"：关联数据归属已变化，已保留")
 				continue
 			}
 			if target.Entry.RuleID == "uninstall.launch-agent" && launchAgentHasOtherOwner(filepath.Base(target.Entry.Path), group.BundleID, owners) {

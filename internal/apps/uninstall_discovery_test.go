@@ -14,16 +14,24 @@ import (
 func TestPrepareUserAssociationsHaveExactOwnershipAndDefaults(t *testing.T) {
 	home, root, app := fixture(t)
 	fixtures := map[string]bool{
-		"LaunchAgents/" + app.BundleID + ".plist":                true,
-		"LaunchAgents/" + app.BundleID + ".helper.plist":         true,
-		"LaunchAgents/" + app.BundleID + "Other.plist":           false,
-		"LaunchAgents/" + app.BundleID + "..plist":               false,
-		"LaunchAgents/" + app.BundleID + ".helper.txt":           false,
-		"Application Scripts/" + app.BundleID + "/script":        true,
-		"Application Scripts/" + app.BundleID + ".helper/script": false,
-		"Group Containers/" + app.BundleID + "/document":         true,
-		"Group Containers/TEAM." + app.BundleID + "/document":    false,
-		"Group Containers/group.shared/document":                 false,
+		"Containers/" + app.BundleID + ".extension/data":                       true,
+		"Containers/" + app.BundleID + "Other/data":                            false,
+		"Application Scripts/" + app.BundleID + "Other/script":                 false,
+		"Application Support/FileProvider/" + app.BundleID + "/data":           true,
+		"Application Support/FileProvider/" + app.BundleID + ".extension/data": true,
+		"Application Support/FileProvider/" + app.BundleID + "Other/data":      false,
+		"WebKit/com.apple.WebKit.WebContent/" + app.BundleID + "/data":         true,
+		"Group Containers/" + app.BundleID + ".helper/data":                    false,
+		"LaunchAgents/" + app.BundleID + ".plist":                              true,
+		"LaunchAgents/" + app.BundleID + ".helper.plist":                       true,
+		"LaunchAgents/" + app.BundleID + "Other.plist":                         false,
+		"LaunchAgents/" + app.BundleID + "..plist":                             false,
+		"LaunchAgents/" + app.BundleID + ".helper.txt":                         false,
+		"Application Scripts/" + app.BundleID + "/script":                      true,
+		"Application Scripts/" + app.BundleID + ".helper/script":               true,
+		"Group Containers/" + app.BundleID + "/document":                       true,
+		"Group Containers/TEAM." + app.BundleID + "/document":                  false,
+		"Group Containers/group.shared/document":                               false,
 	}
 	for relative := range fixtures {
 		writeFixture(t, filepath.Join(home, "Library", relative), "fixture")
@@ -50,7 +58,7 @@ func TestPrepareUserAssociationsHaveExactOwnershipAndDefaults(t *testing.T) {
 			t.Fatalf("incorrect defaults: %+v", target)
 		}
 	}
-	if len(targets) != 4 {
+	if len(targets) != 9 {
 		t.Fatalf("unexpected targets: %+v", targets)
 	}
 }
@@ -103,7 +111,7 @@ func TestNewAssociationsRespectSharedOwnersAndProtection(t *testing.T) {
 }
 
 func TestNewAssociationsRejectSymlinksAndChangesBeforeExecution(t *testing.T) {
-	for _, relative := range []string{"LaunchAgents/com.example.editor.plist", "Application Scripts/com.example.editor", "Group Containers/com.example.editor"} {
+	for _, relative := range []string{"LaunchAgents/com.example.editor.plist", "Application Scripts/com.example.editor", "Group Containers/com.example.editor", "Application Scripts/com.example.editor.helper", "Containers/com.example.editor.helper", "Application Support/FileProvider/com.example.editor.helper", "Preferences/ByHost/com.example.editor.UUID.plist", "Cookies/com.example.editor.binarycookies", "WebKit/com.apple.WebKit.WebContent/com.example.editor"} {
 		t.Run(relative, func(t *testing.T) {
 			home, root, app := fixture(t)
 			path := filepath.Join(home, "Library", relative)
@@ -125,7 +133,7 @@ func TestNewAssociationsRejectSymlinksAndChangesBeforeExecution(t *testing.T) {
 				t.Fatal(err)
 			}
 			dataPath := path
-			if !strings.HasSuffix(path, ".plist") {
+			if !strings.HasSuffix(path, ".plist") && !strings.HasSuffix(path, ".binarycookies") {
 				dataPath = filepath.Join(path, "data")
 			}
 			writeFixture(t, dataPath, "original")
@@ -231,5 +239,98 @@ func TestLaunchAgentExactPlistSurvivesShorterInstalledPrefix(t *testing.T) {
 	}
 	if !found[agent] || !found[helper] {
 		t.Fatalf("prefix owner stole launch agents: %+v", plan.Groups[0].Targets)
+	}
+}
+
+func TestByHostAndLibraryCookiesArePersonalFiles(t *testing.T) {
+	home, root, app := fixture(t)
+	paths := map[string]bool{
+		"Preferences/ByHost/" + app.BundleID + ".UUID.plist":      true,
+		"Preferences/ByHost/" + app.BundleID + "Other.UUID.plist": false,
+		"Preferences/ByHost/" + app.BundleID + "..plist":          false,
+		"Preferences/ByHost/" + app.BundleID + ".UUID.txt":        false,
+		"Cookies/" + app.BundleID + ".binarycookies":              true,
+		"Cookies/" + app.BundleID + ".helper.binarycookies":       false,
+	}
+	for path := range paths {
+		writeFixture(t, filepath.Join(home, "Library", path), "personal")
+	}
+	writeFixture(t, filepath.Join(home, "Library/Preferences/ByHost", app.BundleID+".directory.plist/data"), "keep")
+	plan, err := prepare(context.Background(), home, []scan.Entry{app}, []string{root})
+	if err != nil {
+		t.Fatal(err)
+	}
+	found := map[string]Target{}
+	for _, target := range plan.Groups[0].Targets[1:] {
+		found[target.Entry.Path] = target
+	}
+	if len(found) != 2 {
+		t.Fatal(found)
+	}
+	for path, want := range paths {
+		target, ok := found[filepath.Join(home, "Library", path)]
+		if ok != want || ok && (!target.Personal || target.Selected) {
+			t.Fatalf("%s: %+v %v", path, target, ok)
+		}
+	}
+}
+
+func TestDerivedPersonalAssociationsExcludeOtherOwnersAtReviewAndExecution(t *testing.T) {
+	for _, installedBefore := range []bool{true, false} {
+		home, root, app := fixture(t)
+		for _, relative := range []string{"Application Scripts", "Containers", "Application Support/FileProvider"} {
+			writeFixture(t, filepath.Join(home, "Library", relative, app.BundleID+".helper/data"), "personal")
+		}
+		if installedBefore {
+			fixtureApp(t, root, "Helper", app.BundleID+".helper")
+		}
+		plan, err := prepare(context.Background(), home, []scan.Entry{app}, []string{root})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if installedBefore {
+			if len(plan.Groups[0].Targets) != 1 {
+				t.Fatal(plan)
+			}
+			continue
+		}
+		if len(plan.Groups[0].Targets) != 4 {
+			t.Fatal(plan)
+		}
+		for i := range plan.Groups[0].Targets {
+			plan.Groups[0].Targets[i].Selected = true
+		}
+		fixtureApp(t, root, "Helper", app.BundleID+".helper")
+		out := Execute(context.Background(), plan, func(path string) error {
+			if path != app.Path {
+				t.Fatal("other owner's association removed", path)
+			}
+			return nil
+		}, func(string) (bool, error) { return false, nil })
+		if out.Moved != 1 || len(out.Failed) != 3 {
+			t.Fatal(out)
+		}
+	}
+}
+
+func TestBoundedAssociationsAndSystemHelperWarnings(t *testing.T) {
+	root := t.TempDir()
+	for _, name := range []string{"com.example.appOther.plist", "com.example.app..plist", "com.example.app.helper.txt"} {
+		writeFixture(t, filepath.Join(root, name), "keep")
+	}
+	if systemHelperExists(context.Background(), root, "com.example.app") {
+		t.Fatal("non-boundary helper matched")
+	}
+	writeFixture(t, filepath.Join(root, "com.example.app.worker.plist"), "config")
+	if !systemHelperExists(context.Background(), root, "com.example.app") {
+		t.Fatal("missing system helper warning")
+	}
+	if len(boundedNames(root, 2)) != 2 {
+		t.Fatal("directory read unbounded")
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	if systemHelperExists(ctx, root, "com.example.app") || len(userPersonalAssociations(ctx, root, "com.example.app", nil)) != 0 {
+		t.Fatal("cancellation ignored")
 	}
 }

@@ -36,6 +36,67 @@ func userLaunchAgents(ctx context.Context, home, id string, owners map[string][]
 	return out
 }
 
+// Only enumerate immediate children with a full identifier and dot boundary.
+func userPersonalAssociations(ctx context.Context, home, id string, owners map[string][]string) []rules.Related {
+	var out []rules.Related
+	for _, relative := range []string{"Preferences/ByHost", "Application Scripts", "Containers", "Application Support/FileProvider"} {
+		root := filepath.Join(home, "Library", relative)
+		for _, name := range boundedNames(root, 2000) {
+			if ctx.Err() != nil {
+				return out
+			}
+			if !strings.HasPrefix(name, id+".") || len(name) <= len(id)+1 {
+				continue
+			}
+			byHost := relative == "Preferences/ByHost"
+			if byHost && (!strings.HasSuffix(name, ".plist") || len(name) <= len(id)+len("..plist")) {
+				continue
+			}
+			stem := name
+			if byHost {
+				stem = strings.TrimSuffix(name, ".plist")
+			}
+			if associationHasOtherOwner(stem, id, owners) {
+				continue
+			}
+			path := filepath.Join(root, name)
+			fi, err := os.Lstat(path)
+			if err != nil || fi.Mode()&os.ModeSymlink != 0 || (byHost && !fi.Mode().IsRegular()) || (!byHost && !fi.IsDir()) {
+				continue
+			}
+			out = append(out, rules.Related{ID: "uninstall.derived-personal", Name: "应用关联数据", Category: "关联数据 · 可能含个人数据", Reason: "按完整 Bundle ID 的点分隔后缀匹配，可能包含个人配置和文档", Root: root, Path: path, Personal: true})
+		}
+	}
+	return out
+}
+
+func associationHasOtherOwner(stem, id string, owners map[string][]string) bool {
+	for other := range owners {
+		if other != id && len(other) > len(id) && (stem == other || strings.HasPrefix(stem, other+".")) {
+			return true
+		}
+	}
+	return false
+}
+
+func systemHelperExists(ctx context.Context, root, id string) bool {
+	if id == "" {
+		return false
+	}
+	for _, name := range boundedNames(root, 2000) {
+		if ctx.Err() != nil {
+			return false
+		}
+		if name != id+".plist" && !(strings.HasPrefix(name, id+".") && strings.HasSuffix(name, ".plist") && len(name) > len(id)+len("..plist")) {
+			continue
+		}
+		if fi, err := os.Lstat(filepath.Join(root, name)); err == nil && fi.Mode().IsRegular() {
+			return true
+		}
+	}
+	return false
+}
+
 func boundedNames(path string, limit int) []string {
 	if limit <= 0 {
 		return nil

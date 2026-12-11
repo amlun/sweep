@@ -8,6 +8,8 @@ import (
 )
 
 var browserCacheFixtures = []string{
+	"Library/Application Support/Arc/User Data/Default/Cache/Cache_Data",
+	"Library/Application Support/Vivaldi/Profile 1/Code Cache/js",
 	"Library/Caches/Firefox/Profiles/abc.default/cache2/entries",
 	"Library/Caches/Firefox/xyz.default/cache2/entries",
 	"Library/Application Support/Firefox/Profiles/abc.default/cache2/entries",
@@ -261,6 +263,10 @@ func TestExpandedBrowserCacheLeavesExcludePersonalData(t *testing.T) {
 		home := testDir(t)
 		paths := []string{
 			"Application Support/Google/Chrome/Default/GPUCache",
+			"Application Support/Arc/User Data/Default/Cache",
+			"Application Support/Arc/User Data/ShaderCache",
+			"Application Support/Vivaldi/Profile 1/Code Cache",
+			"Application Support/Vivaldi/ShaderCache",
 			"Application Support/Google/Chrome/ShaderCache",
 			"Application Support/Microsoft Edge/Profile 1/Code Cache",
 			"Caches/Microsoft Edge/Default/Cache",
@@ -272,7 +278,9 @@ func TestExpandedBrowserCacheLeavesExcludePersonalData(t *testing.T) {
 			writeFile(t, filepath.Join(home, "Library", path, "data_0"), "recent cache")
 		}
 		for _, name := range []string{"Cookies", "History", "Login Data", "Local Storage/db", "IndexedDB/db", "Service Worker/CacheStorage/data", "Service Worker/ScriptCache/data"} {
-			writeFile(t, filepath.Join(home, "Library/Application Support/Google/Chrome/Default", name), "personal")
+			for _, profile := range []string{"Google/Chrome/Default", "Arc/User Data/Default", "Vivaldi/Profile 1"} {
+				writeFile(t, filepath.Join(home, "Library/Application Support", profile, name), "personal")
+			}
 		}
 		r := Run(context.Background(), Options{Mode: mode, Home: home, Process: idleOwners, OpenFile: closedBrowserFiles}, nil)
 		if len(r.Entries) != len(paths) {

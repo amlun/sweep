@@ -23,7 +23,7 @@ func TestBuiltinPreservesSensitiveCachesAndPersonalDefaults(t *testing.T) {
 		}
 	}
 	items, err := set.Uninstall("/Users/demo", "com.example.editor")
-	if err != nil || len(items) != 11 {
+	if err != nil || len(items) != 14 {
 		t.Fatalf("unexpected uninstall rules: %+v %v", items, err)
 	}
 	for _, item := range items {
@@ -329,11 +329,14 @@ func TestRuleResolutionIsImmutableAndBounded(t *testing.T) {
 		t.Fatal(err)
 	}
 	items, err := set.Cleanup("/Users/demo", "deep", 30)
-	if err != nil || len(items) != 78 {
+	if err != nil || len(items) != 83 {
 		t.Fatalf("unexpected cleanup rules: %+v %v", items, err)
 	}
 	roots := map[string]bool{}
 	for _, item := range items {
+		if roots[item.Root] && (item.BrowserCache || strings.Contains(item.Root, "/Library/Application Support/")) {
+			t.Fatalf("duplicate cleanup scope: %s", item.Root)
+		}
 		roots[item.Root] = true
 	}
 	for _, path := range []string{"/Users/demo/.cache/go-build", "/Users/demo/Library/Caches/go-build", "/Users/demo/.cache/pip", "/Users/demo/Library/Caches/pip"} {
@@ -682,7 +685,7 @@ func TestProjectCachePacksCannotRemoveLiveUseGuards(t *testing.T) {
 }
 
 func TestScriptAndGroupContainerCapabilitiesRequireExactPersonalTargets(t *testing.T) {
-	for _, base := range []string{"application_scripts", "group_containers"} {
+	for _, base := range []string{"application_scripts", "group_containers", "file_provider", "webkit_content"} {
 		for _, path := range []string{"{bundle_id}", "group.{bundle_id}", "{bundle_id}/data", "shared"} {
 			for _, personal := range []bool{false, true} {
 				r := rule{ID: "test.related", Name: "关联文件", Kind: "uninstall", Modes: []string{"uninstall"}, Target: target{base, path}, Category: "个人数据", Reason: "精确关联", Personal: personal, BundleIDs: []string{"com.example.editor"}}
@@ -706,6 +709,7 @@ func TestDailyAppsUninstallAssociationsAreExactAndPersonal(t *testing.T) {
 	}
 	for _, app := range []struct{ id, path string }{
 		{"com.hnc.Discord", "discord"}, {"com.tinyspeck.slackmacgap", "Slack"},
+		{"company.thebrowser.Browser", "Arc"}, {"com.vivaldi.Vivaldi", "Vivaldi"}, {"md.obsidian", "obsidian"},
 		{"com.microsoft.teams2", "Microsoft/Teams"}, {"com.alibaba.DingTalkMac", "iDingTalk"},
 	} {
 		items, err := set.Uninstall("/Users/demo", app.id)

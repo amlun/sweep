@@ -56,6 +56,14 @@ func TestMoleAlignedCachesAreFoundWithoutScanningEditorState(t *testing.T) {
 			fixtures["Library/Application Support/"+app.path+"/"+leaf] = "durable"
 		}
 	}
+	for _, leaf := range []struct{ id, path string }{{"cache", "Cache/Cache_Data/index"}, {"code-cache", "Code Cache/js/index"}} {
+		fixtures["Library/Application Support/obsidian/"+leaf.path] = "app.obsidian." + leaf.id
+	}
+	for _, leaf := range []string{"Cookies", "Local Storage/db", "IndexedDB/db", "Service Worker/CacheStorage/data", "vault/note.md", "GPUCache/data"} {
+		fixtures["Library/Application Support/obsidian/"+leaf] = "durable"
+	}
+	fixtures["Library/Application Support/Microsoft/Teams/Application Cache/data"] = "app.teams.application-cache"
+	fixtures["Library/Application Support/Microsoft/Teams/tmp/data"] = "durable"
 	fixtures["Library/Application Support/Microsoft/Teams/logs/main.log"] = "app.teams.logs"
 	fixtures["Library/Application Support/iDingTalk/log/main.log"] = "app.dingtalk.log"
 	fixtures["Library/Application Support/iDingTalk/holmeslogs/main.log"] = "app.dingtalk.holmeslogs"

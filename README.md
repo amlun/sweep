@@ -33,7 +33,7 @@ Sweep 是一款开源的 macOS 清理与空间整理工具，用 Go 和 [mygo](h
 | | |
 | --- | --- |
 | **日常清理** | 常用应用缓存、Chrome / Safari / Edge / Brave / Firefox 缓存、日志和 Xcode 构建缓存。一般缓存和日志默认保留最近 7 天的内容。浏览器确认退出且缓存未被占用时，可整项清理已知缓存目录，不受该期限限制。Firefox 覆盖 `Library/Caches/Firefox/{Profiles/*,*}/cache2` 和 `Library/Application Support/Firefox/Profiles/*/cache2`。 |
-| **空间整理** | 开发工具缓存、VS Code、Cursor、CodeBuddy CN、Discord、Slack、Teams 和钉钉的可再生成缓存或日志、Xcode 构建产物、默认项目目录与已登记项目里的构建产物、按 Bundle ID 盘点应用归属不明的数据，以及下载和桌面中的旧安装包。安装包可在子目录中查找；ZIP 只有在内容完整且确认为应用或安装包时才会列出。 |
+| **空间整理** | 开发工具缓存、VS Code、Cursor、CodeBuddy CN、Discord、Slack、Teams、Obsidian 和钉钉的可再生成缓存或日志、Xcode 构建产物、默认项目目录与已登记项目里的构建产物、按 Bundle ID 盘点应用归属不明的数据，以及下载和桌面中的旧安装包。安装包可在子目录中查找；ZIP 只有在内容完整且确认为应用或安装包时才会列出。 |
 | **AI 与开发** | Codex、Claude Code、Gemini CLI、Cursor、Ollama、LM Studio、Hugging Face 等工具的数据。会话、模型、运行环境和项目产物分开列出，可清理项显示可选容量，筛选可切换“可清理”和“仅查看”。 |
 | **空间分析** | 目录列表与矩形图联动，一层层看清空间去了哪里；已经测过的目录不会重新扫描。另有“常见大占用”入口，点击后计量设备备份、模拟器、归档、容器数据、依赖缓存、系统日志及旧下载，不提供清理操作。 |
 | **状态监控** | CPU、内存、磁盘、网络、电池和最活跃的进程；只在页面可见时每 2 秒采样。 |
@@ -59,7 +59,7 @@ Sweep 是一款开源的 macOS 清理与空间整理工具，用 Go 和 [mygo](h
 - **AI 数据**需要逐项明确选择。只读或无法确认归属的数据交还给原工具管理，例如 Codex 会话、Ollama 模型和 Playwright 浏览器。
 - **项目产物**在扫描和移入前都会检查源码活动、Git 已跟踪内容和嵌套仓库。
 - **保护清单**里的路径，以及包含它们的父目录，在扫描和移入时都会保留。
-- **浏览器缓存**按精确缓存目录整项列出，索引和共享数据不拆分清理。保留 Cookie、历史、密码、Local Storage、IndexedDB 和 Service Worker 数据；进程或文件占用状态未知时保留缓存。
+- **浏览器缓存**覆盖 Chrome、Edge、Brave、Arc、Vivaldi、Firefox 和 Safari，按精确缓存目录整项列出，索引和共享数据不拆分清理。保留 Cookie、历史、密码、Local Storage、IndexedDB 和 Service Worker 数据；进程或文件占用状态未知时保留缓存。
 - **uv 缓存**由 uv 自己管理。Sweep 会保护 `~/.cache/uv` 和 `~/Library/Caches/uv`，请改用 [uv 官方缓存命令](https://docs.astral.sh/uv/concepts/cache/#cache-safety)。
 
 清理缓存或卸载应用前，请先退出相关应用。
@@ -149,7 +149,7 @@ website/             官网
 
 应用卸载按 Bundle ID 精确识别用户 Library 下的缓存、日志、偏好设置、恢复状态和支持文件等；个人数据默认保留，同标识多份应用的关联数据会保留。列表、缓存和卸载统一使用安装目录边界；应用发现最多深入 8 层、读取 10,000 个目录条目，不跟随符号链接。无法完整扫描安装目录或读取某个应用标识时，只允许处理选中的应用本体，保留关联文件。
 
-执行时再次检查归属，防止审阅期间新增应用副本后继续清理共享数据。系统应用、Sweep 自身和仍在运行的应用不执行卸载；用户 LaunchAgents 按完整 Bundle ID 或点分隔辅助项名称列出供审阅，不执行服务卸载命令；Application Scripts 和 Group Containers 只关联目录名等于 Bundle ID 的独立目录，默认不选，其他群组容器保留。只读检查 Homebrew Caskroom 的应用链接并提示已识别的 cask，不自动运行 brew 或厂商卸载器。系统服务、驱动和共享容器需要厂商卸载器处理。
+执行时再次检查归属，防止审阅期间新增应用副本后继续清理共享数据。系统应用、Sweep 自身和仍在运行的应用不执行卸载；用户 LaunchAgents 按完整 Bundle ID 或点分隔辅助项名称列出供审阅，不执行服务卸载命令；ByHost 偏好设置、Cookies、WebKit WebContent 及 FileProvider 数据也可审阅，默认不选；Application Scripts、Containers 和 FileProvider 支持完整 Bundle ID 加点分隔后缀，并排除其他已安装应用的归属。Group Containers 仍只关联完整 Bundle ID 的独立目录，团队前缀和共享群组容器保留。Arc、Vivaldi、Obsidian 支持目录按已知 Bundle ID 关联，个人数据默认不选。只读检查 Homebrew Caskroom 的应用链接并提示已识别的 cask，不自动运行 brew 或厂商卸载器。系统服务、驱动和共享容器需要厂商卸载器处理。
 
 应用索引保存在 `~/Library/Caches/Sweep/applications.json`，缓存只供展示，卸载前仍需读取真实文件并重新复核。
 
