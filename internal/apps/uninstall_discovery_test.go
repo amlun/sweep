@@ -54,7 +54,8 @@ func TestPrepareUserAssociationsHaveExactOwnershipAndDefaults(t *testing.T) {
 		if found != want {
 			t.Fatalf("%s: found=%v want=%v", relative, found, want)
 		}
-		if found && (target.Personal != personal || target.Selected == personal) {
+		wantSelected := !personal && relative == "LaunchAgents/"+app.BundleID+".plist"
+		if found && (target.Personal != personal || target.Selected != wantSelected) {
 			t.Fatalf("incorrect defaults: %+v", target)
 		}
 	}
@@ -204,6 +205,7 @@ func TestExecutePreservesLaunchAgentWhenHelperOwnerAppears(t *testing.T) {
 	if len(plan.Groups[0].Targets) != 2 {
 		t.Fatalf("missing helper: %+v", plan)
 	}
+	plan.Groups[0].Targets[1].Selected = true
 	fixtureApp(t, root, "Helper", app.BundleID+".helper")
 	out := Execute(context.Background(), plan, func(path string) error {
 		if path != app.Path {

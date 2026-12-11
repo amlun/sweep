@@ -155,6 +155,7 @@ var appSupportProfileCacheOwners = map[string][]string{
 // Browser data and caches often share a parent. Keep this capability limited
 // to known network/code cache layouts, never arbitrary Library or container data.
 var browserCacheOwners = map[string][]string{
+	"Application Support/Arc":                                             {"Arc", "Arc Helper"},
 	"Application Support/Arc/User Data":                                   {"Arc", "Arc Helper"},
 	"Application Support/Vivaldi":                                         {"Vivaldi", "Vivaldi Helper"},
 	"Caches/Google/Chrome":                                                {"Google Chrome", "Google Chrome Helper"},
@@ -174,6 +175,8 @@ var browserCacheOwners = map[string][]string{
 // itself is the cache leaf. Rules cannot supply leaf names or wildcards.
 func BrowserLeaves(root string) (profile, shared []string) {
 	switch {
+	case strings.HasSuffix(root, "/Application Support/Arc"):
+		return []string{"Code Cache", "GPUCache", "DawnCache", "GrShaderCache", "GraphiteDawnCache"}, []string{"ShaderCache", "GrShaderCache", "GraphiteDawnCache"}
 	case strings.HasSuffix(root, "/Firefox/Profiles"), strings.HasSuffix(root, "/Caches/Firefox"):
 		return []string{"cache2"}, nil
 	case strings.HasSuffix(root, "/NetworkCache"):

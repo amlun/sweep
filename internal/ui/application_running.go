@@ -9,9 +9,12 @@ import (
 )
 
 func (a *app) applicationRunningDot(c *native.Context, path string) {
-	if a.appRunning[path] {
-		native.Box(c).Size(7, 7).Shrink(0).Radius(3.5).Background(a.palette.green)
-	}
+	// Reserve the slot whether or not the app is running so names stay aligned.
+	native.Box(c).Size(7, 7).Shrink(0).Children(func() {
+		if a.appRunning[path] {
+			native.Box(c).Size(7, 7).Radius(3.5).Background(a.palette.green)
+		}
+	})
 }
 
 func (a *app) stopApplicationRunning() {
@@ -47,7 +50,7 @@ func (a *app) refreshApplicationRunning() {
 	epoch := a.appRunningEpoch
 	go func() {
 		defer cancel()
-		running := confirmedRunningApplications(ctx, paths, apps.RunningContext)
+		running := apps.RunningApplications(ctx, paths)
 		a.post(func() {
 			if epoch != a.appRunningEpoch {
 				return

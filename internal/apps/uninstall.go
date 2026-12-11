@@ -68,7 +68,7 @@ func prepareWithRules(ctx context.Context, home string, selected []scan.Entry, r
 	if err != nil {
 		return plan, err
 	}
-	owners, ownershipErr := installedOwners(ctx, roots)
+	owners, ownershipErr, _ := uninstallOwners(ctx, roots)
 	seen := make(map[string]bool)
 	for _, cached := range selected {
 		if ctx.Err() != nil {
@@ -116,7 +116,7 @@ func prepareWithRules(ctx context.Context, home string, selected []scan.Entry, r
 			group.Warnings = append(group.Warnings, "无法读取应用标识，仅处理应用本体")
 		} else if ownershipErr != nil {
 			group.Warnings = append(group.Warnings, "无法完整确认应用归属，保留关联文件："+ownershipErr.Error())
-		} else if len(owners[m.ID]) != 1 || owners[m.ID][0] != app.Path {
+		} else if len(owners[strings.ToLower(m.ID)]) != 1 || owners[strings.ToLower(m.ID)][0] != app.Path {
 			group.Warnings = append(group.Warnings, "发现相同标识的其他应用，保留关联文件")
 		} else {
 			related, err := set.Uninstall(home, m.ID)
@@ -154,7 +154,7 @@ func prepareWithRules(ctx context.Context, home string, selected []scan.Entry, r
 				if userProtected {
 					target.Category += " · 已保护"
 				}
-				group.Targets = append(group.Targets, Target{Entry: target, Selected: !rule.Personal && !userProtected, Personal: rule.Personal, Protected: userProtected})
+				group.Targets = append(group.Targets, Target{Entry: target, Selected: !rule.Personal && !userProtected && (rule.ID != "uninstall.launch-agent" || strings.EqualFold(filepath.Base(rule.Path), m.ID+".plist")), Personal: rule.Personal, Protected: userProtected})
 			}
 		}
 		if cask := homebrewCask(ctx, app.Path); cask != "" {
@@ -170,6 +170,50 @@ func prepareWithRules(ctx context.Context, home string, selected []scan.Entry, r
 		plan.Groups = append(plan.Groups, group)
 	}
 	return plan, nil
+}
+
+// Replaceable in package tests; Spotlight results are positive evidence, never
+// proof of global coverage. Keep paths to distinguish duplicate copies.
+var uninstallApplicationSearch = func(ctx context.Context) ([]string, error) {
+	return spotlightSearch(ctx, "kMDItemContentType == 'com.apple.application-bundle' && kMDItemCFBundleIdentifier != ''")
+}
+
+// The errors separately describe root enumeration and extra discovery. Review
+// may still offer optional associations when extra discovery fails; execution
+// preserves all related files on either error, including possible shared data.
+func uninstallOwners(ctx context.Context, roots []string) (map[string][]string, error, error) {
+	owners, err := installedOwners(ctx, roots)
+	if err != nil {
+		return owners, err, err
+	}
+	paths, searchErr := uninstallApplicationSearch(ctx)
+	seen := make(map[string]bool)
+	for _, copies := range owners {
+		for _, path := range copies {
+			seen[path] = true
+		}
+	}
+	for _, path := range paths {
+		if ctx.Err() != nil {
+			return owners, ctx.Err(), ctx.Err()
+		}
+		if !filepath.IsAbs(path) || filepath.Clean(path) != path || !strings.EqualFold(filepath.Ext(path), ".app") {
+			searchErr = errors.New("应用索引包含无效路径")
+			continue
+		}
+		if seen[path] {
+			continue
+		}
+		seen[path] = true
+		m, err := readMetadata(ctx, path)
+		if err != nil {
+			searchErr = err
+			continue
+		}
+		id := strings.ToLower(m.ID)
+		owners[id] = append(owners[id], path)
+	}
+	return owners, nil, searchErr
 }
 
 func installedOwners(ctx context.Context, roots []string) (map[string][]string, error) {
@@ -211,7 +255,7 @@ func installedOwners(ctx context.Context, roots []string) (map[string][]string, 
 			return nil, fmt.Errorf("%s：%w", paths[i], errs[i])
 		}
 		if id != "" {
-			owners[id] = append(owners[id], paths[i])
+			owners[strings.ToLower(id)] = append(owners[strings.ToLower(id)], paths[i])
 		}
 	}
 	return owners, nil
@@ -245,10 +289,10 @@ func Execute(ctx context.Context, plan Plan, trash func(string) error, running f
 		}
 	}
 	var owners map[string][]string
-	var ownershipErr error
+	var ownershipErr, discoveryErr error
 	if checkOwnership {
 		// A new installation may have appeared while the review was open.
-		owners, ownershipErr = installedOwners(ctx, plan.roots)
+		owners, ownershipErr, discoveryErr = uninstallOwners(ctx, plan.roots)
 	}
 	for _, group := range plan.Groups {
 		if err := ctx.Err(); err != nil {
@@ -283,7 +327,7 @@ func Execute(ctx context.Context, plan Plan, trash func(string) error, running f
 			continue
 		}
 		out.RemovedApps = append(out.RemovedApps, group.Application.Path)
-		shared := ownershipErr != nil || len(owners[group.BundleID]) != 1 || owners[group.BundleID][0] != group.Application.Path
+		shared := ownershipErr != nil || discoveryErr != nil || len(owners[strings.ToLower(group.BundleID)]) != 1 || owners[strings.ToLower(group.BundleID)][0] != group.Application.Path
 		warnedShared := false
 		for _, target := range group.Targets[1:] {
 			if !target.Selected || target.Protected {

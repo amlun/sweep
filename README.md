@@ -59,7 +59,7 @@ Sweep 是一款开源的 macOS 清理与空间整理工具，用 Go 和 [mygo](h
 - **AI 数据**需要逐项明确选择。只读或无法确认归属的数据交还给原工具管理，例如 Codex 会话、Ollama 模型和 Playwright 浏览器。
 - **项目产物**在扫描和移入前都会检查源码活动、Git 已跟踪内容和嵌套仓库。
 - **保护清单**里的路径，以及包含它们的父目录，在扫描和移入时都会保留。
-- **浏览器缓存**覆盖 Chrome、Edge、Brave、Arc、Vivaldi、Firefox 和 Safari，按精确缓存目录整项列出，索引和共享数据不拆分清理。保留 Cookie、历史、密码、Local Storage、IndexedDB 和 Service Worker 数据；进程或文件占用状态未知时保留缓存。
+- **浏览器缓存**覆盖 Chrome、Edge、Brave、Arc、Vivaldi、Firefox 和 Safari，按精确缓存目录整项列出，索引和共享数据不拆分清理。Arc 还覆盖支持目录直属及下一层目录中的固定可再生成缓存叶目录。保留 Cookie、历史、密码、Local Storage、IndexedDB 和 Service Worker 数据；进程或文件占用状态未知时保留缓存。
 - **uv 缓存**由 uv 自己管理。Sweep 会保护 `~/.cache/uv` 和 `~/Library/Caches/uv`，请改用 [uv 官方缓存命令](https://docs.astral.sh/uv/concepts/cache/#cache-safety)。
 
 清理缓存或卸载应用前，请先退出相关应用。
@@ -149,7 +149,7 @@ website/             官网
 
 应用卸载按 Bundle ID 精确识别用户 Library 下的缓存、日志、偏好设置、恢复状态和支持文件等；个人数据默认保留，同标识多份应用的关联数据会保留。列表、缓存和卸载统一使用安装目录边界；应用发现最多深入 8 层、读取 10,000 个目录条目，不跟随符号链接。无法完整扫描安装目录或读取某个应用标识时，只允许处理选中的应用本体，保留关联文件。
 
-执行时再次检查归属，防止审阅期间新增应用副本后继续清理共享数据。系统应用、Sweep 自身和仍在运行的应用不执行卸载；用户 LaunchAgents 按完整 Bundle ID 或点分隔辅助项名称列出供审阅，不执行服务卸载命令；ByHost 偏好设置、Cookies、WebKit WebContent 及 FileProvider 数据也可审阅，默认不选；Application Scripts、Containers 和 FileProvider 支持完整 Bundle ID 加点分隔后缀，并排除其他已安装应用的归属。Group Containers 仍只关联完整 Bundle ID 的独立目录，团队前缀和共享群组容器保留。Arc、Vivaldi、Obsidian 支持目录按已知 Bundle ID 关联，个人数据默认不选。只读检查 Homebrew Caskroom 的应用链接并提示已识别的 cask，不自动运行 brew 或厂商卸载器。系统服务、驱动和共享容器需要厂商卸载器处理。
+执行时再次检查归属，防止审阅期间新增应用副本后继续清理共享数据。归属合并安装目录及 Spotlight 在其他位置发现的应用，Bundle ID 忽略大小写；外部同标识副本也使关联文件保持共享。Spotlight 仅证明已发现的应用存在，不能证明全局覆盖完整。系统应用、Sweep 自身和仍在运行的应用不执行卸载；用户 LaunchAgents 按完整 Bundle ID 或点分隔辅助项名称列出供审阅，点分隔辅助项默认不选，执行时查询失败则保留关联文件，发现其他属主则保留对应项；不执行服务卸载命令；ByHost 偏好设置、Cookies、WebKit WebContent 及 FileProvider 数据也可审阅，默认不选；Application Scripts、Containers 和 FileProvider 支持完整 Bundle ID 加点分隔后缀，并排除其他已安装应用的归属。Group Containers 仍只关联完整 Bundle ID 的独立目录，团队前缀和共享群组容器保留。Arc、Vivaldi、Obsidian 支持目录按已知 Bundle ID 关联，个人数据默认不选。只读检查 Homebrew Caskroom 的应用链接并提示已识别的 cask，不自动运行 brew 或厂商卸载器。系统服务、驱动和共享容器需要厂商卸载器处理。
 
 应用索引保存在 `~/Library/Caches/Sweep/applications.json`，缓存只供展示，卸载前仍需读取真实文件并重新复核。
 

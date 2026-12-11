@@ -39,7 +39,7 @@
 - 开发缓存覆盖 Poetry、Ruff、Mypy、pyenv、Corepack 与 npm 原生预编译缓存；编辑器缓存只覆盖内置清单中的精确 Cache/CachedData/GPUCache 等路径，WebStorage 仅识别每个配置目录下的 `CacheStorage`，不扫描 Local Storage、IndexedDB 或其他配置数据。
 - 编辑器日志额外检查期限和占用。对应工具运行或状态未知时保留，Poetry 默认虚拟环境路径受保护。
 - 两页使用相同安全校验。备份识别需要内容证据。选择范围和筛选外已选项保持可见。
-- 浏览器缓存覆盖 Chrome、Edge、Brave、Arc、Vivaldi 的 `Library/Caches` 与 `Library/Application Support` 中已知配置缓存叶目录和共享 shader/component 缓存、Firefox `Library/Caches/Firefox/{Profiles/*,*}/cache2` 与 `Library/Application Support/Firefox/Profiles/*/cache2` 及 Safari 普通/沙盒 `WebKit/NetworkCache`。引擎固定根目录与叶目录白名单，规则不能扩大到整个配置或资源库。确认浏览器退出且文件占用状态已知并未占用后，按完整缓存叶目录列出，不受缓存天数限制；执行前重新检查。Cookie、历史、密码、Local Storage、IndexedDB、Service Worker 的 ScriptCache / CacheStorage 保留。
+- 浏览器缓存覆盖 Chrome、Edge、Brave、Arc、Vivaldi 的 `Library/Caches` 与 `Library/Application Support` 中已知配置缓存叶目录和共享 shader/component 缓存、Firefox `Library/Caches/Firefox/{Profiles/*,*}/cache2` 与 `Library/Application Support/Firefox/Profiles/*/cache2` 及 Safari 普通/沙盒 `WebKit/NetworkCache`。Arc 还覆盖支持目录直属和下一层中的固定可再生成缓存叶目录。引擎固定根目录与叶目录白名单，规则不能扩大到整个配置或资源库。确认浏览器退出且文件占用状态已知并未占用后，按完整缓存叶目录列出，不受缓存天数限制；执行前重新检查。Cookie、历史、密码、Local Storage、IndexedDB、Service Worker 的 ScriptCache / CacheStorage 保留。
 - 内置规则保护已知 uv 缓存，不直接删除其桶或条目；通用缓存规则也不能覆盖。npx 仅列出已验证元数据的完整旧执行环境，不拆分回收其内部片段，扫描与执行均检查属主和文件占用。Ruff、Parcel、SvelteKit 项目缓存由引擎验证缓存标记或实际依赖/配置证据，执行前重新读取。pytest 和 mypy 同样要求有效缓存标记；pytest 仅支持已知内置缓存布局，`d/` 插件数据、自定义键及未知文件使整项保留。
 - npx 还需精确匹配已知元数据键、已知版本且依赖一致的锁文件、固定根目录布局，并拒绝嵌套 Git 标记及祖先仓库已跟踪的内容；规则不得改为子目录或绕过占用检查。
 - 已知项目缓存的最小属主与文件占用检查由引擎强制执行。
@@ -50,7 +50,7 @@
 - 空间分析提供用户触发的“常见大占用”盘点，列出备份、模拟器、归档、容器数据、依赖缓存、系统日志及 90 天以上旧下载；不提供选择和清理。旧下载期限检查读取失败或预算耗尽时标为部分计量。目录可能重叠，不合计为可回收容量。
 - 空间整理按 Bundle ID 检查用户资源库 `Caches`、`Application Support`、`Containers`、`Logs` 中的应用归属，默认不选。安装目录与 Spotlight 只证明已发现的安装，Finder 探针不能证明全局索引完整；覆盖未知时 `Application Support` 和 `Containers` 中归属不明的数据只展示、不清理，并阻止通用规则绕过；`Caches` 和 `Logs` 仍按常规期限、进程及文件占用检查处理，不保护整个 Caches 根目录。Apple、共享命名空间和已知保护项不列为残留。枚举上限 20,000 个节点，耗尽时保护未完成范围，其他扫描继续。
 - 扩展项目产物类型要求明确的顶层 Git 忽略项和项目标记，vendor 还验证依赖安装元数据；执行前重新读取证据。
-- 应用管理有真实图标、版本、大小和持久展示缓存。卸载按 Bundle ID 审阅本体及关联文件，支持用户 LaunchAgents 精确及点分隔辅助项匹配（排除其他已安装应用标识），ByHost、Cookies、WebKit WebContent、Application Scripts / Containers / FileProvider 关联数据默认不选；后三者还允许完整 Bundle ID 加点分隔后缀，发现与执行均排除其他已安装应用归属。Group Containers 仅匹配完整 Bundle ID 目录，不匹配共享或团队前缀容器。Arc、Vivaldi 和 Obsidian 支持目录按已知 Bundle ID 关联。Homebrew 仅只读检查 Caskroom 应用链接并提示 cask，不执行 brew、launchctl 或厂商卸载器。个人数据默认保留，共享安装或归属无法确认时保留关联数据。
+- 应用管理有真实图标、版本、大小和持久展示缓存。卸载按 Bundle ID 审阅本体及关联文件，支持用户 LaunchAgents 精确及点分隔辅助项匹配（排除其他已安装应用标识）；辅助项默认不选，执行时额外发现失败则保留关联文件。归属合并安装目录与 Spotlight 发现的外部应用路径，标识忽略大小写，外部同标识副本视为共享；Spotlight 仅提供存在证据，ByHost、Cookies、WebKit WebContent、Application Scripts / Containers / FileProvider 关联数据默认不选；后三者还允许完整 Bundle ID 加点分隔后缀，发现与执行均排除其他已安装应用归属。Group Containers 仅匹配完整 Bundle ID 目录，不匹配共享或团队前缀容器。Arc、Vivaldi 和 Obsidian 支持目录按已知 Bundle ID 关联。Homebrew 仅只读检查 Caskroom 应用链接并提示 cask，不执行 brew、launchctl 或厂商卸载器。个人数据默认保留，共享安装或归属无法确认时保留关联数据。
 - 重复文件先按大小筛选；至少 1 MiB 的文件用头/中/尾各 4 KiB 样本排除不同内容，匹配后仍流式 SHA-256 校验，小文件保持单遍完整哈希。同一 inode 仅在完整哈希成功后去重，以保留硬链接别名失败回退，不重复计为可回收副本。保留副本在回收前再次完整校验。
 - 达到候选上限时明确标记结果不完整。大型、陈旧和重复文件扫描允许普通资料中名为 `Library` 的目录，但排除系统资源库、当前用户资源库和 `.app` 包。
 - 空间分析一次遍历形成有界层级快照，正常钻取和返回不重扫；刷新重建分析范围。过期标记随测量快照保存，重新选择原目录、取消或失败后恢复旧结果时仍保留，仅采用新测量后清除。虚拟目录列表与原生矩形图联动，区分逻辑大小、分配块、部分可读及索引明细未保留状态。
@@ -84,7 +84,7 @@
 
 ## UI 与状态监控约定
 
-- 应用管理列表及卸载审阅标题仅以绿色小圆点表示已确认运行的应用，不附状态文字、图例或提示。进入页面、索引载入、扫描完成及准备审阅时后台刷新，取消旧任务并以代次隔离过期结果；未运行或状态未知时隐藏，不持续轮询。执行时仍独立检查运行状态。
+- 应用管理列表及卸载审阅标题仅以绿色小圆点表示已确认运行的应用，不附状态文字、图例或提示。进入页面、索引载入、扫描完成及准备审阅时后台刷新，取消旧任务并以代次隔离过期结果；刷新开始时隐藏旧状态，未运行或状态未知时隐藏；一轮刷新共用一次进程快照，圆点保留固定宽度，不持续轮询。执行时仍独立检查运行状态。
 
 - 保持现有扁平层级、低饱和语义色、细边框和克制圆角；主操作使用与品牌标志一致的绿色（深色模式 `#30D158`，浅色模式使用更深的绿色以保证文字对比度）。局部调整沿用现有布局，避免重复卡片和持续装饰动画。
 - AI 与开发的结果页沿用清理页的扁平列表：顶部容量摘要与搜索、下方紧凑筛选，使用细分隔线和无底板行图标，目录钻取与详情仍共用一个虚拟列表；展开目录信息时一次性滚动到信息起点，后续条目顺排在信息下方，不持续锁定滚动。

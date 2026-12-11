@@ -1,8 +1,9 @@
 {
   "schemaVersion": 1,
-  "version": "2026.12.11.2",
+  "version": "2026.12.11.3",
   "rules": [
     {"id":"browser.arc-support","name":"Arc 缓存","kind":"cleanup","modes":["smart","deep"],"target":{"base":"browser_cache","path":"Application Support/Arc/User Data"},"category":"应用缓存","reason":"浏览器可重新生成的缓存","processes":["Arc","Arc Helper"],"idleFile":true},
+    {"id":"browser.arc-direct","name":"Arc 缓存","kind":"cleanup","modes":["smart","deep"],"target":{"base":"browser_cache","path":"Application Support/Arc"},"category":"应用缓存","reason":"浏览器可重新生成的缓存","processes":["Arc","Arc Helper"],"idleFile":true},
     {"id":"browser.vivaldi-support","name":"Vivaldi 缓存","kind":"cleanup","modes":["smart","deep"],"target":{"base":"browser_cache","path":"Application Support/Vivaldi"},"category":"应用缓存","reason":"浏览器可重新生成的缓存","processes":["Vivaldi","Vivaldi Helper"],"idleFile":true},
     {"id":"app.obsidian.cache","name":"Obsidian 缓存","kind":"cleanup","modes":["deep"],"target":{"base":"app_support_cache","path":"obsidian/Cache"},"category":"应用缓存","reason":"可再生成的应用缓存，清理后首次使用可能较慢","minAgeDays":7,"processes":["Obsidian","Electron"]},
     {"id":"app.obsidian.code-cache","name":"Obsidian 缓存","kind":"cleanup","modes":["deep"],"target":{"base":"app_support_cache","path":"obsidian/Code Cache"},"category":"应用缓存","reason":"可再生成的应用缓存，清理后首次使用可能较慢","minAgeDays":7,"processes":["Obsidian","Electron"]},

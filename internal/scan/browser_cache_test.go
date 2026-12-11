@@ -9,6 +9,7 @@ import (
 
 var browserCacheFixtures = []string{
 	"Library/Application Support/Arc/User Data/Default/Cache/Cache_Data",
+	"Library/Application Support/Arc/Profile 1/Code Cache/js",
 	"Library/Application Support/Vivaldi/Profile 1/Code Cache/js",
 	"Library/Caches/Firefox/Profiles/abc.default/cache2/entries",
 	"Library/Caches/Firefox/xyz.default/cache2/entries",
@@ -265,6 +266,14 @@ func TestExpandedBrowserCacheLeavesExcludePersonalData(t *testing.T) {
 			"Application Support/Google/Chrome/Default/GPUCache",
 			"Application Support/Arc/User Data/Default/Cache",
 			"Application Support/Arc/User Data/ShaderCache",
+			"Application Support/Arc/Profile 1/Code Cache",
+			"Application Support/Arc/Profile 1/GPUCache",
+			"Application Support/Arc/Profile 1/DawnCache",
+			"Application Support/Arc/Profile 1/GrShaderCache",
+			"Application Support/Arc/Profile 1/GraphiteDawnCache",
+			"Application Support/Arc/ShaderCache",
+			"Application Support/Arc/GrShaderCache",
+			"Application Support/Arc/GraphiteDawnCache",
 			"Application Support/Vivaldi/Profile 1/Code Cache",
 			"Application Support/Vivaldi/ShaderCache",
 			"Application Support/Google/Chrome/ShaderCache",
@@ -278,7 +287,7 @@ func TestExpandedBrowserCacheLeavesExcludePersonalData(t *testing.T) {
 			writeFile(t, filepath.Join(home, "Library", path, "data_0"), "recent cache")
 		}
 		for _, name := range []string{"Cookies", "History", "Login Data", "Local Storage/db", "IndexedDB/db", "Service Worker/CacheStorage/data", "Service Worker/ScriptCache/data"} {
-			for _, profile := range []string{"Google/Chrome/Default", "Arc/User Data/Default", "Vivaldi/Profile 1"} {
+			for _, profile := range []string{"Google/Chrome/Default", "Arc/User Data/Default", "Arc/Profile 1", "Vivaldi/Profile 1"} {
 				writeFile(t, filepath.Join(home, "Library/Application Support", profile, name), "personal")
 			}
 		}

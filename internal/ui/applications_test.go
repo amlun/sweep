@@ -34,6 +34,22 @@ func TestApplicationCacheAndUninstallReview(t *testing.T) {
 			if !v.HasText("缓存于 11-12 10:30") || !v.HasText("刷新列表") || !v.HasText("卸载…") {
 				t.Fatal("missing cached application actions")
 			}
+			assertStableName := func() {
+				t.Helper()
+				runningRect, ok := v.Find("编辑器")
+				if !ok {
+					t.Fatal("application name missing")
+				}
+				a.appRunning = nil
+				v.Frame()
+				idleRect, ok := v.Find("编辑器")
+				if !ok || idleRect.X != runningRect.X {
+					t.Fatal("running dot shifts application name")
+				}
+				a.appRunning = map[string]bool{d.result.Entries[0].Path: true}
+				v.Frame()
+			}
+			assertStableName()
 			if err := v.Click("全选"); err != nil {
 				t.Fatal(err)
 			}
@@ -47,6 +63,7 @@ func TestApplicationCacheAndUninstallReview(t *testing.T) {
 				{Entry: scan.Entry{Path: "/Users/demo/Library/Application Support/com.example.editor", Category: "支持文件 · 可能含个人数据", Size: 8000000}, Personal: true},
 			}}}}, rows: []uninstallRow{{group: 0, heading: true}, {group: 0, target: 0}, {group: 0, target: 1}, {group: 0, target: 2}}}
 			v.Frame()
+			assertStableName()
 			if r, ok := v.Find("个人数据，默认保留"); !ok || r.W <= 0 || r.H <= 0 || r.Y+r.H > 680 {
 				t.Fatal("personal-data retention reason is not visible")
 			}

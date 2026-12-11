@@ -71,7 +71,9 @@ func userPersonalAssociations(ctx context.Context, home, id string, owners map[s
 }
 
 func associationHasOtherOwner(stem, id string, owners map[string][]string) bool {
+	stem, id = strings.ToLower(stem), strings.ToLower(id)
 	for other := range owners {
+		other = strings.ToLower(other)
 		if other != id && len(other) > len(id) && (stem == other || strings.HasPrefix(stem, other+".")) {
 			return true
 		}
@@ -161,13 +163,15 @@ func caskForApp(ctx context.Context, app string, roots []string) string {
 }
 
 func launchAgentHasOtherOwner(name, id string, owners map[string][]string) bool {
-	stem, ok := strings.CutSuffix(name, ".plist")
+	id = strings.ToLower(id)
+	stem, ok := strings.CutSuffix(strings.ToLower(name), ".plist")
 	if !ok || stem == "" || stem == id {
 		return false
 	}
 	// Omit helpers only when a more specific installed bundle id owns the stem.
 	// A shorter prefix such as com.vendor must not steal com.vendor.app.plist.
 	for other := range owners {
+		other = strings.ToLower(other)
 		if other == id || len(other) <= len(id) {
 			continue
 		}
