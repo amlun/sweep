@@ -102,7 +102,16 @@ func (a *app) startupList(c *native.Context, d *pageData) {
 		}
 		e := d.result.Entries[row.entry]
 		native.Row(c).FillWidth().MinHeight(68).Padding(11, 14).Gap(12).AlignItems(native.Center).BorderWidth(0, 0, 1, 0).BorderColor(p.border).Children(func() {
-			a.icon(c, "launch", 21, p.categoryColor(e.Category))
+			item := a.startupItems[e.Path]
+			if item.AppPath != "" {
+				if bitmap := a.cachedFileIcon("startup:"+item.AppPath, item.AppPath); bitmap != nil {
+					native.Image(c, bitmap).Size(24, 24).Shrink(0)
+				} else {
+					a.icon(c, "launch", 21, p.categoryColor(e.Category))
+				}
+			} else {
+				a.icon(c, "launch", 21, p.categoryColor(e.Category))
+			}
 			native.Column(c).Grow(1).MinWidth(0).Gap(5).Children(func() {
 				native.Text(c, e.Name).FillWidth().FontSize(13).Bold().MaxLines(1).Tooltip(e.Name)
 				native.Text(c, displayPath(e.Path, a.home)).FillWidth().FontSize(11).TextColor(p.muted).MaxLines(1).TruncateMiddle().Tooltip(e.Path)
@@ -110,6 +119,12 @@ func (a *app) startupList(c *native.Context, d *pageData) {
 					native.Text(c, e.Note).FillWidth().FontSize(11).TextColor(p.muted).MaxLines(2).Tooltip(e.Note)
 				}
 			})
+			if item.Known {
+				on := item.Enabled
+				if native.Switch(c.Key("startup-switch-"+e.Path), &on).Label("启用 " + e.Name).Disabled(!item.Mutable || a.startupPending || a.busy || a.choosingDirectory).Changed() {
+					a.toggleStartup(e.Path, on)
+				}
+			}
 			if native.Button(c.Key("reveal-"+e.Path), "显示").FontSize(11).Border(0, native.Transparent).Background(native.Transparent).Tooltip("在 Finder 中显示").Disabled(a.busy).Clicked() {
 				mygo.Shell.ShowItemInFolder(e.Path)
 			}

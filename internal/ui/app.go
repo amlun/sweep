@@ -16,6 +16,7 @@ import (
 	"github.com/amlun/sweep/internal/rules"
 	"github.com/amlun/sweep/internal/scan"
 	"github.com/amlun/sweep/internal/settings"
+	"github.com/amlun/sweep/internal/startup"
 	"github.com/amlun/sweep/internal/system"
 	"github.com/egoist/mygo"
 	native "github.com/egoist/mygo/ui"
@@ -78,6 +79,10 @@ func (d *pageData) needsRescan() bool {
 }
 
 type app struct {
+	startupItems      map[string]startup.Item
+	startupStop       context.CancelFunc
+	startupEpoch      uint64
+	startupPending    bool
 	win               *mygo.Window
 	home, configPath  string
 	config            settings.Config
@@ -191,6 +196,7 @@ func Run() error {
 		a.win.OnClose(func(*mygo.CloseEvent) {
 			a.stopApplicationRunning()
 			a.stopSoftwareUpdates()
+			a.stopStartup()
 			a.stopMonitor()
 			if a.cancel != nil {
 				a.cancel()
@@ -210,6 +216,7 @@ func Run() error {
 	mygo.App.OnBeforeQuit(func(*mygo.QuitEvent) {
 		a.stopApplicationRunning()
 		a.stopSoftwareUpdates()
+		a.stopStartup()
 		a.stopMonitor()
 		if a.cancel != nil {
 			a.cancel()
@@ -264,10 +271,14 @@ func (a *app) navigate(p page) {
 }
 
 func (a *app) start(p page) {
-	if a.busy || a.choosingDirectory || a.ruleLoading || p == page(scan.Applications) && a.appLoading {
+	if a.startupPending || a.busy || a.choosingDirectory || a.ruleLoading || p == page(scan.Applications) && a.appLoading {
 		return
 	}
 	a.page = p
+	if p == page(scan.Startup) {
+		a.stopStartup()
+		a.startupItems = nil
+	}
 	a.syncMonitor()
 	data := a.pages[p]
 	a.busy = true
@@ -325,6 +336,9 @@ func (a *app) start(p page) {
 			data.count = 0
 			data.bytes = 0
 			data.filter()
+			if p == page(scan.Startup) {
+				a.refreshStartup()
+			}
 			a.busy = false
 			a.cancel = nil
 			a.message = fmt.Sprintf("扫描用时 %.1f 秒 · 检查 %d 个文件", result.Duration.Seconds(), result.Visited)

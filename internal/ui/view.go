@@ -212,7 +212,7 @@ func initialDescription(p page) string {
 	case page(scan.Applications):
 		return "查看本机应用，卸载时可一并整理关联文件"
 	case page(scan.Startup):
-		return "查看启动配置，前往系统设置管理登录项"
+		return "管理启动配置，系统项请前往系统设置"
 	case page(scan.Duplicates):
 		return "查找内容相同的文件，每组保留一份"
 	case page(scan.Space):

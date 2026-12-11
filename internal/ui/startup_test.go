@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/amlun/sweep/internal/scan"
+	"github.com/amlun/sweep/internal/startup"
 	"github.com/amlun/sweep/internal/system"
 	native "github.com/egoist/mygo/ui"
 )
@@ -32,6 +33,10 @@ func startupFixture() (*app, *pageData) {
 	}
 	d.selected = make([]bool, len(d.result.Entries))
 	d.filter()
+	a.startupItems = make(map[string]startup.Item)
+	for _, e := range d.result.Entries {
+		a.startupItems[e.Path] = startup.Item{Label: strings.TrimSuffix(e.Name, ".plist"), Known: true, Enabled: true, Mutable: filepath.Dir(e.Path) == filepath.Join(a.home, "Library/LaunchAgents")}
+	}
 	return a, d
 }
 
@@ -101,7 +106,7 @@ func TestDesignSnapshotsStartup(t *testing.T) {
 					v.Frame()
 					labels := []string{"用户启动项", "系统启动项", "系统守护进程", "2 项", "1 项", "显示", "管理登录项…", "定时备份"}
 					for _, e := range d.result.Entries {
-						labels = append(labels, e.Name, displayPath(e.Path, a.home))
+						labels = append(labels, e.Name, displayPath(e.Path, a.home), "启用 "+e.Name)
 					}
 					for _, label := range labels {
 						r, ok := v.Find(label)
@@ -164,5 +169,41 @@ func TestDesignSnapshotsStartup(t *testing.T) {
 				})
 			}
 		}
+	}
+}
+
+func TestStartupUnknownStateHidesSwitch(t *testing.T) {
+	a, d := startupFixture()
+	a.startupItems = nil
+	v := native.NewTester(a.view, 960, 680)
+	for _, e := range d.result.Entries {
+		if _, ok := v.Find("启用 " + e.Name); ok {
+			t.Fatal("unknown state shows switch")
+		}
+	}
+	if !v.HasText("显示") || !v.HasText("管理登录项…") {
+		t.Fatal("missing actions")
+	}
+}
+
+func TestStartupSystemSwitchUnavailable(t *testing.T) {
+	a, d := startupFixture()
+	v := native.NewTester(a.view, 960, 680)
+	v.Frame()
+	user := "启用 com.example.alpha.plist"
+	system := "启用 com.example.helper.plist"
+	if !v.HasText(user) || !v.HasText(system) {
+		t.Fatal("missing switches")
+	}
+	if err := v.Click(system); err == nil {
+		if a.startupPending {
+			t.Fatal("system switch started a mutation")
+		}
+	}
+	if a.startupItems[d.result.Entries[2].Path].Mutable {
+		t.Fatal("system agent marked mutable")
+	}
+	if !a.startupItems[d.result.Entries[3].Path].Mutable {
+		t.Fatal("user agent not mutable")
 	}
 }
