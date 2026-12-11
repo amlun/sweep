@@ -19,7 +19,7 @@ func TestTrashConfirmationIsExplicitAndDefaultsToCancel(t *testing.T) {
 		if options.DefaultButton != 0 || options.CancelButton != 0 || options.Buttons[0] != "取消" || options.Buttons[1] != "永久删除" || len(options.DestructiveButtons) != 1 || options.DestructiveButtons[0] != 1 {
 			t.Fatal("unsafe confirmation defaults")
 		}
-		if !strings.Contains(options.Detail, "无法从废纸篓恢复") || !strings.Contains(options.Detail, entries[0].Path) || !strings.Contains(options.Message, "1 项") {
+		if !strings.Contains(options.Detail, "无法从废纸篓恢复") || (len(options.Items) != 1 || options.Items[0].path != entries[0].Path) || !strings.Contains(options.Message, "1 项") {
 			t.Fatal("missing deletion disclosure", options)
 		}
 		if all && !strings.Contains(options.Message, "本次扫描的全部") {

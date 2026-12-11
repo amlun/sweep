@@ -45,6 +45,7 @@ func (a *app) view(c *native.Context) {
 			})
 		})
 	})
+	a.confirmationView(c)
 }
 
 func (a *app) sidebar(c *native.Context) {

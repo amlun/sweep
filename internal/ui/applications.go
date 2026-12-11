@@ -266,27 +266,12 @@ func (a *app) uninstallView(c *native.Context) {
 }
 
 func (a *app) confirmUninstall() {
-	if a.busy || a.choosingDirectory || a.uninstall == nil {
+	if a.busy || a.choosingDirectory || a.configProblem != "" || a.uninstall == nil {
 		return
 	}
-	plan := a.uninstall.plan // Disabled review controls keep the backing slices immutable until completion.
-	a.busy = true
-	a.progress = scan.Progress{Phase: "等待卸载确认"}
-	ctx, cancel := context.WithCancel(context.Background())
-	a.cancel = cancel
-	go func() {
-		defer cancel()
-		answer, err := mygo.Dialog.Message(mygo.MessageOptions{Parent: a.win, Type: mygo.MessageWarning, Title: "确认卸载", Message: fmt.Sprintf("卸载 %d 个应用及勾选的关联文件？", len(plan.Groups)), Detail: "请先退出这些应用。所有选中项将移入废纸篓，可在 Finder 中恢复。需要厂商卸载器的服务、驱动和共享数据不会自动移除。", Buttons: []string{"取消", "卸载"}, DefaultButton: 0, CancelButton: 0, DestructiveButtons: []int{1}})
-		if err != nil || answer.Button != 1 || ctx.Err() != nil {
-			a.post(func() {
-				a.busy = false
-				a.cancel = nil
-				if err != nil {
-					a.message = err.Error()
-				}
-			})
-			return
-		}
+	plan := snapshotUninstallPlan(a.uninstall.plan)
+	options := uninstallConfirmation(plan)
+	a.openConfirmation(options, "等待卸载确认", func(ctx context.Context) {
 		a.post(func() { a.progress = scan.Progress{Phase: "正在卸载应用"} })
 		var movedPaths []string
 		outcome := apps.Execute(ctx, plan, func(path string) error {
@@ -332,7 +317,7 @@ func (a *app) confirmUninstall() {
 				})
 			}()
 		})
-	}()
+	})
 }
 
 func cacheLabel(d *pageData) string {

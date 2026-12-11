@@ -84,6 +84,9 @@ type app struct {
 	pages             map[page]*pageData
 	busy              bool
 	choosingDirectory bool
+	confirmation      *confirmationPanel
+	// recycleItems is an execution boundary for synthetic confirmation tests.
+	recycleItems func(context.Context, []scan.Entry) scan.RecycleReport
 	// directoryDialog is nil in the app; tests can hold the native picker open.
 	directoryDialog  func(mygo.OpenDialogOptions, func([]string, error))
 	cancel           context.CancelFunc
@@ -469,33 +472,22 @@ func (a *app) recycle() {
 		return
 	}
 	options := recycleConfirmation(entries)
-	options.Parent = a.win
-	a.busy = true
-	a.progress = scan.Progress{Phase: "等待清理确认"}
-	ctx, cancel := context.WithCancel(context.Background())
-	a.cancel = cancel
-	go func() {
-		defer cancel()
-		answer, err := mygo.Dialog.Message(options)
-		if err != nil || answer.Button != 1 || ctx.Err() != nil {
-			a.post(func() {
-				a.busy = false
-				a.cancel = nil
-				if err != nil {
-					a.message = err.Error()
-				}
-			})
-			return
-		}
+	a.openConfirmation(options, "等待清理确认", func(ctx context.Context) {
 		a.post(func() { a.progress = scan.Progress{Phase: "移入废纸篓"} })
-		report := scan.Recycle(ctx, entries, mygo.Shell.TrashItem)
+		recycle := a.recycleItems
+		if recycle == nil {
+			recycle = func(ctx context.Context, items []scan.Entry) scan.RecycleReport {
+				return scan.Recycle(ctx, items, mygo.Shell.TrashItem)
+			}
+		}
+		report := recycle(ctx, entries)
 		a.post(func() {
 			a.busy = false
 			a.cancel = nil
-			a.recycled(d, report)
+			a.recycledSelection(d, report, entries)
 			a.refreshDisk()
 		})
-	}()
+	})
 }
 
 // recycled refreshes the page in place: moved entries disappear, and the rest
@@ -508,6 +500,10 @@ func (a *app) recycled(d *pageData, report scan.RecycleReport) {
 			reviewed = append(reviewed, d.result.Entries[i])
 		}
 	}
+	a.recycledSelection(d, report, reviewed)
+}
+
+func (a *app) recycledSelection(d *pageData, report scan.RecycleReport, reviewed []scan.Entry) {
 	a.operation = newOperationReview(a.page, "清理结果", "已回收", operationTargets(reviewed), report.Removed, report.Failed, report.Canceled)
 	d.dropEntries(report.Removed)
 	for id, data := range a.pages {
