@@ -10,6 +10,15 @@ import (
 	"testing"
 )
 
+func tempDir(t *testing.T) string {
+	t.Helper()
+	dir, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	return dir
+}
+
 func fixture(t *testing.T, home, name, body string) string {
 	t.Helper()
 	p := filepath.Join(home, "Library/LaunchAgents", name+".plist")
@@ -22,7 +31,7 @@ func fixture(t *testing.T, home, name, body string) string {
 	return p
 }
 func TestResolution(t *testing.T) {
-	home := t.TempDir()
+	home := tempDir(t)
 	app := filepath.Join(home, "Editor.app")
 	exe := filepath.Join(app, "Contents/MacOS/editor")
 	if err := os.MkdirAll(filepath.Dir(exe), 0700); err != nil {
@@ -59,7 +68,7 @@ func TestResolution(t *testing.T) {
 	}
 }
 func TestSafetyAndPlist(t *testing.T) {
-	home := t.TempDir()
+	home := tempDir(t)
 	p := fixture(t, home, "com.example.job", `<key>Label</key><string>com.example.real</string><key>RunAtLoad</key><false/>`)
 	c, user, err := read(context.Background(), home, p)
 	if err != nil || !user || c.Label != "com.example.real" {
@@ -77,7 +86,7 @@ func TestSafetyAndPlist(t *testing.T) {
 	if _, err := Validate(home, link); err == nil {
 		t.Fatal("accepted symlink")
 	}
-	redirected := t.TempDir()
+	redirected := tempDir(t)
 	if err := os.MkdirAll(filepath.Join(redirected, "Library"), 0700); err != nil {
 		t.Fatal(err)
 	}
@@ -100,7 +109,7 @@ func TestSafetyAndPlist(t *testing.T) {
 	}
 }
 func TestOverridesAndToggle(t *testing.T) {
-	home := t.TempDir()
+	home := tempDir(t)
 	p := fixture(t, home, "com.example.job", `<key>Label</key><string>com.example.job</string><key>Disabled</key><true/>`)
 	old := launchctl
 	t.Cleanup(func() { launchctl = old })
@@ -214,7 +223,7 @@ func TestParseDisabled(t *testing.T) {
 }
 
 func TestInspectDomainOutput(t *testing.T) {
-	home := t.TempDir()
+	home := tempDir(t)
 	p := fixture(t, home, "com.example.job", `<key>Disabled</key><true/>`)
 	old := launchctl
 	t.Cleanup(func() { launchctl = old })
@@ -242,7 +251,7 @@ func TestInspectDomainOutput(t *testing.T) {
 }
 
 func TestSetRefusesNonUserAgents(t *testing.T) {
-	home := t.TempDir()
+	home := tempDir(t)
 	old := launchctl
 	t.Cleanup(func() { launchctl = old })
 	launchctl = func(context.Context, ...string) ([]byte, error) {
