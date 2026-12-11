@@ -58,6 +58,9 @@ func (a *app) loadApplicationIndex() {
 			d.scannedAt = at
 			d.selected = make([]bool, len(entries))
 			d.filter()
+			if a.page == page(scan.Applications) {
+				a.refreshApplicationRunning()
+			}
 		})
 	}()
 }
@@ -174,6 +177,7 @@ func (a *app) prepareUninstall() {
 				}
 			}
 			a.uninstall = state
+			a.refreshApplicationRunning()
 			a.message = ""
 		})
 	}()
@@ -191,6 +195,7 @@ func (a *app) uninstallView(c *native.Context) {
 			}
 		} else if native.Button(c, "返回").Disabled(a.busy).Clicked() {
 			a.uninstall = nil
+			a.refreshApplicationRunning()
 		}
 	})
 	native.Text(c, "关联文件将一并移入废纸篓；个人数据默认保留。").FontSize(12).TextColor(p.muted)
@@ -204,6 +209,7 @@ func (a *app) uninstallView(c *native.Context) {
 			native.Column(c).FillWidth().Padding(16).Gap(8).Background(p.soft).Children(func() {
 				native.Row(c).FillWidth().Gap(10).AlignItems(native.Center).Children(func() {
 					a.applicationIcon(c, g.Application)
+					a.applicationRunningDot(c, g.Application.Path)
 					native.Text(c, g.Application.Name).Grow(1).MinWidth(0).FontSize(14).Bold().MaxLines(2)
 				})
 				if len(g.Warnings) > 0 {
@@ -301,6 +307,7 @@ func (a *app) confirmUninstall() {
 			a.markPagesStale(page(scan.Applications))
 			a.uninstall = nil
 			a.cancel = nil
+			a.refreshApplicationRunning()
 			message := cleanupOutcome(fmt.Sprintf("已卸载 %d 个应用 · 已移入废纸篓 %s", len(outcome.RemovedApps), system.Bytes(outcome.Bytes)), outcome.Failed, outcome.Canceled)
 			if len(outcome.Failed) > 0 {
 				message += "：" + outcome.Failed[0]

@@ -54,6 +54,7 @@ func (a *app) resultList(c *native.Context, d *pageData) {
 			}
 			if a.page == page(scan.Applications) {
 				a.applicationIcon(c, e)
+				a.applicationRunningDot(c, e.Path)
 			} else {
 				a.icon(c, symbol, 21, p.categoryColor(e.Category))
 			}

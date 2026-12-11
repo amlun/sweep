@@ -23,6 +23,7 @@ func TestApplicationCacheAndUninstallReview(t *testing.T) {
 			d.scanned, d.cached = true, true
 			d.scannedAt = time.Date(2026, 11, 12, 10, 30, 0, 0, time.Local)
 			d.result.Entries = []scan.Entry{{Path: "/Applications/Editor.app", Name: "编辑器", BundleID: "com.example.editor", Version: "1.2.3", Size: 123000000, Removable: true, Directory: true, Category: "应用程序"}}
+			a.appRunning = map[string]bool{d.result.Entries[0].Path: true}
 			d.selected = make([]bool, 1)
 			d.query = "编辑器"
 			d.filter()

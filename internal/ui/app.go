@@ -99,6 +99,9 @@ type app struct {
 	appCachePath     string
 	appLoading       bool
 	appChanged       bool
+	appRunning       map[string]bool
+	appRunningEpoch  uint64
+	appRunningStop   context.CancelFunc
 	iconCache        map[string]*appIcon
 	iconQueue        chan iconJob
 	iconClock        uint64
@@ -182,6 +185,7 @@ func Run() error {
 		a.iconStop = stopIcons
 		go a.loadIcons(iconContext)
 		a.win.OnClose(func(*mygo.CloseEvent) {
+			a.stopApplicationRunning()
 			a.stopSoftwareUpdates()
 			a.stopMonitor()
 			if a.cancel != nil {
@@ -200,6 +204,7 @@ func Run() error {
 		a.startSoftwareUpdates()
 	})
 	mygo.App.OnBeforeQuit(func(*mygo.QuitEvent) {
+		a.stopApplicationRunning()
 		a.stopSoftwareUpdates()
 		a.stopMonitor()
 		if a.cancel != nil {
@@ -242,6 +247,11 @@ func (a *app) navigate(p page) {
 		return
 	}
 	a.page = p
+	if p == page(scan.Applications) {
+		a.refreshApplicationRunning()
+	} else {
+		a.stopApplicationRunning()
+	}
 	if a.operation != nil {
 		a.operation.open = false
 	}
@@ -315,6 +325,7 @@ func (a *app) start(p page) {
 			a.cancel = nil
 			a.message = fmt.Sprintf("扫描用时 %.1f 秒 · 检查 %d 个文件", result.Duration.Seconds(), result.Visited)
 			if p == page(scan.Applications) {
+				a.refreshApplicationRunning()
 				a.appChanged = false
 				if cacheErr != nil {
 					a.message += " · 缓存保存失败：" + cacheErr.Error()
