@@ -97,13 +97,28 @@ var bases = map[string]capability{
 	"http_storage":         {"Library/HTTPStorages", false, true, false},
 	"application_support":  {"Library/Application Support", false, true, true},
 	"containers":           {"Library/Containers", false, true, true},
+	"application_scripts":  {"Library/Application Scripts", false, true, true},
+	"group_containers":     {"Library/Group Containers", false, true, true},
 	"webkit":               {"Library/WebKit", false, true, true},
 	"project_roots":        {"", true, false, false},
 }
 
 // Application Support contains settings, sessions and extension data alongside
-// caches. Only these exact editor-owned cache leaves may enter cleanup rules.
+// caches. Only these exact application-owned cache leaves may enter cleanup rules.
 var appSupportCacheOwners = map[string][]string{
+	"discord/Cache":              {"Discord", "Electron"},
+	"discord/Code Cache":         {"Discord", "Electron"},
+	"discord/GPUCache":           {"Discord", "Electron"},
+	"Slack/Cache":                {"Slack", "Electron"},
+	"Slack/Code Cache":           {"Slack", "Electron"},
+	"Slack/GPUCache":             {"Slack", "Electron"},
+	"Microsoft/Teams/Cache":      {"Microsoft Teams", "Teams", "Electron"},
+	"Microsoft/Teams/Code Cache": {"Microsoft Teams", "Teams", "Electron"},
+	"Microsoft/Teams/GPUCache":   {"Microsoft Teams", "Teams", "Electron"},
+	"Microsoft/Teams/logs":       {"Microsoft Teams", "Teams", "Electron"},
+	"iDingTalk/log":              {"DingTalk"},
+	"iDingTalk/holmeslogs":       {"DingTalk"},
+
 	"Code/Cache":                        {"Code", "Electron"},
 	"Code/CachedData":                   {"Code", "Electron"},
 	"Code/CachedExtensionVSIXs":         {"Code", "Electron"},
@@ -327,7 +342,7 @@ func validate(r rule) error {
 				if !supported || !slices.Equal(r.Processes, owners) || len(r.Modes) != 1 || r.Modes[0] != "deep" {
 					return errors.New("application-support cleanup requires a known cache path and owner")
 				}
-				if strings.HasSuffix(path, "/logs") {
+				if appSupportLogPath(path) {
 					if r.Category != "日志文件" || !r.Idle || r.MinAgeDays < 7 {
 						return errors.New("application-support logs require an age and open-file check")
 					}
@@ -353,6 +368,9 @@ func validate(r rule) error {
 			return errors.New("application preservation requires exact bundle ids")
 		}
 	case "uninstall":
+		if (r.Target.Base == "application_scripts" || r.Target.Base == "group_containers") && path != "{bundle_id}" {
+			return errors.New("script and group containers require an exact bundle id")
+		}
 		if !base.uninstall || path == "" || len(r.Modes) != 1 || !modes["uninstall"] || !label(r.Category, 120) || r.MinAgeDays != 0 || len(r.Extensions) > 0 || len(r.Processes) > 0 || r.Obsolete || r.Idle || r.ProfileCache {
 			return errors.New("uninstall exceeds engine capabilities")
 		}
@@ -391,7 +409,7 @@ func validateProcesses(names []string) error {
 	seen := make(map[string]bool)
 	for _, name := range names {
 		// Keep arbitrary commands invalid; these are known macOS executable names.
-		knownSpacedName := slices.Contains([]string{"Google Chrome", "Google Chrome Helper", "Microsoft Edge", "Microsoft Edge Helper", "Brave Browser", "Brave Browser Helper"}, name)
+		knownSpacedName := slices.Contains([]string{"Google Chrome", "Google Chrome Helper", "Microsoft Edge", "Microsoft Edge Helper", "Brave Browser", "Brave Browser Helper", "Microsoft Teams"}, name)
 		if seen[name] || len(name) > 64 || !identifier(name) && !knownSpacedName {
 			return errors.New("owner process must be an executable name")
 		}
@@ -659,4 +677,8 @@ func (s *Set) Projects(mode string) []Project {
 		})
 	}
 	return out
+}
+
+func appSupportLogPath(path string) bool {
+	return strings.HasSuffix(path, "/logs") || path == "iDingTalk/log" || path == "iDingTalk/holmeslogs"
 }

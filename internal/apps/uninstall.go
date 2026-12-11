@@ -123,6 +123,11 @@ func prepareWithRules(ctx context.Context, home string, selected []scan.Entry, r
 			if err != nil {
 				return plan, err
 			}
+			agents := userLaunchAgents(ctx, home, m.ID, owners)
+			related = append(related, agents...)
+			if len(agents) > 0 {
+				group.Warnings = append(group.Warnings, "用户启动项仅移入废纸篓，已加载的服务可能继续运行至退出登录或重启")
+			}
 			for _, rule := range related {
 				if _, err := os.Lstat(rule.Path); errors.Is(err, os.ErrNotExist) {
 					continue
@@ -150,6 +155,9 @@ func prepareWithRules(ctx context.Context, home string, selected []scan.Entry, r
 				}
 				group.Targets = append(group.Targets, Target{Entry: target, Selected: !rule.Personal && !userProtected, Personal: rule.Personal, Protected: userProtected})
 			}
+		}
+		if cask := homebrewCask(ctx, app.Path); cask != "" {
+			group.Warnings = append(group.Warnings, "检测到 Homebrew cask："+cask+"；移入废纸篓不会更新 Homebrew 安装记录，请自行管理该 cask")
 		}
 		// System-wide services require a vendor-specific workflow. Never remove
 		// them or execute an untrusted uninstaller automatically.
@@ -287,6 +295,10 @@ func Execute(ctx context.Context, plan Plan, trash func(string) error, running f
 					out.Failed = append(out.Failed, group.Application.Name+"：应用归属已变化或无法确认，关联文件已保留")
 					warnedShared = true
 				}
+				continue
+			}
+			if target.Entry.RuleID == "uninstall.launch-agent" && launchAgentHasOtherOwner(filepath.Base(target.Entry.Path), group.BundleID, owners) {
+				out.Failed = append(out.Failed, target.Entry.Path+"：启动项归属已变化，已保留")
 				continue
 			}
 			if err := ctx.Err(); err != nil {

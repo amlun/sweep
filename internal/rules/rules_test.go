@@ -23,11 +23,11 @@ func TestBuiltinPreservesSensitiveCachesAndPersonalDefaults(t *testing.T) {
 		}
 	}
 	items, err := set.Uninstall("/Users/demo", "com.example.editor")
-	if err != nil || len(items) != 9 {
+	if err != nil || len(items) != 11 {
 		t.Fatalf("unexpected uninstall rules: %+v %v", items, err)
 	}
 	for _, item := range items {
-		if (strings.Contains(item.Path, "/Application Support/") || strings.Contains(item.Path, "/Preferences/") || strings.Contains(item.Path, "/Containers/") || strings.Contains(item.Path, "/WebKit/") || strings.HasSuffix(item.Path, ".binarycookies")) && !item.Personal {
+		if (strings.Contains(item.Path, "/Application Support/") || strings.Contains(item.Path, "/Preferences/") || strings.Contains(item.Path, "/Containers/") || strings.Contains(item.Path, "/Application Scripts/") || strings.Contains(item.Path, "/Group Containers/") || strings.Contains(item.Path, "/WebKit/") || strings.HasSuffix(item.Path, ".binarycookies")) && !item.Personal {
 			t.Fatalf("personal data selected automatically: %+v", item)
 		}
 	}
@@ -239,6 +239,31 @@ func TestBuiltinMoleAlignedCacheScopesHaveNarrowRootsAndOwners(t *testing.T) {
 		"app.codebuddy-cn.dawn-webgpu-cache":   {"/Users/demo/Library/Application Support/CodeBuddy CN/DawnWebGPUCache", []string{"CodeBuddy", "Electron"}},
 		"app.codebuddy-cn.logs":                {"/Users/demo/Library/Application Support/CodeBuddy CN/logs", []string{"CodeBuddy", "Electron"}},
 	}
+	for _, app := range []struct {
+		name, path string
+		owners     []string
+	}{
+		{"discord", "discord", []string{"Discord", "Electron"}},
+		{"slack", "Slack", []string{"Slack", "Electron"}},
+		{"teams", "Microsoft/Teams", []string{"Microsoft Teams", "Teams", "Electron"}},
+	} {
+		for _, leaf := range []struct{ id, path string }{{"cache", "Cache"}, {"code-cache", "Code Cache"}, {"gpucache", "GPUCache"}} {
+			want["app."+app.name+"."+leaf.id] = struct {
+				root    string
+				process []string
+			}{"/Users/demo/Library/Application Support/" + app.path + "/" + leaf.path, app.owners}
+		}
+	}
+	for id, path := range map[string]string{"app.teams.logs": "Microsoft/Teams/logs", "app.dingtalk.log": "iDingTalk/log", "app.dingtalk.holmeslogs": "iDingTalk/holmeslogs"} {
+		owners := []string{"DingTalk"}
+		if id == "app.teams.logs" {
+			owners = []string{"Microsoft Teams", "Teams", "Electron"}
+		}
+		want[id] = struct {
+			root    string
+			process []string
+		}{"/Users/demo/Library/Application Support/" + path, owners}
+	}
 	scopes, err := set.Cleanup("/Users/demo", "deep", 7)
 	if err != nil {
 		t.Fatal(err)
@@ -252,7 +277,7 @@ func TestBuiltinMoleAlignedCacheScopesHaveNarrowRootsAndOwners(t *testing.T) {
 		if scope.Root != wantScope.root || !slices.Equal(scope.Processes, wantScope.process) || scope.MinAgeDays < 7 {
 			t.Fatalf("unexpected cleanup scope: %+v", scope)
 		}
-		if strings.HasSuffix(scope.Root, "/logs") && !scope.Idle {
+		if (strings.HasSuffix(scope.Root, "/logs") || strings.Contains(scope.Root, "/iDingTalk/")) && (!scope.Idle || scope.Category != "日志文件") {
 			t.Fatalf("log scope lacks the open-file check: %+v", scope)
 		}
 	}
@@ -304,7 +329,7 @@ func TestRuleResolutionIsImmutableAndBounded(t *testing.T) {
 		t.Fatal(err)
 	}
 	items, err := set.Cleanup("/Users/demo", "deep", 30)
-	if err != nil || len(items) != 66 {
+	if err != nil || len(items) != 78 {
 		t.Fatalf("unexpected cleanup rules: %+v %v", items, err)
 	}
 	roots := map[string]bool{}
@@ -334,8 +359,10 @@ func TestRuleResolutionIsImmutableAndBounded(t *testing.T) {
 		}
 	}
 	fresh, _ := set.Cleanup("/Users/demo", "deep", 7)
-	if fresh[len(fresh)-1].Extensions[0] != ".dmg" {
-		t.Fatal("resolved values mutated the shared rule set")
+	for _, item := range fresh {
+		if (item.ID == "downloads.installers" || item.ID == "desktop.installers") && (len(item.Extensions) == 0 || item.Extensions[0] != ".dmg") {
+			t.Fatal("resolved values mutated the shared rule set")
+		}
 	}
 	for _, home := range []string{"", "/", "relative", "/Users/demo/../other"} {
 		if _, err := set.Cleanup(home, "deep", 7); err == nil {
@@ -651,5 +678,113 @@ func TestProjectCachePacksCannotRemoveLiveUseGuards(t *testing.T) {
 				})
 			}
 		})
+	}
+}
+
+func TestScriptAndGroupContainerCapabilitiesRequireExactPersonalTargets(t *testing.T) {
+	for _, base := range []string{"application_scripts", "group_containers"} {
+		for _, path := range []string{"{bundle_id}", "group.{bundle_id}", "{bundle_id}/data", "shared"} {
+			for _, personal := range []bool{false, true} {
+				r := rule{ID: "test.related", Name: "关联文件", Kind: "uninstall", Modes: []string{"uninstall"}, Target: target{base, path}, Category: "个人数据", Reason: "精确关联", Personal: personal, BundleIDs: []string{"com.example.editor"}}
+				data, err := json.Marshal(pack{SchemaVersion: 1, Version: "test.1", Rules: []rule{r}})
+				if err != nil {
+					t.Fatal(err)
+				}
+				_, err = Load(data)
+				if (err == nil) != (path == "{bundle_id}" && personal) {
+					t.Fatalf("base=%s path=%s personal=%v: %v", base, path, personal, err)
+				}
+			}
+		}
+	}
+}
+
+func TestDailyAppsUninstallAssociationsAreExactAndPersonal(t *testing.T) {
+	set, err := Builtin()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, app := range []struct{ id, path string }{
+		{"com.hnc.Discord", "discord"}, {"com.tinyspeck.slackmacgap", "Slack"},
+		{"com.microsoft.teams2", "Microsoft/Teams"}, {"com.alibaba.DingTalkMac", "iDingTalk"},
+	} {
+		items, err := set.Uninstall("/Users/demo", app.id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		found := false
+		for _, item := range items {
+			if item.Path == "/Users/demo/Library/Application Support/"+app.path {
+				found = true
+				if !item.Personal {
+					t.Fatalf("personal association selected: %+v", item)
+				}
+			}
+			if strings.Contains(item.Path, "dd.work.exclusive4aliding") && (app.id != "com.alibaba.DingTalkMac" || item.Personal) {
+				t.Fatalf("wrong cache ownership: %+v", item)
+			}
+		}
+		if !found {
+			t.Fatalf("missing association: %+v", app)
+		}
+	}
+	for _, id := range []string{"com.example.editor", "com.alibaba.AliLang.osx", "com.microsoft.teams"} {
+		items, err := set.Uninstall("/Users/demo", id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, item := range items {
+			if strings.Contains(item.Path, "/iDingTalk") || strings.Contains(item.Path, "/Microsoft/Teams") || strings.Contains(item.Path, "/dd.work.exclusive4aliding") || strings.HasSuffix(item.Path, "/discord") || strings.HasSuffix(item.Path, "/Slack") {
+				t.Fatalf("unrelated app association: %+v", item)
+			}
+		}
+	}
+}
+
+func TestDailyAppCacheCapabilitiesCannotBroadenOrWeakenGuards(t *testing.T) {
+	for path, owners := range appSupportCacheOwners {
+		if !strings.HasPrefix(path, "discord/") && !strings.HasPrefix(path, "Slack/") && !strings.HasPrefix(path, "Microsoft/Teams/") && !strings.HasPrefix(path, "iDingTalk/") {
+			continue
+		}
+		base := rule{ID: "test.cache", Name: "应用缓存", Kind: "cleanup", Modes: []string{"deep"}, Target: target{"app_support_cache", path}, Category: "应用缓存", Reason: "可再生成", Processes: owners, MinAgeDays: 7}
+		if appSupportLogPath(path) {
+			base.Category, base.Idle = "日志文件", true
+		}
+		for _, mutation := range []string{"valid", "owner", "root", "mode", "idle", "age"} {
+			r := base
+			valid := mutation == "valid"
+			switch mutation {
+			case "owner":
+				r.Processes = []string{"Other"}
+			case "root":
+				r.Target.Path = strings.Split(path, "/")[0]
+			case "mode":
+				r.Modes = []string{"smart"}
+			case "idle":
+				if !appSupportLogPath(path) {
+					continue
+				}
+				r.Idle = false
+			case "age":
+				if !appSupportLogPath(path) {
+					continue
+				}
+				r.MinAgeDays = 1
+			}
+			data, err := json.Marshal(pack{SchemaVersion: 1, Version: "test.1", Rules: []rule{r}})
+			if err != nil {
+				t.Fatal(err)
+			}
+			set, err := Load(data)
+			if (err == nil) != valid {
+				t.Fatalf("%s %s: %v", path, mutation, err)
+			}
+			if valid && !appSupportLogPath(path) {
+				scopes, err := set.Cleanup("/Users/demo", "deep", 7)
+				if err != nil || len(scopes) != 1 || !scopes[0].Idle || !scopes[0].ChromiumCache {
+					t.Fatalf("engine guards absent: %+v %v", scopes, err)
+				}
+			}
+		}
 	}
 }
