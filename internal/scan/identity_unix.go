@@ -5,6 +5,7 @@ package scan
 import (
 	"fmt"
 	"os"
+	"strconv"
 	"syscall"
 )
 
@@ -13,6 +14,21 @@ func identity(fi os.FileInfo) string {
 		return fmt.Sprintf("%d:%d", s.Dev, s.Ino)
 	}
 	return ""
+}
+
+// Keep identity's decimal dev:inode representation without fmt's boxing and
+// intermediate string allocations on every snapshot node.
+func appendIdentity(buf []byte, fi os.FileInfo) []byte {
+	if s, ok := fi.Sys().(*syscall.Stat_t); ok {
+		if s.Dev < 0 {
+			buf = strconv.AppendInt(buf, int64(s.Dev), 10)
+		} else {
+			buf = strconv.AppendUint(buf, uint64(s.Dev), 10)
+		}
+		buf = append(buf, ':')
+		buf = strconv.AppendUint(buf, uint64(s.Ino), 10)
+	}
+	return buf
 }
 
 func differentDevice(a, b os.FileInfo) bool {
