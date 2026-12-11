@@ -61,6 +61,7 @@ type pageData struct {
 	selectable             int
 	hiddenSelected         int
 	list                   native.ListState
+	startupRows            []startupRow
 	cached                 bool
 	scannedAt              time.Time
 	scopeRoot              string
@@ -413,6 +414,7 @@ func (d *pageData) filter() {
 		}
 	}
 	d.list = native.ListState{}
+	d.startupRows = nil
 	d.cleanup.dirty = true
 	d.space.dirty = true
 	d.ai.dirty = true
