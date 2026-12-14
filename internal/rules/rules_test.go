@@ -725,7 +725,8 @@ func TestDailyAppsUninstallAssociationsAreExactAndPersonal(t *testing.T) {
 		{"com.microsoft.teams2", "Microsoft/Teams"}, {"com.alibaba.DingTalkMac", "iDingTalk"},
 		{"app.legcord.Legcord", "legcord"}, {"dev.vencord.vesktop", "vesktop"},
 		{"com.microsoft.VSCode", "Code"}, {"com.todesktop.230313mzl4w4u92", "Cursor"},
-		{"notion.id", "Notion"}, {"com.figma.Desktop", "Figma"}, {"com.electron.lark", "LarkShell"},
+		{"notion.id", "Notion"}, {"com.figma.Desktop", "Figma"},
+		{"com.electron.lark", "LarkShell"}, {"com.larksuite.larkApp", "LarkInternational"},
 	} {
 		items, err := set.Uninstall("/Users/demo", app.id)
 		if err != nil {
@@ -750,13 +751,13 @@ func TestDailyAppsUninstallAssociationsAreExactAndPersonal(t *testing.T) {
 			t.Fatalf("missing association: %+v", app)
 		}
 	}
-	for _, id := range []string{"com.example.editor", "com.alibaba.AliLang.osx", "com.microsoft.teams", "com.bytedance.macos.feishu"} {
+	for _, id := range []string{"com.example.editor", "com.alibaba.AliLang.osx", "com.microsoft.teams", "com.bytedance.macos.feishu", "com.larksuite.macos.lark"} {
 		items, err := set.Uninstall("/Users/demo", id)
 		if err != nil {
 			t.Fatal(err)
 		}
 		for _, item := range items {
-			if strings.HasSuffix(item.Path, "/LarkShell") || strings.Contains(item.Path, "/iDingTalk") || strings.Contains(item.Path, "/Microsoft/Teams") || strings.Contains(item.Path, "/dd.work.exclusive4aliding") || strings.HasSuffix(item.Path, "/discord") || strings.HasSuffix(item.Path, "/Slack") || strings.HasSuffix(item.Path, "/legcord") || strings.HasSuffix(item.Path, "/vesktop") {
+			if strings.HasSuffix(item.Path, "/LarkInternational") || strings.HasSuffix(item.Path, "/LarkShell") || strings.Contains(item.Path, "/iDingTalk") || strings.Contains(item.Path, "/Microsoft/Teams") || strings.Contains(item.Path, "/dd.work.exclusive4aliding") || strings.HasSuffix(item.Path, "/discord") || strings.HasSuffix(item.Path, "/Slack") || strings.HasSuffix(item.Path, "/legcord") || strings.HasSuffix(item.Path, "/vesktop") {
 				t.Fatalf("unrelated app association: %+v", item)
 			}
 		}

@@ -366,7 +366,8 @@ func TestLoadIndexAndMetadataRejectNonRegularFIFO(t *testing.T) {
 func TestNamedSupportFoldersRemainUnselected(t *testing.T) {
 	for _, app := range []struct{ id, folder string }{
 		{"com.microsoft.VSCode", "Code"}, {"com.todesktop.230313mzl4w4u92", "Cursor"},
-		{"notion.id", "Notion"}, {"com.figma.Desktop", "Figma"}, {"com.electron.lark", "LarkShell"},
+		{"notion.id", "Notion"}, {"com.figma.Desktop", "Figma"},
+		{"com.electron.lark", "LarkShell"}, {"com.larksuite.larkApp", "LarkInternational"},
 	} {
 		t.Run(app.folder, func(t *testing.T) {
 			home, root, _ := fixture(t)

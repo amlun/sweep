@@ -175,7 +175,7 @@ website/             官网
 
 应用卸载按 Bundle ID 精确识别用户 Library 下的缓存、日志、偏好设置、恢复状态和支持文件等；个人数据默认保留，同标识多份应用的关联数据会保留。列表、缓存和卸载统一使用安装目录边界；应用发现最多深入 8 层、读取 10,000 个目录条目，不跟随符号链接。无法完整扫描安装目录或读取某个应用标识时，只允许处理选中的应用本体，保留关联文件。
 
-执行时再次检查归属，防止审阅期间新增应用副本后继续清理共享数据。归属合并安装目录及 Spotlight 在其他位置发现的应用，Bundle ID 忽略大小写；外部同标识副本也使关联文件保持共享。Spotlight 仅证明已发现的应用存在，不能证明全局覆盖完整。系统应用、Sweep 自身和仍在运行的应用不执行卸载；用户 LaunchAgents 按完整 Bundle ID 或点分隔辅助项名称列出供审阅，点分隔辅助项默认不选，执行时查询失败则保留关联文件，发现其他属主则保留对应项；不执行服务卸载命令；ByHost 偏好设置、Cookies、WebKit WebContent 及 FileProvider 数据也可审阅，默认不选；Application Scripts、Containers 和 FileProvider 支持完整 Bundle ID 加点分隔后缀，并排除其他已安装应用的归属。Group Containers 仍只关联完整 Bundle ID 的独立目录，团队前缀和共享群组容器保留。VS Code、Cursor、Notion、Figma、飞书、Arc、Vivaldi、Obsidian、Legcord 和 Vesktop 等支持目录按已知 Bundle ID 关联，个人数据默认不选。只读检查 Homebrew Caskroom 的应用链接并提示已识别的 cask，不自动运行 brew 或厂商卸载器。系统服务、驱动和共享容器需要厂商卸载器处理。
+执行时再次检查归属，防止审阅期间新增应用副本后继续清理共享数据。归属合并安装目录及 Spotlight 在其他位置发现的应用，Bundle ID 忽略大小写；外部同标识副本也使关联文件保持共享。Spotlight 仅证明已发现的应用存在，不能证明全局覆盖完整。系统应用、Sweep 自身和仍在运行的应用不执行卸载；用户 LaunchAgents 按完整 Bundle ID 或点分隔辅助项名称列出供审阅，点分隔辅助项默认不选，执行时查询失败则保留关联文件，发现其他属主则保留对应项；不执行服务卸载命令；ByHost 偏好设置、Cookies、WebKit WebContent 及 FileProvider 数据也可审阅，默认不选；Application Scripts、Containers 和 FileProvider 支持完整 Bundle ID 加点分隔后缀，并排除其他已安装应用的归属。Group Containers 仍只关联完整 Bundle ID 的独立目录，团队前缀和共享群组容器保留。VS Code、Cursor、Notion、Figma、飞书、Lark、Arc、Vivaldi、Obsidian、Legcord 和 Vesktop 等支持目录按已知 Bundle ID 关联，个人数据默认不选。只读检查 Homebrew Caskroom 的应用链接并提示已识别的 cask，不自动运行 brew 或厂商卸载器。系统服务、驱动和共享容器需要厂商卸载器处理。
 
 应用索引保存在 `~/Library/Caches/Sweep/applications.json`，缓存只供展示，卸载前仍需读取真实文件并重新复核。
 
