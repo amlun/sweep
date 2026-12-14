@@ -5,14 +5,19 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 
 	"github.com/amlun/sweep/internal/rules"
 )
 
-// scanProfileCaches limits WebStorage cleanup to the editor's CacheStorage
-// directory inside each direct profile. Other profile data stays out of the
-// candidate tree entirely.
+var figmaVersion = regexp.MustCompile("^v[0-9]+$")
+
+func validProfileName(scope rules.Cleanup, name string) bool {
+	return oneDirectoryName(name) && (filepath.Base(scope.Root) != "DesktopProfile" || figmaVersion.MatchString(name))
+}
+
+// Enumerate direct profiles and probe only engine-defined paths inside them.
 func scanProfileCaches(ctx context.Context, scope rules.Cleanup, o Options, r *Result, tick func(int64), add func(Entry) error) error {
 	if err := ctx.Err(); err != nil {
 		return err
@@ -32,7 +37,7 @@ func scanProfileCaches(ctx context.Context, scope rules.Cleanup, o Options, r *R
 		return nil
 	}
 	if !rootInfo.IsDir() || rootInfo.Mode()&os.ModeSymlink != 0 {
-		r.warn("编辑器缓存目录结构不符合预期")
+		r.warn("应用缓存目录结构不符合预期")
 		return nil
 	}
 	if held, _, err := processHold(ctx, o, scope.Processes); err != nil {
@@ -44,7 +49,7 @@ func scanProfileCaches(ctx context.Context, scope rules.Cleanup, o Options, r *R
 		if err := ctx.Err(); err != nil {
 			return err
 		}
-		if !oneDirectoryName(profile.Name()) {
+		if !validProfileName(scope, profile.Name()) {
 			return nil
 		}
 		profilePath := filepath.Join(scope.Root, profile.Name())
@@ -59,49 +64,62 @@ func scanProfileCaches(ctx context.Context, scope rules.Cleanup, o Options, r *R
 		if !profileInfo.IsDir() || profileInfo.Mode()&os.ModeSymlink != 0 || IsProtected(profilePath, o.ProtectedPaths) {
 			return nil
 		}
-		cachePath := filepath.Join(profilePath, "CacheStorage")
-		cacheInfo, err := os.Lstat(cachePath)
-		if errors.Is(err, os.ErrNotExist) {
-			return nil
+		depth := 0
+		if scope.WholeProfileLeaf {
+			// Snapshot the entire store. Never offer fragments of a fresh or busy cache.
+			depth = maxCleanupCandidateDepth
 		}
-		if err != nil {
-			r.warnError(err)
-			return nil
+		for _, leaf := range scope.ProfileLeaves {
+			if err := ctx.Err(); err != nil {
+				return err
+			}
+			path := filepath.Join(profilePath, leaf)
+			if IsProtected(path, o.ProtectedPaths) {
+				continue
+			}
+			if err := securePath(filepath.Dir(path)); err != nil {
+				if !errors.Is(err, os.ErrNotExist) {
+					r.warnError(err)
+				}
+				continue
+			}
+			info, err := os.Lstat(path)
+			if errors.Is(err, os.ErrNotExist) {
+				continue
+			}
+			if err != nil {
+				r.warnError(err)
+				continue
+			}
+			if !info.IsDir() {
+				continue
+			}
+			if err := deepCandidate(ctx, scope.Root, path, scope.Category, depth, o, r, tick, add); err != nil {
+				return err
+			}
 		}
-		if !cacheInfo.IsDir() || cacheInfo.Mode()&os.ModeSymlink != 0 || IsProtected(cachePath, o.ProtectedPaths) {
-			return nil
-		}
-		if err := securePath(cachePath); err != nil {
-			r.warnError(err)
-			return nil
-		}
-		return deepCandidate(ctx, scope.Root, cachePath, scope.Category, 0, o, r, tick, add)
+		return nil
 	})
 }
 
-func validateProfileCachePath(root, path string) error {
-	rel, err := filepath.Rel(root, path)
-	if err != nil {
-		return errors.New("编辑器缓存路径已变化，请重新扫描")
+func validateProfileCachePath(scope rules.Cleanup, path string) error {
+	rel, err := filepath.Rel(scope.Root, path)
+	name, _, ok := strings.Cut(rel, string(filepath.Separator))
+	if err == nil && ok && validProfileName(scope, name) {
+		for _, leaf := range scope.ProfileLeaves {
+			cache := filepath.Join(scope.Root, name, leaf)
+			if path != cache && (scope.WholeProfileLeaf || !within(cache, path)) {
+				continue
+			}
+			if err := securePath(path); err != nil {
+				return errors.New("应用缓存目录无法确认，已保留")
+			}
+			info, err := os.Lstat(cache)
+			if err == nil && info.IsDir() {
+				return nil
+			}
+			break
+		}
 	}
-	components := strings.Split(rel, string(filepath.Separator))
-	if len(components) < 2 || !oneDirectoryName(components[0]) || components[1] != "CacheStorage" {
-		return errors.New("编辑器缓存路径已变化，请重新扫描")
-	}
-	cacheRoot := filepath.Join(root, components[0], "CacheStorage")
-	if path != cacheRoot && !within(cacheRoot, path) {
-		return errors.New("编辑器缓存路径已变化，请重新扫描")
-	}
-	if err := securePath(path); err != nil {
-		return errors.New("编辑器缓存目录无法确认，已保留")
-	}
-	profileInfo, err := os.Lstat(filepath.Join(root, components[0]))
-	if err != nil || !profileInfo.IsDir() || profileInfo.Mode()&os.ModeSymlink != 0 {
-		return errors.New("编辑器配置目录已变化，已保留")
-	}
-	cacheInfo, err := os.Lstat(cacheRoot)
-	if err != nil || !cacheInfo.IsDir() || cacheInfo.Mode()&os.ModeSymlink != 0 {
-		return errors.New("编辑器缓存目录已变化，已保留")
-	}
-	return nil
+	return errors.New("应用缓存路径已变化，请重新扫描")
 }

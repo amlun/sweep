@@ -362,3 +362,28 @@ func TestLoadIndexAndMetadataRejectNonRegularFIFO(t *testing.T) {
 		t.Fatal("readMetadata blocked on FIFO")
 	}
 }
+
+func TestNamedSupportFoldersRemainUnselected(t *testing.T) {
+	for _, app := range []struct{ id, folder string }{
+		{"com.microsoft.VSCode", "Code"}, {"com.todesktop.230313mzl4w4u92", "Cursor"},
+		{"notion.id", "Notion"}, {"com.figma.Desktop", "Figma"},
+		{"com.electron.lark", "LarkShell"}, {"com.larksuite.larkApp", "LarkInternational"},
+	} {
+		t.Run(app.folder, func(t *testing.T) {
+			home, root, _ := fixture(t)
+			entry := fixtureApp(t, root, app.folder, app.id)
+			path := filepath.Join(home, "Library/Application Support", app.folder)
+			writeFixture(t, filepath.Join(path, "settings.json"), "personal")
+			plan, err := prepare(context.Background(), home, []scan.Entry{entry}, []string{root})
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, target := range plan.Groups[0].Targets {
+				if target.Entry.Path == path && target.Personal && !target.Selected {
+					return
+				}
+			}
+			t.Fatalf("missing unselected personal folder %s: %+v", path, plan)
+		})
+	}
+}
