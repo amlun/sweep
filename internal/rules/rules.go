@@ -124,6 +124,11 @@ var appSupportCacheOwners = map[string][]string{
 	"Microsoft/Teams/logs":              {"Microsoft Teams", "Teams", "Electron"},
 	"iDingTalk/log":                     {"DingTalk"},
 	"iDingTalk/holmeslogs":              {"DingTalk"},
+	"legcord/Cache":                     {"Legcord", "Electron"},
+	"legcord/Code Cache":                {"Legcord", "Electron"},
+	"legcord/GPUCache":                  {"Legcord", "Electron"},
+	"vesktop/sessionData/Cache":         {"vesktop", "Electron"},
+	"vesktop/sessionData/Code Cache":    {"vesktop", "Electron"},
 
 	"Code/Cache":                        {"Code", "Electron"},
 	"Code/CachedData":                   {"Code", "Electron"},

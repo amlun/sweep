@@ -264,6 +264,18 @@ func TestBuiltinMoleAlignedCacheScopesHaveNarrowRootsAndOwners(t *testing.T) {
 			process []string
 		}{"/Users/demo/Library/Application Support/" + path, owners}
 	}
+	for _, leaf := range []struct{ id, path string }{{"cache", "Cache"}, {"code-cache", "Code Cache"}, {"gpucache", "GPUCache"}} {
+		want["app.legcord."+leaf.id] = struct {
+			root    string
+			process []string
+		}{"/Users/demo/Library/Application Support/legcord/" + leaf.path, []string{"Legcord", "Electron"}}
+	}
+	for _, leaf := range []struct{ id, path string }{{"cache", "Cache"}, {"code-cache", "Code Cache"}} {
+		want["app.vesktop."+leaf.id] = struct {
+			root    string
+			process []string
+		}{"/Users/demo/Library/Application Support/vesktop/sessionData/" + leaf.path, []string{"vesktop", "Electron"}}
+	}
 	scopes, err := set.Cleanup("/Users/demo", "deep", 7)
 	if err != nil {
 		t.Fatal(err)
@@ -329,7 +341,7 @@ func TestRuleResolutionIsImmutableAndBounded(t *testing.T) {
 		t.Fatal(err)
 	}
 	items, err := set.Cleanup("/Users/demo", "deep", 30)
-	if err != nil || len(items) != 84 {
+	if err != nil || len(items) != 89 {
 		t.Fatalf("unexpected cleanup rules: %+v %v", items, err)
 	}
 	roots := map[string]bool{}
@@ -711,6 +723,7 @@ func TestDailyAppsUninstallAssociationsAreExactAndPersonal(t *testing.T) {
 		{"com.hnc.Discord", "discord"}, {"com.tinyspeck.slackmacgap", "Slack"},
 		{"company.thebrowser.Browser", "Arc"}, {"com.vivaldi.Vivaldi", "Vivaldi"}, {"md.obsidian", "obsidian"},
 		{"com.microsoft.teams2", "Microsoft/Teams"}, {"com.alibaba.DingTalkMac", "iDingTalk"},
+		{"app.legcord.Legcord", "legcord"}, {"dev.vencord.vesktop", "vesktop"},
 	} {
 		items, err := set.Uninstall("/Users/demo", app.id)
 		if err != nil {
@@ -738,7 +751,7 @@ func TestDailyAppsUninstallAssociationsAreExactAndPersonal(t *testing.T) {
 			t.Fatal(err)
 		}
 		for _, item := range items {
-			if strings.Contains(item.Path, "/iDingTalk") || strings.Contains(item.Path, "/Microsoft/Teams") || strings.Contains(item.Path, "/dd.work.exclusive4aliding") || strings.HasSuffix(item.Path, "/discord") || strings.HasSuffix(item.Path, "/Slack") {
+			if strings.Contains(item.Path, "/iDingTalk") || strings.Contains(item.Path, "/Microsoft/Teams") || strings.Contains(item.Path, "/dd.work.exclusive4aliding") || strings.HasSuffix(item.Path, "/discord") || strings.HasSuffix(item.Path, "/Slack") || strings.HasSuffix(item.Path, "/legcord") || strings.HasSuffix(item.Path, "/vesktop") {
 				t.Fatalf("unrelated app association: %+v", item)
 			}
 		}
@@ -747,7 +760,7 @@ func TestDailyAppsUninstallAssociationsAreExactAndPersonal(t *testing.T) {
 
 func TestDailyAppCacheCapabilitiesCannotBroadenOrWeakenGuards(t *testing.T) {
 	for path, owners := range appSupportCacheOwners {
-		if !strings.HasPrefix(path, "discord/") && !strings.HasPrefix(path, "Slack/") && !strings.HasPrefix(path, "Microsoft/Teams/") && !strings.HasPrefix(path, "iDingTalk/") {
+		if !strings.HasPrefix(path, "discord/") && !strings.HasPrefix(path, "Slack/") && !strings.HasPrefix(path, "Microsoft/Teams/") && !strings.HasPrefix(path, "iDingTalk/") && !strings.HasPrefix(path, "legcord/") && !strings.HasPrefix(path, "vesktop/") {
 			continue
 		}
 		base := rule{ID: "test.cache", Name: "应用缓存", Kind: "cleanup", Modes: []string{"deep"}, Target: target{"app_support_cache", path}, Category: "应用缓存", Reason: "可再生成", Processes: owners, MinAgeDays: 7}
@@ -789,6 +802,35 @@ func TestDailyAppCacheCapabilitiesCannotBroadenOrWeakenGuards(t *testing.T) {
 					t.Fatalf("engine guards absent: %+v %v", scopes, err)
 				}
 			}
+		}
+	}
+}
+
+func TestLegcordAndVesktopCacheCapabilitiesStayOnExactLeaves(t *testing.T) {
+	for _, path := range []string{
+		"legcord", "legcord/Local Storage", "legcord/IndexedDB", "legcord/storage", "legcord/sessionData/Cache",
+		"vesktop", "vesktop/sessionData", "vesktop/sessionData/IndexedDB", "vesktop/sessionData/Local Storage",
+		"vesktop/sessionData/vencordFiles", "vesktop/vencordFiles", "vesktop/Cache", "vesktop/settings",
+		"com.bohemiancoding.sketch3", "com.bohemiancoding.sketch3/cache",
+	} {
+		if appSupportCacheOwners[path] != nil {
+			t.Fatalf("unexpected application-support cleanup capability: %s", path)
+		}
+		r := rule{ID: "test.cache", Name: "应用缓存", Kind: "cleanup", Modes: []string{"deep"}, Target: target{"app_support_cache", path}, Category: "应用缓存", Reason: "可再生成", Processes: []string{"Electron"}, MinAgeDays: 7}
+		data, err := json.Marshal(pack{SchemaVersion: 1, Version: "test.1", Rules: []rule{r}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := Load(data); err == nil {
+			t.Fatalf("rule outside the known cache leaves was accepted: %s", path)
+		}
+	}
+	for path, owners := range map[string][]string{
+		"legcord/Cache": {"Legcord", "Electron"}, "legcord/Code Cache": {"Legcord", "Electron"}, "legcord/GPUCache": {"Legcord", "Electron"},
+		"vesktop/sessionData/Cache": {"vesktop", "Electron"}, "vesktop/sessionData/Code Cache": {"vesktop", "Electron"},
+	} {
+		if !slices.Equal(appSupportCacheOwners[path], owners) {
+			t.Fatalf("unexpected owners for %s: %v", path, appSupportCacheOwners[path])
 		}
 	}
 }

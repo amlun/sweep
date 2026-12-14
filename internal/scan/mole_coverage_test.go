@@ -67,6 +67,18 @@ func TestMoleAlignedCachesAreFoundWithoutScanningEditorState(t *testing.T) {
 	fixtures["Library/Application Support/Microsoft/Teams/logs/main.log"] = "app.teams.logs"
 	fixtures["Library/Application Support/iDingTalk/log/main.log"] = "app.dingtalk.log"
 	fixtures["Library/Application Support/iDingTalk/holmeslogs/main.log"] = "app.dingtalk.holmeslogs"
+	for _, leaf := range []struct{ id, path string }{{"cache", "Cache/Cache_Data/index"}, {"code-cache", "Code Cache/js/index"}, {"gpucache", "GPUCache/data"}} {
+		fixtures["Library/Application Support/legcord/"+leaf.path] = "app.legcord." + leaf.id
+	}
+	for _, leaf := range []string{"Cookies", "Local Storage/leveldb/data", "IndexedDB/data", "storage/settings.json", "themes/theme.css", "plugins/plugin.js", "userAssets/asset.png", "Service Worker/CacheStorage/data"} {
+		fixtures["Library/Application Support/legcord/"+leaf] = "durable"
+	}
+	for _, leaf := range []struct{ id, path string }{{"cache", "Cache/Cache_Data/index"}, {"code-cache", "Code Cache/js/index"}} {
+		fixtures["Library/Application Support/vesktop/sessionData/"+leaf.path] = "app.vesktop." + leaf.id
+	}
+	for _, leaf := range []string{"sessionData/Cookies", "sessionData/Local Storage/leveldb/data", "sessionData/IndexedDB/data", "sessionData/vencordFiles/vencordDesktopMain.js", "sessionData/GPUCache/data", "vencordFiles/data", "settings/settings.json", "themes/theme.css", "Cache/data"} {
+		fixtures["Library/Application Support/vesktop/"+leaf] = "durable"
+	}
 	for rel := range fixtures {
 		writeFile(t, filepath.Join(home, rel), "fixture")
 	}
