@@ -152,9 +152,21 @@ var appSupportCacheOwners = map[string][]string{
 	"CodeBuddy CN/logs":                 {"CodeBuddy", "Electron"},
 }
 
-var appSupportProfileCacheOwners = map[string][]string{
-	"Code/WebStorage":   {"Code", "Electron"},
-	"Cursor/WebStorage": {"Cursor", "Electron"},
+// Rule packages can select a profile root, but cannot supply leaf paths.
+type profileLayout struct {
+	owners, leaves []string
+	whole          bool
+}
+
+var profileLayouts = map[string]profileLayout{
+	"Code/WebStorage":              {[]string{"Code", "Electron"}, []string{"CacheStorage"}, false},
+	"Cursor/WebStorage":            {[]string{"Cursor", "Electron"}, []string{"CacheStorage"}, false},
+	"Figma/DesktopProfile":         {[]string{"Figma", "Electron"}, []string{"Cache", "Code Cache", "GPUCache", "DawnGraphiteCache", "DawnWebGPUCache"}, true},
+	"Notion/Partitions":            {[]string{"Notion", "Electron"}, []string{"Cache", "Code Cache", "Service Worker/CacheStorage"}, true},
+	"LarkShell/aha/users":          {[]string{"Feishu", "Lark"}, []string{"profile_explorer/Service Worker/CacheStorage"}, true},
+	"LarkShell/iron/users":         {[]string{"Feishu", "Lark"}, []string{"profile_main/Service Worker/CacheStorage"}, true},
+	"LarkInternational/aha/users":  {[]string{"Feishu", "Lark"}, []string{"profile_explorer/Service Worker/CacheStorage"}, true},
+	"LarkInternational/iron/users": {[]string{"Feishu", "Lark"}, []string{"profile_main/Service Worker/CacheStorage"}, true},
 }
 
 // Browser data and caches often share a parent. Keep this capability limited
@@ -349,9 +361,9 @@ func validate(r rule) error {
 		}
 		if r.Target.Base == "app_support_cache" {
 			if r.ProfileCache {
-				owners, supported := appSupportProfileCacheOwners[path]
-				if !supported || !slices.Equal(r.Processes, owners) || len(r.Modes) != 1 || r.Modes[0] != "deep" || r.Category != "应用缓存" || r.Idle {
-					return errors.New("editor profile caches require a known root and owner")
+				layout, supported := profileLayouts[path]
+				if !supported || !slices.Equal(r.Processes, layout.owners) || len(r.Modes) != 1 || r.Modes[0] != "deep" || r.Category != "应用缓存" || r.Idle || len(r.Extensions) > 0 || (layout.whole && r.MinAgeDays < 7) {
+					return errors.New("invalid application profile cache scope or policy")
 				}
 			} else {
 				owners, supported := appSupportCacheOwners[path]
@@ -556,6 +568,8 @@ type Cleanup struct {
 	Obsolete                         bool
 	Idle                             bool
 	ProfileCache                     bool
+	WholeProfileLeaf                 bool
+	ProfileLeaves                    []string
 	Installers                       bool
 	BrowserCache                     bool
 	BrowserProfiles                  bool
@@ -584,10 +598,15 @@ func (s *Set) Cleanup(home, mode string, userDays int) ([]Cleanup, error) {
 				return nil, fmt.Errorf("duplicate cleanup scope: %s", path)
 			}
 			seen[key] = true
+			var layout profileLayout
+			if r.ProfileCache {
+				layout = profileLayouts[r.Target.Path]
+			}
 			out = append(out, Cleanup{
 				ID: r.ID, Name: r.Name, Category: r.Category, Reason: r.Reason, Root: path,
 				MinAgeDays: max(r.MinAgeDays, userDays), Extensions: slices.Clone(r.Extensions),
-				Processes: slices.Clone(r.Processes), Obsolete: r.Obsolete, Idle: r.Idle || editorChromiumCache(r.Target), ProfileCache: r.ProfileCache, Installers: r.Installers,
+				Processes: slices.Clone(r.Processes), Obsolete: r.Obsolete, Idle: r.Idle || editorChromiumCache(r.Target) || layout.whole, Installers: r.Installers,
+				ProfileCache: r.ProfileCache, WholeProfileLeaf: layout.whole, ProfileLeaves: slices.Clone(layout.leaves),
 				BrowserCache: r.Target.Base == "browser_cache", BrowserProfiles: r.Target.Base == "browser_cache" && r.Target.Path == "Caches/Google/Chrome",
 				ChromiumCache: r.Target.Base == "browser_cache" && r.Target.Path == "Caches/Google/Chrome" || editorChromiumCache(r.Target),
 			})

@@ -144,7 +144,7 @@ func TestProfileCacheRevalidationRequiresExactCacheStorageDirectory(t *testing.T
 		{filepath.Join(profile, "Local Storage"), false},
 		{filepath.Join(profile, "Local Storage/CacheStorage"), false},
 	} {
-		if err := validateProfileCachePath(root, test.path); (err == nil) != test.valid {
+		if err := validateProfileCachePath(rules.Cleanup{Root: root, ProfileLeaves: []string{"CacheStorage"}}, test.path); (err == nil) != test.valid {
 			t.Fatalf("unexpected validation for %s: %v", test.path, err)
 		}
 	}
@@ -201,5 +201,81 @@ func TestEditorCacheOwnerIsRecheckedBeforeRecycle(t *testing.T) {
 	})
 	if report.Moved != 0 || len(report.Failed) != 1 || calls != 2 {
 		t.Fatalf("owner state was not refreshed at the recycle boundary: calls=%d report=%+v", calls, report)
+	}
+}
+
+func TestCommonAppProfileLeaves(t *testing.T) {
+	home := testDir(t)
+	support := filepath.Join(home, "Library/Application Support")
+	want := map[string]bool{}
+	for root, leaves := range map[string][]string{
+		"Notion/Partitions/work":         {"Cache", "Code Cache", "Service Worker/CacheStorage"},
+		"Figma/DesktopProfile/v43":       {"Cache", "Code Cache", "GPUCache", "DawnGraphiteCache", "DawnWebGPUCache"},
+		"LarkShell/aha/users/a":          {"profile_explorer/Service Worker/CacheStorage"},
+		"LarkInternational/aha/users/b":  {"profile_explorer/Service Worker/CacheStorage"},
+		"LarkShell/iron/users/c":         {"profile_main/Service Worker/CacheStorage"},
+		"LarkInternational/iron/users/d": {"profile_main/Service Worker/CacheStorage"},
+	} {
+		for _, leaf := range leaves {
+			path := filepath.Join(support, root, leaf)
+			want[path] = true
+			writeFile(t, filepath.Join(path, "index"), "cache")
+		}
+		for _, other := range []string{"Service Worker/ScriptCache", "Service Worker/Database", "Cookies", "Local Storage", "IndexedDB", "extra/Cache"} {
+			writeFile(t, filepath.Join(support, root, other, "data"), "keep")
+		}
+	}
+	for _, other := range []string{"Figma/DesktopProfile/vault/Cache", "Figma/DesktopProfile/v43/Service Worker/CacheStorage", "Notion/Partitions/work/GPUCache", "LarkShell/aha/users/a/profile_main/Service Worker/CacheStorage", "LarkInternational/iron/users/d/profile_explorer/Service Worker/CacheStorage", "Notion/Partitions/protected/Cache", "Notion/Partitions/fresh/Cache"} {
+		writeFile(t, filepath.Join(support, other, "index"), "keep")
+	}
+	ageTree(t, home)
+	writeFile(t, filepath.Join(support, "Notion/Partitions/fresh/Cache/new"), "fresh")
+	if err := os.Symlink(filepath.Join(support, "Notion/Partitions/work/Service Worker"), filepath.Join(support, "Notion/Partitions/fresh/Service Worker")); err != nil {
+		t.Fatal(err)
+	}
+	opts := Options{Mode: Deep, Home: home, Process: idleOwners, OpenFile: closedBrowserFiles, ProtectedPaths: []string{filepath.Join(support, "Notion/Partitions/protected/Cache/index")}}
+	result := Run(context.Background(), opts, nil)
+	for _, e := range result.Entries {
+		if !want[e.Path] || !e.Removable || !e.Directory || !e.policy.idle {
+			t.Fatalf("unexpected candidate: %+v", e)
+		}
+		if validateProfileCachePath(e.policy.scope, filepath.Join(e.Path, "index")) == nil {
+			t.Fatal("cache fragment accepted")
+		}
+		delete(want, e.Path)
+	}
+	if len(want) != 0 {
+		t.Fatalf("missing caches: %v", want)
+	}
+	report := Recycle(context.Background(), result.Entries, func(string) error { return nil })
+	if report.Moved != len(result.Entries) {
+		t.Fatalf("revalidation failed: %+v", report)
+	}
+}
+
+func TestCommonAppProfileHolds(t *testing.T) {
+	home := testDir(t)
+	path := filepath.Join(home, "Library/Application Support/Notion/Partitions/work/Cache")
+	writeFile(t, filepath.Join(path, "index"), "cache")
+	ageTree(t, home)
+	running, known, busy := false, true, false
+	opts := Options{Mode: Deep, Home: home, Process: func(context.Context, []string) (bool, bool, error) { return running, known, nil }, OpenFile: func(context.Context, string) (bool, bool, error) { return busy, true, nil }}
+	ctx := context.Background()
+	result := Run(ctx, opts, nil)
+	if len(result.Entries) != 1 {
+		t.Fatalf("missing candidate: %+v", result)
+	}
+	for _, state := range []string{"running", "unknown", "busy", "changed"} {
+		running, known, busy = state == "running", state != "unknown", state == "busy"
+		if state == "changed" {
+			writeFile(t, filepath.Join(path, "new"), "new")
+		}
+		if got := Run(ctx, opts, nil); len(got.Entries) != 0 {
+			t.Fatalf("%s offered: %+v", state, got)
+		}
+		report := Recycle(ctx, result.Entries, func(string) error { t.Fatalf("recycled while %s", state); return nil })
+		if len(report.Failed) != 1 {
+			t.Fatalf("%s: %+v", state, report)
+		}
 	}
 }

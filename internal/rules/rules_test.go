@@ -341,7 +341,7 @@ func TestRuleResolutionIsImmutableAndBounded(t *testing.T) {
 		t.Fatal(err)
 	}
 	items, err := set.Cleanup("/Users/demo", "deep", 30)
-	if err != nil || len(items) != 89 {
+	if err != nil || len(items) != 95 {
 		t.Fatalf("unexpected cleanup rules: %+v %v", items, err)
 	}
 	roots := map[string]bool{}
@@ -724,6 +724,8 @@ func TestDailyAppsUninstallAssociationsAreExactAndPersonal(t *testing.T) {
 		{"company.thebrowser.Browser", "Arc"}, {"com.vivaldi.Vivaldi", "Vivaldi"}, {"md.obsidian", "obsidian"},
 		{"com.microsoft.teams2", "Microsoft/Teams"}, {"com.alibaba.DingTalkMac", "iDingTalk"},
 		{"app.legcord.Legcord", "legcord"}, {"dev.vencord.vesktop", "vesktop"},
+		{"com.microsoft.VSCode", "Code"}, {"com.todesktop.230313mzl4w4u92", "Cursor"},
+		{"notion.id", "Notion"}, {"com.figma.Desktop", "Figma"}, {"com.electron.lark", "LarkShell"},
 	} {
 		items, err := set.Uninstall("/Users/demo", app.id)
 		if err != nil {
@@ -731,6 +733,9 @@ func TestDailyAppsUninstallAssociationsAreExactAndPersonal(t *testing.T) {
 		}
 		found := false
 		for _, item := range items {
+			if strings.HasSuffix(item.ID, ".support") && item.ID != "uninstall.support" && item.Path != "/Users/demo/Library/Application Support/"+app.path {
+				t.Fatalf("unexpected support directory for %s: %s", app.id, item.Path)
+			}
 			if item.Path == "/Users/demo/Library/Application Support/"+app.path {
 				found = true
 				if !item.Personal {
@@ -745,13 +750,13 @@ func TestDailyAppsUninstallAssociationsAreExactAndPersonal(t *testing.T) {
 			t.Fatalf("missing association: %+v", app)
 		}
 	}
-	for _, id := range []string{"com.example.editor", "com.alibaba.AliLang.osx", "com.microsoft.teams"} {
+	for _, id := range []string{"com.example.editor", "com.alibaba.AliLang.osx", "com.microsoft.teams", "com.bytedance.macos.feishu"} {
 		items, err := set.Uninstall("/Users/demo", id)
 		if err != nil {
 			t.Fatal(err)
 		}
 		for _, item := range items {
-			if strings.Contains(item.Path, "/iDingTalk") || strings.Contains(item.Path, "/Microsoft/Teams") || strings.Contains(item.Path, "/dd.work.exclusive4aliding") || strings.HasSuffix(item.Path, "/discord") || strings.HasSuffix(item.Path, "/Slack") || strings.HasSuffix(item.Path, "/legcord") || strings.HasSuffix(item.Path, "/vesktop") {
+			if strings.HasSuffix(item.Path, "/LarkShell") || strings.Contains(item.Path, "/iDingTalk") || strings.Contains(item.Path, "/Microsoft/Teams") || strings.Contains(item.Path, "/dd.work.exclusive4aliding") || strings.HasSuffix(item.Path, "/discord") || strings.HasSuffix(item.Path, "/Slack") || strings.HasSuffix(item.Path, "/legcord") || strings.HasSuffix(item.Path, "/vesktop") {
 				t.Fatalf("unrelated app association: %+v", item)
 			}
 		}
@@ -831,6 +836,31 @@ func TestLegcordAndVesktopCacheCapabilitiesStayOnExactLeaves(t *testing.T) {
 	} {
 		if !slices.Equal(appSupportCacheOwners[path], owners) {
 			t.Fatalf("unexpected owners for %s: %v", path, appSupportCacheOwners[path])
+		}
+	}
+}
+
+func TestCommonAppProfileCapabilities(t *testing.T) {
+	var builtinPack pack
+	if err := json.Unmarshal(builtin, &builtinPack); err != nil {
+		t.Fatal(err)
+	}
+	for _, r := range builtinPack.Rules {
+		if !r.ProfileCache || !profileLayouts[r.Target.Path].whole {
+			continue
+		}
+		for _, edit := range []func(*rule){
+			func(r *rule) { r.Processes = []string{"Other"} },
+			func(r *rule) { r.Target.Path = strings.Split(r.Target.Path, "/")[0] },
+			func(r *rule) { r.MinAgeDays = 0 },
+			func(r *rule) { r.ProfileCache = false },
+			func(r *rule) { r.Modes = []string{"smart"} },
+		} {
+			changed := r
+			edit(&changed)
+			if validate(changed) == nil {
+				t.Errorf("unsafe profile scope accepted: %+v", changed)
+			}
 		}
 	}
 }

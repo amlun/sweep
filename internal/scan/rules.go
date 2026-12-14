@@ -287,7 +287,7 @@ func (p *cleanupPolicy) validate(ctx context.Context, e Entry, snap treeSnapshot
 		}
 	}
 	if p.scope.ProfileCache {
-		if err := validateProfileCachePath(p.scope.Root, e.Path); err != nil {
+		if err := validateProfileCachePath(p.scope, e.Path); err != nil {
 			return err
 		}
 	}
