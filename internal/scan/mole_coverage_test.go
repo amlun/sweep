@@ -209,6 +209,8 @@ func TestCommonAppProfileLeaves(t *testing.T) {
 	support := filepath.Join(home, "Library/Application Support")
 	want := map[string]bool{}
 	for root, leaves := range map[string][]string{
+		"Postman/Partitions/work":        {"Cache", "Code Cache"},
+		"Postman/Partitions/personal":    {"Cache", "Code Cache"},
 		"Notion/Partitions/work":         {"Cache", "Code Cache", "Service Worker/CacheStorage"},
 		"Figma/DesktopProfile/v43":       {"Cache", "Code Cache", "GPUCache", "DawnGraphiteCache", "DawnWebGPUCache"},
 		"LarkShell/aha/users/a":          {"profile_explorer/Service Worker/CacheStorage"},
@@ -228,7 +230,20 @@ func TestCommonAppProfileLeaves(t *testing.T) {
 	for _, other := range []string{"Figma/DesktopProfile/vault/Cache", "Figma/DesktopProfile/v43/Service Worker/CacheStorage", "Notion/Partitions/work/GPUCache", "LarkShell/aha/users/a/profile_main/Service Worker/CacheStorage", "LarkInternational/iron/users/d/profile_explorer/Service Worker/CacheStorage", "Notion/Partitions/protected/Cache", "Notion/Partitions/fresh/Cache"} {
 		writeFile(t, filepath.Join(support, other, "index"), "keep")
 	}
+	partitions := filepath.Join(support, "Postman/Partitions")
+	for _, other := range []string{"Service Worker/CacheStorage", "databases", "GPUCache"} {
+		writeFile(t, filepath.Join(partitions, "work", other, "index"), "keep")
+	}
 	ageTree(t, home)
+	for link, target := range map[string]string{"linked": "work", "personal-link/Cache": "work/Cache"} {
+		path := filepath.Join(partitions, link)
+		if err := os.MkdirAll(filepath.Dir(path), 0700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Symlink(filepath.Join(partitions, target), path); err != nil {
+			t.Fatal(err)
+		}
+	}
 	writeFile(t, filepath.Join(support, "Notion/Partitions/fresh/Cache/new"), "fresh")
 	if err := os.Symlink(filepath.Join(support, "Notion/Partitions/work/Service Worker"), filepath.Join(support, "Notion/Partitions/fresh/Service Worker")); err != nil {
 		t.Fatal(err)
@@ -254,8 +269,14 @@ func TestCommonAppProfileLeaves(t *testing.T) {
 }
 
 func TestCommonAppProfileHolds(t *testing.T) {
+	for _, app := range []string{"Notion", "Postman"} {
+		t.Run(app, func(t *testing.T) { testCommonAppProfileHolds(t, app) })
+	}
+}
+
+func testCommonAppProfileHolds(t *testing.T, app string) {
 	home := testDir(t)
-	path := filepath.Join(home, "Library/Application Support/Notion/Partitions/work/Cache")
+	path := filepath.Join(home, "Library/Application Support", app, "Partitions/work/Cache")
 	writeFile(t, filepath.Join(path, "index"), "cache")
 	ageTree(t, home)
 	running, known, busy := false, true, false

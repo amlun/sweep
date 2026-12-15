@@ -366,6 +366,9 @@ func TestLoadIndexAndMetadataRejectNonRegularFIFO(t *testing.T) {
 func TestNamedSupportFoldersRemainUnselected(t *testing.T) {
 	for _, app := range []struct{ id, folder string }{
 		{"com.microsoft.VSCode", "Code"}, {"com.todesktop.230313mzl4w4u92", "Cursor"},
+		{"com.tencent.codebuddycn", "CodeBuddy CN"},
+		{"com.anthropic.claudefordesktop", "Claude"},
+		{"com.postmanlabs.mac", "Postman"},
 		{"notion.id", "Notion"}, {"com.figma.Desktop", "Figma"},
 		{"com.electron.lark", "LarkShell"}, {"com.larksuite.larkApp", "LarkInternational"},
 	} {
@@ -374,9 +377,15 @@ func TestNamedSupportFoldersRemainUnselected(t *testing.T) {
 			entry := fixtureApp(t, root, app.folder, app.id)
 			path := filepath.Join(home, "Library/Application Support", app.folder)
 			writeFixture(t, filepath.Join(path, "settings.json"), "personal")
+			for _, sibling := range []string{"Claude-3p", "CodeBuddyExtension"} {
+				writeFixture(t, filepath.Join(filepath.Dir(path), sibling, "settings.json"), "keep")
+			}
 			plan, err := prepare(context.Background(), home, []scan.Entry{entry}, []string{root})
 			if err != nil {
 				t.Fatal(err)
+			}
+			if len(plan.Groups[0].Targets) != 2 {
+				t.Fatalf("expected only the app and its support folder: %+v", plan)
 			}
 			for _, target := range plan.Groups[0].Targets {
 				if target.Entry.Path == path && target.Personal && !target.Selected {

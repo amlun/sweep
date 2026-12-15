@@ -163,6 +163,7 @@ var profileLayouts = map[string]profileLayout{
 	"Cursor/WebStorage":            {[]string{"Cursor", "Electron"}, []string{"CacheStorage"}, false},
 	"Figma/DesktopProfile":         {[]string{"Figma", "Electron"}, []string{"Cache", "Code Cache", "GPUCache", "DawnGraphiteCache", "DawnWebGPUCache"}, true},
 	"Notion/Partitions":            {[]string{"Notion", "Electron"}, []string{"Cache", "Code Cache", "Service Worker/CacheStorage"}, true},
+	"Postman/Partitions":           {[]string{"Postman", "Electron"}, []string{"Cache", "Code Cache"}, true},
 	"LarkShell/aha/users":          {[]string{"Feishu", "Lark"}, []string{"profile_explorer/Service Worker/CacheStorage"}, true},
 	"LarkShell/iron/users":         {[]string{"Feishu", "Lark"}, []string{"profile_main/Service Worker/CacheStorage"}, true},
 	"LarkInternational/aha/users":  {[]string{"Feishu", "Lark"}, []string{"profile_explorer/Service Worker/CacheStorage"}, true},
