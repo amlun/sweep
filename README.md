@@ -185,11 +185,13 @@ website/             官网
 
 最近一次操作提供逐项执行结果，可按已完成、失败、未处理及提示筛选，搜索名称、完整路径与原因（⌘F），并复制包含全部结果的完整报告。普通结果列表明确提示筛选外已选项，无匹配时可清除搜索。项目产物在扫描及回收前检查深层源码活动、Git 已跟踪内容和嵌套仓库；过时扩展重读编辑器标记，每个回收候选重新查询属主状态。无法验证安全条件时保留内容。
 
+仅“AI 与开发”逐个列出 Codex 的 `shell_snapshots/` 和 Claude Code 的 `shell-snapshots/` 中已验证的命令行快照，支持自定义工具目录。快照按缓存天数保留，最少 7 天。过期后，只有工具已退出、文件未占用、无额外硬链接且未受保护的快照才可选择。默认不选，可用“选择可重建产物”批选，移入废纸篓前会再次检查。下次运行命令时工具会重新生成快照。
+
 AI 会话和模型需逐项明确选择，不进入“选择可重建产物”。Claude Code 和 Gemini CLI 只处理已验证、没有关联数据的独立旧会话，至少保留 90 天。Codex 会话只读。LM Studio 只处理完整独立的 GGUF v2/v3 模型。Ollama 的 manifests/layers 和 Playwright 浏览器环境只读。
 
 Hugging Face 中，某个模型的全部缓存版本都已过期，且没有本地 refs 或其他缓存仓库引用时，可以把整个模型缓存目录作为一项移入废纸篓。仍有保留版本时，只处理符合条件的旧 snapshot，共享权重保留。详情显示本地版本引用和数据块大小；共享数据的大小已计入上级目录。
 
-空间整理默认检查已存在的 `~/Projects`、`~/dev`、`~/Dev`、`~/GitHub`、`~/Code`、`~/Developer`、`~/src`、`~/workspace`、`~/repos`，并与手动登记的目录合并。Codex、Claude Code、Cursor 的 linked worktree 只检查其中的构建产物，不清理工作树本身。
+空间整理默认检查已存在的 `~/Projects`、`~/dev`、`~/Dev`、`~/GitHub`、`~/Code`、`~/Developer`、`~/src`、`~/workspace`、`~/repos`，并与手动登记的目录合并。Codex、Claude Code、Cursor 的 linked worktree 只检查其中的构建产物，不清理工作树本身。登记项目中的 `.codex/worktrees` 也适用。
 
 项目产物还包括 `dist`、`.turbo`、`.output`、`.astro`、`.angular`、`.expo`、`.dart_tool`、`zig-cache` / `zig-out`、`coverage`、`.tox` / `.nox`、`vendor`、`obj`、`.cxx`、`.terragrunt-cache`。这些目录需要项目标记和顶层 `.gitignore` 记录；`vendor` 还需要 Go modules 或 Composer 的安装元数据。
 

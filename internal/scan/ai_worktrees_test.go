@@ -234,3 +234,15 @@ func TestAIWorktreeSharesInventoryMeasurementBudget(t *testing.T) {
 		t.Fatalf("shared discovery/measurement budget was not retained as a partial workspace: %+v", result)
 	}
 }
+
+func TestAIWorktreeRegisteredCodex(t *testing.T) {
+	home := testDir(t)
+	registered := filepath.Join(home, "registered")
+	_, path := makeAIWorktree(t, home, filepath.Join(registered, ".codex/worktrees"), "task")
+	opts := aiWorktreeOptions(home)
+	opts.ProjectRoots = []string{registered}
+	parents, items := aiWorkspaceEntries(Run(context.Background(), opts, nil))
+	if len(parents) != 1 || parents[0].Path != path || parents[0].AI.Tool != "Codex" || parents[0].Removable || len(items) != 1 || !items[0].Removable || items[0].Path != filepath.Join(path, "node_modules") {
+		t.Fatalf("unexpected Codex workspace or artifacts: %+v %+v", parents, items)
+	}
+}
