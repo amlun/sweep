@@ -40,7 +40,7 @@ Sweep 是一款开源的 macOS 清理与空间整理工具，用 Go 和 [mygo](h
 | 功能 | 内容 |
 | --- | --- |
 | **日常清理** | 常用应用缓存、Chrome / Safari / Edge / Brave / Firefox 缓存、日志和 Xcode 构建缓存。<br>一般缓存和日志默认保留最近 7 天的内容。浏览器确认退出且缓存未被占用时，可整项清理已知缓存目录，不受该期限限制。<br>Firefox 覆盖 `Library/Caches/Firefox/{Profiles/*,*}/cache2` 和 `Library/Application Support/Firefox/Profiles/*/cache2`。 |
-| **空间整理** | 开发工具缓存，以及 VS Code、Cursor、CodeBuddy CN、Discord、Legcord、Vesktop、Slack、Teams、Obsidian 和钉钉的可再生成缓存或日志。另检查 Notion、Figma、飞书和 Lark 配置中的指定缓存目录。<br>Xcode 构建产物、默认项目目录与已登记项目里的构建产物。按 Bundle ID 盘点应用归属不明的数据。<br>下载和桌面中的旧安装包，可在子目录中查找。ZIP 只有在内容完整且确认为应用或安装包时才会列出。 |
+| **空间整理** | 开发工具缓存，以及 VS Code、Cursor、CodeBuddy CN、Discord、Legcord、Vesktop、Slack、Teams、Obsidian 和钉钉的可再生成缓存或日志。Postman 分区仅检查 Cache 和 Code Cache。另检查 Notion、Figma、飞书和 Lark 配置中的指定缓存目录。<br>Xcode 构建产物、默认项目目录与已登记项目里的构建产物。按 Bundle ID 盘点应用归属不明的数据。<br>下载和桌面中的旧安装包，可在子目录中查找。ZIP 只有在内容完整且确认为应用或安装包时才会列出。 |
 | **AI 与开发** | Codex、Claude Code、Gemini CLI、Cursor、Ollama、LM Studio、Hugging Face 等工具的数据。<br>会话、模型、运行环境和项目产物分开列出。可清理项显示可选容量，筛选可切换“可清理”和“仅查看”。 |
 | **空间分析** | 目录列表与矩形图联动，一层层看清空间去了哪里；已经测过的目录不会重新扫描。<br>“常见大占用”入口点击后计量设备备份、模拟器、归档、容器数据、依赖缓存、系统日志及旧下载，不提供清理操作。 |
 | **状态监控** | CPU、内存、磁盘、网络、电池和最活跃的进程；只在页面可见时每 2 秒采样。 |
@@ -175,7 +175,7 @@ website/             官网
 
 应用卸载按 Bundle ID 精确识别用户 Library 下的缓存、日志、偏好设置、恢复状态和支持文件等；个人数据默认保留，同标识多份应用的关联数据会保留。列表、缓存和卸载统一使用安装目录边界；应用发现最多深入 8 层、读取 10,000 个目录条目，不跟随符号链接。无法完整扫描安装目录或读取某个应用标识时，只允许处理选中的应用本体，保留关联文件。
 
-执行时再次检查归属，防止审阅期间新增应用副本后继续清理共享数据。归属合并安装目录及 Spotlight 在其他位置发现的应用，Bundle ID 忽略大小写；外部同标识副本也使关联文件保持共享。Spotlight 仅证明已发现的应用存在，不能证明全局覆盖完整。系统应用、Sweep 自身和仍在运行的应用不执行卸载；用户 LaunchAgents 按完整 Bundle ID 或点分隔辅助项名称列出供审阅，点分隔辅助项默认不选，执行时查询失败则保留关联文件，发现其他属主则保留对应项；不执行服务卸载命令；ByHost 偏好设置、Cookies、WebKit WebContent 及 FileProvider 数据也可审阅，默认不选；Application Scripts、Containers 和 FileProvider 支持完整 Bundle ID 加点分隔后缀，并排除其他已安装应用的归属。Group Containers 仍只关联完整 Bundle ID 的独立目录，团队前缀和共享群组容器保留。VS Code、Cursor、Notion、Figma、飞书、Lark、Arc、Vivaldi、Obsidian、Legcord 和 Vesktop 等支持目录按已知 Bundle ID 关联，个人数据默认不选。只读检查 Homebrew Caskroom 的应用链接并提示已识别的 cask，不自动运行 brew 或厂商卸载器。系统服务、驱动和共享容器需要厂商卸载器处理。
+执行时再次检查归属，防止审阅期间新增应用副本后继续清理共享数据。归属合并安装目录及 Spotlight 在其他位置发现的应用，Bundle ID 忽略大小写；外部同标识副本也使关联文件保持共享。Spotlight 仅证明已发现的应用存在，不能证明全局覆盖完整。系统应用、Sweep 自身和仍在运行的应用不执行卸载；用户 LaunchAgents 按完整 Bundle ID 或点分隔辅助项名称列出供审阅，点分隔辅助项默认不选，执行时查询失败则保留关联文件，发现其他属主则保留对应项；不执行服务卸载命令；ByHost 偏好设置、Cookies、WebKit WebContent 及 FileProvider 数据也可审阅，默认不选；Application Scripts、Containers 和 FileProvider 支持完整 Bundle ID 加点分隔后缀，并排除其他已安装应用的归属。Group Containers 仍只关联完整 Bundle ID 的独立目录，团队前缀和共享群组容器保留。VS Code、Cursor、CodeBuddy CN、Claude Desktop、Postman、Notion、Figma、飞书、Lark、Arc、Vivaldi、Obsidian、Legcord 和 Vesktop 等支持目录按已知 Bundle ID 关联，个人数据默认不选。只读检查 Homebrew Caskroom 的应用链接并提示已识别的 cask，不自动运行 brew 或厂商卸载器。系统服务、驱动和共享容器需要厂商卸载器处理。
 
 应用索引保存在 `~/Library/Caches/Sweep/applications.json`，缓存只供展示，卸载前仍需读取真实文件并重新复核。
 
@@ -185,11 +185,13 @@ website/             官网
 
 最近一次操作提供逐项执行结果，可按已完成、失败、未处理及提示筛选，搜索名称、完整路径与原因（⌘F），并复制包含全部结果的完整报告。普通结果列表明确提示筛选外已选项，无匹配时可清除搜索。项目产物在扫描及回收前检查深层源码活动、Git 已跟踪内容和嵌套仓库；过时扩展重读编辑器标记，每个回收候选重新查询属主状态。无法验证安全条件时保留内容。
 
+仅“AI 与开发”逐个列出 Codex 的 `shell_snapshots/` 和 Claude Code 的 `shell-snapshots/` 中已验证的命令行快照，支持自定义工具目录。快照按缓存天数保留，最少 7 天。过期后，只有工具已退出、文件未占用、无额外硬链接且未受保护的快照才可选择。默认不选，可用“选择可重建产物”批选，移入废纸篓前会再次检查。下次运行命令时工具会重新生成快照。
+
 AI 会话和模型需逐项明确选择，不进入“选择可重建产物”。Claude Code 和 Gemini CLI 只处理已验证、没有关联数据的独立旧会话，至少保留 90 天。Codex 会话只读。LM Studio 只处理完整独立的 GGUF v2/v3 模型。Ollama 的 manifests/layers 和 Playwright 浏览器环境只读。
 
 Hugging Face 中，某个模型的全部缓存版本都已过期，且没有本地 refs 或其他缓存仓库引用时，可以把整个模型缓存目录作为一项移入废纸篓。仍有保留版本时，只处理符合条件的旧 snapshot，共享权重保留。详情显示本地版本引用和数据块大小；共享数据的大小已计入上级目录。
 
-空间整理默认检查已存在的 `~/Projects`、`~/dev`、`~/Dev`、`~/GitHub`、`~/Code`、`~/Developer`、`~/src`、`~/workspace`、`~/repos`，并与手动登记的目录合并。Codex、Claude Code、Cursor 的 linked worktree 只检查其中的构建产物，不清理工作树本身。
+空间整理默认检查已存在的 `~/Projects`、`~/dev`、`~/Dev`、`~/GitHub`、`~/Code`、`~/Developer`、`~/src`、`~/workspace`、`~/repos`，并与手动登记的目录合并。Codex、Claude Code、Cursor 的 linked worktree 只检查其中的构建产物，不清理工作树本身。登记项目中的 `.codex/worktrees` 也适用。
 
 项目产物还包括 `dist`、`.turbo`、`.output`、`.astro`、`.angular`、`.expo`、`.dart_tool`、`zig-cache` / `zig-out`、`coverage`、`.tox` / `.nox`、`vendor`、`obj`、`.cxx`、`.terragrunt-cache`。这些目录需要项目标记和顶层 `.gitignore` 记录；`vendor` 还需要 Go modules 或 Composer 的安装元数据。
 

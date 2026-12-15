@@ -606,3 +606,31 @@ func TestAIFolderReturnPreservesListPosition(t *testing.T) {
 		t.Fatal("return lost the directory focus or started work")
 	}
 }
+
+func TestAIStandaloneSnapshotSelection(t *testing.T) {
+	a, d := aiFixture()
+	d.result.Entries = []scan.Entry{
+		{Path: a.home + "/.codex/shell_snapshots/old.sh", Name: "old.sh", Size: 42, Removable: true, AI: &scan.AIInfo{Tool: "Codex", Kind: scan.AIArtifact}},
+		{Path: a.home + "/.codex/shell_snapshots/recent.sh", Name: "recent.sh", Size: 15, Note: "仍在保留期限内", AI: &scan.AIInfo{Tool: "Codex", Kind: scan.AIArtifact}},
+	}
+	d.selected = make([]bool, 2)
+	d.filter()
+	v := native.NewTester(a.view, 960, 680)
+	if d.count != 0 || !v.HasText("recent.sh") || !v.HasText("old.sh") {
+		t.Fatalf("standalone rows missing or preselected: %v", v.Texts())
+	}
+	if _, ok := v.Access("选择产物 recent.sh"); ok {
+		t.Fatal("read-only snapshot has a checkbox")
+	}
+	for _, action := range []string{"选择产物 old.sh", "选择可重建产物"} {
+		if err := v.Click(action); err != nil {
+			t.Fatal(err)
+		}
+		if d.count != 1 || !d.selected[0] || d.bytes != 42 {
+			t.Fatalf("unexpected snapshot selection: %v", d.selected)
+		}
+		if err := v.Click("取消选择"); err != nil {
+			t.Fatal(err)
+		}
+	}
+}

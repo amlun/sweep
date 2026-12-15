@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "version": "2026.12.14.3",
+  "version": "2026.12.15.1",
   "rules": [
     {"id":"browser.arc-support","name":"Arc 缓存","kind":"cleanup","modes":["smart","deep"],"target":{"base":"browser_cache","path":"Application Support/Arc/User Data"},"category":"应用缓存","reason":"浏览器可重新生成的缓存","processes":["Arc","Arc Helper"],"idleFile":true},
     {"id":"browser.arc-direct","name":"Arc 缓存","kind":"cleanup","modes":["smart","deep"],"target":{"base":"browser_cache","path":"Application Support/Arc"},"category":"应用缓存","reason":"浏览器可重新生成的缓存","processes":["Arc","Arc Helper"],"idleFile":true},
@@ -140,6 +140,9 @@
     {"id":"app.legcord.code-cache","name":"Legcord 缓存","kind":"cleanup","modes":["deep"],"target":{"base":"app_support_cache","path":"legcord/Code Cache"},"category":"应用缓存","reason":"可再生成的应用缓存，清理后首次使用可能较慢","minAgeDays":7,"processes":["Legcord","Electron"]},
     {"id":"app.legcord.gpucache","name":"Legcord 缓存","kind":"cleanup","modes":["deep"],"target":{"base":"app_support_cache","path":"legcord/GPUCache"},"category":"应用缓存","reason":"可再生成的应用缓存，清理后首次使用可能较慢","minAgeDays":7,"processes":["Legcord","Electron"]},
     {"id":"uninstall.vscode.support","name":"VS Code 支持文件","kind":"uninstall","modes":["uninstall"],"target":{"base":"application_support","path":"Code"},"category":"支持文件 · 可能含个人数据","reason":"支持文件可能包含个人配置和会话","bundleIDs":["com.microsoft.VSCode"],"personal":true},
+    {"id":"uninstall.codebuddy-cn.support","name":"CodeBuddy CN 支持文件","kind":"uninstall","modes":["uninstall"],"target":{"base":"application_support","path":"CodeBuddy CN"},"category":"支持文件 · 可能含个人数据","reason":"支持文件可能包含个人配置和会话","bundleIDs":["com.tencent.codebuddycn"],"personal":true},
+    {"id":"uninstall.claude.support","name":"Claude Desktop 支持文件","kind":"uninstall","modes":["uninstall"],"target":{"base":"application_support","path":"Claude"},"category":"支持文件 · 可能含个人数据","reason":"支持文件可能包含个人配置和会话","bundleIDs":["com.anthropic.claudefordesktop"],"personal":true},
+    {"id":"uninstall.postman.support","name":"Postman 支持文件","kind":"uninstall","modes":["uninstall"],"target":{"base":"application_support","path":"Postman"},"category":"支持文件 · 可能含个人数据","reason":"支持文件可能包含个人配置和会话","bundleIDs":["com.postmanlabs.mac"],"personal":true},
     {"id":"uninstall.cursor.support","name":"Cursor 支持文件","kind":"uninstall","modes":["uninstall"],"target":{"base":"application_support","path":"Cursor"},"category":"支持文件 · 可能含个人数据","reason":"支持文件可能包含个人配置和会话","bundleIDs":["com.todesktop.230313mzl4w4u92"],"personal":true},
     {"id":"uninstall.figma.support","name":"Figma 支持文件","kind":"uninstall","modes":["uninstall"],"target":{"base":"application_support","path":"Figma"},"category":"支持文件 · 可能含个人数据","reason":"支持文件可能包含个人配置和会话","bundleIDs":["com.figma.Desktop"],"personal":true},
     {"id":"uninstall.notion.support","name":"Notion 支持文件","kind":"uninstall","modes":["uninstall"],"target":{"base":"application_support","path":"Notion"},"category":"支持文件 · 可能含个人数据","reason":"支持文件可能包含个人配置和会话","bundleIDs":["notion.id"],"personal":true},
@@ -147,6 +150,7 @@
     {"id":"uninstall.lark.support","name":"Lark 支持文件","kind":"uninstall","modes":["uninstall"],"target":{"base":"application_support","path":"LarkInternational"},"category":"支持文件 · 可能含个人数据","reason":"支持文件可能包含个人配置和会话","bundleIDs":["com.larksuite.larkApp"],"personal":true},
     {"id":"app.figma.profile-cache","name":"Figma 配置缓存","kind":"cleanup","modes":["deep"],"target":{"base":"app_support_cache","path":"Figma/DesktopProfile"},"category":"应用缓存","reason":"仅整理配置中的可再生成缓存，清理后可能需要重新下载资源","minAgeDays":7,"processes":["Figma","Electron"],"profileCache":true},
     {"id":"app.notion.profile-cache","name":"Notion 配置缓存","kind":"cleanup","modes":["deep"],"target":{"base":"app_support_cache","path":"Notion/Partitions"},"category":"应用缓存","reason":"仅整理配置中的可再生成缓存，清理后可能需要重新下载资源","minAgeDays":7,"processes":["Notion","Electron"],"profileCache":true},
+    {"id":"app.postman.profile-cache","name":"Postman 配置缓存","kind":"cleanup","modes":["deep"],"target":{"base":"app_support_cache","path":"Postman/Partitions"},"category":"应用缓存","reason":"仅整理配置中的可再生成缓存，清理后可能需要重新下载资源","minAgeDays":7,"processes":["Postman","Electron"],"profileCache":true},
     {"id":"app.feishu.aha.profile-cache","name":"飞书 配置缓存","kind":"cleanup","modes":["deep"],"target":{"base":"app_support_cache","path":"LarkShell/aha/users"},"category":"应用缓存","reason":"仅整理配置中的可再生成缓存，清理后可能需要重新下载资源","minAgeDays":7,"processes":["Feishu","Lark"],"profileCache":true},
     {"id":"app.feishu.iron.profile-cache","name":"飞书 配置缓存","kind":"cleanup","modes":["deep"],"target":{"base":"app_support_cache","path":"LarkShell/iron/users"},"category":"应用缓存","reason":"仅整理配置中的可再生成缓存，清理后可能需要重新下载资源","minAgeDays":7,"processes":["Feishu","Lark"],"profileCache":true},
     {"id":"app.lark.aha.profile-cache","name":"Lark 配置缓存","kind":"cleanup","modes":["deep"],"target":{"base":"app_support_cache","path":"LarkInternational/aha/users"},"category":"应用缓存","reason":"仅整理配置中的可再生成缓存，清理后可能需要重新下载资源","minAgeDays":7,"processes":["Feishu","Lark"],"profileCache":true},

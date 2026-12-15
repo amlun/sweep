@@ -197,7 +197,7 @@ func (w *aiWorktreeScan) projectContainers(dir string, device os.FileInfo, depth
 	if err := w.visit(); err != nil {
 		return err
 	}
-	for _, tool := range []struct{ dir, name string }{{".claude", "Claude Code"}, {".cursor", "Cursor"}} {
+	for _, tool := range []struct{ dir, name string }{{".claude", "Claude Code"}, {".cursor", "Cursor"}, {".codex", "Codex"}} {
 		if err := w.container(aiWorktreeContainer{filepath.Join(dir, tool.dir, "worktrees"), tool.name}); err != nil {
 			return err
 		}
