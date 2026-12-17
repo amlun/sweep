@@ -1,0 +1,127 @@
+// Loaded temporarily by go test -overlay. No scan, system sampling, or file operation.
+package ui
+
+import (
+	"context"
+	"image/png"
+	"os"
+	"path/filepath"
+	"testing"
+	"time"
+
+	"github.com/amlun/sweep/internal/scan"
+	"github.com/amlun/sweep/internal/system"
+	native "github.com/egoist/mygo/ui"
+)
+
+func TestWebGallery(t *testing.T) {
+	dir := os.Getenv("SWEEP_WEB_SHOTS")
+	if dir == "" {
+		t.Skip("set SWEEP_WEB_SHOTS")
+	}
+	now := time.Date(2026, 12, 12, 9, 41, 0, 0, time.Local)
+	for _, theme := range []string{"light", "dark"} {
+		capture := func(name string, a *app) {
+			t.Helper()
+			a.config.Appearance = theme
+			v := native.NewTester(a.view, 1000, 680)
+			v.SetScale(2)
+			v.Advance(time.Second)
+			screen := v.Image()
+			if screen.Bounds().Dx() != 2000 || screen.Bounds().Dy() != 1360 {
+				t.Fatalf("unexpected size: %v", screen.Bounds())
+			}
+			f, err := os.Create(filepath.Join(dir, name+"-"+theme+".png"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer f.Close()
+			if err = png.Encode(f, screen); err != nil {
+				t.Fatal(err)
+			}
+		}
+		ai, ad := aiFixture()
+		ad.scannedAt = now
+		// Limit this sample list to complete rows in the gallery window.
+		ad.result.Entries = ad.result.Entries[:len(ad.result.Entries)-1]
+		ad.selected = make([]bool, len(ad.result.Entries))
+		ad.filter()
+		capture("ai", ai)
+		ai.page = homePage
+		ai.disk = system.Disk{Total: 512_000_000_000, Available: 163_800_000_000}
+		ai.operation = newOperationReview(page(scan.Smart), "清理结果", "已回收", []operationTarget{{name: "build.log", path: "/Users/demo/Library/Logs/build.log"}}, []string{"/Users/demo/Library/Logs/build.log"}, nil, false)
+		ai.operation.at = now.Add(-9 * time.Minute)
+		ai.operation.open = false
+		capture("overview", ai)
+
+		space := newApp("/Users/demo")
+		space.page = page(scan.Space)
+		sd := space.pages[space.page]
+		sd.scanned = true
+		sd.scannedAt = now
+		for _, entry := range []struct {
+			name string
+			mb   int64
+		}{
+			{"Movies", 62300}, {"Pictures", 42100}, {"Projects", 31600}, {"Library", 28800}, {"Downloads", 16700}, {"Documents", 12600}, {"Music", 10400},
+		} {
+			sd.result.Entries = append(sd.result.Entries, scan.Entry{Path: space.home + "/" + entry.name, Name: entry.name, Directory: true, Size: entry.mb * 1_000_000, State: scan.Complete})
+			sd.result.Bytes += entry.mb * 1_000_000
+		}
+		sd.result.AllocatedKnown = true
+		sd.result.Allocated = sd.result.Bytes - 800_000_000
+		sd.selected = make([]bool, len(sd.result.Entries))
+		sd.filter()
+		capture("space", space)
+		monitor := monitorReviewFixture()
+		monitor.monitor.At = now
+		monitor.monitor.Processes = nil
+		for i, name := range []string{"Preview", "Terminal", "Sweep", "Finder", "Notes", "Safari", "Calendar", "Mail"} {
+			monitor.monitor.Processes = append(monitor.monitor.Processes, system.Process{PID: 223 + i*36, Name: name, CPU: []float64{24.8, 15.2, 8.7, 4.4, 3.7, 2.8, 1.6, 1.1}[i], Memory: []float64{1.3, 2.5, 0.2, 0.8, 0.6, 4.2, 0.5, 1.1}[i]})
+		}
+		m := &monitor.monitor
+		m.Memory.FreeReady, m.Memory.InactiveReady, m.Memory.PurgeableReady = true, true, true
+		m.Memory.Free, m.Memory.Inactive, m.Memory.Purgeable = 4<<30, 2<<30, 1<<30
+		m.Battery.Health, m.Battery.HealthReady, m.Battery.Cycles, m.Battery.CyclesReady = 97, true, 42, true
+		for i, load := range []float64{13, 19, 16, 21, 25, 18, 17, 23, 44, 63, 65, 43, 54, 49, 38, 27, 29, 33, 24, 18, 15, 21, 36, 40, 23, 27, 18, 24, 21, 23.4} {
+			m.CPU = load
+			m.Memory.Used = uint64(10600+i*70) << 20
+			m.Disks = []system.Rate{{Name: "disk0", In: load * 490_000}}
+			m.Network = []system.Rate{{Name: "en0", In: float64(i%7+1) * 416_000, Out: float64(i%5+1) * 240_000}}
+			monitor.monitorHistory.add(*m)
+		}
+		capture("monitor", monitor)
+		daily := newApp("/Users/demo")
+		daily.page = page(scan.Smart)
+		dd := daily.pages[daily.page]
+		dd.scanned = true
+		dd.scannedAt = now
+		for _, e := range []struct {
+			category, name, folder string
+			mb                     int64
+		}{
+			{"应用缓存", "Studio", "Library/Caches/com.example.Studio", 410},
+			{"应用缓存", "Notes", "Library/Caches/com.example.Notes", 248},
+			{"应用缓存", "Atlas", "Library/Caches/com.example.Atlas", 132},
+			{"日志文件", "build.log", "Library/Logs/build.log", 18},
+			{"日志文件", "export.log", "Library/Logs/export.log", 12},
+			{"构建产物", "DerivedData", "Library/Developer/Xcode/DerivedData/Demo/Build/Products", 3120},
+		} {
+			dd.result.Entries = append(dd.result.Entries, scan.Entry{Path: daily.home + "/" + e.folder, Name: e.name, Category: e.category, Size: e.mb * 1_000_000, Removable: true, Directory: e.category != "日志文件"})
+		}
+		dd.selected = make([]bool, len(dd.result.Entries))
+		dd.cleanup.expanded = map[string]bool{"应用缓存": true}
+		dd.filter()
+		capture("cleanup", daily)
+
+		deep, d := cleanupFixture()
+		d.scannedAt = now
+		d.cleanup.expanded = map[string]bool{"开发缓存": true, "安装包": true}
+		d.selected[3], d.selected[4] = true, true
+		d.recount()
+		d.filter()
+		capture("organize", deep)
+		deep.openConfirmation(recycleConfirmation(d.result.Entries[3:]), "等待清理确认", func(context.Context) { t.Error("confirmation must not execute") })
+		capture("review", deep)
+	}
+}
