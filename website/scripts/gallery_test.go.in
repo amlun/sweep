@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/amlun/sweep/internal/i18n"
 	"github.com/amlun/sweep/internal/scan"
 	"github.com/amlun/sweep/internal/system"
 	native "github.com/egoist/mygo/ui"
@@ -18,6 +19,14 @@ func TestWebGallery(t *testing.T) {
 	dir := os.Getenv("SWEEP_WEB_SHOTS")
 	if dir == "" {
 		t.Skip("set SWEEP_WEB_SHOTS")
+	}
+	switch lang := os.Getenv("SWEEP_WEB_LANG"); lang {
+	case "en":
+		i18n.Set(i18n.English)
+	case "zh":
+		i18n.Set(i18n.Chinese)
+	default:
+		t.Fatalf("unsupported screenshot language: %q", lang)
 	}
 	now := time.Date(2026, 12, 12, 9, 41, 0, 0, time.Local)
 	for _, theme := range []string{"light", "dark"} {
