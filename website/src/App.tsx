@@ -254,8 +254,8 @@ function App() {
         <div className="stage">
           <div className="wind" aria-hidden="true"><i /><i /><i /></div>
           <section className="intro wrap">
-            <h1>{t.hero.titleBefore}<span>{t.hero.titleHighlight}</span></h1>
-            <p>{t.hero.body}<br />{t.hero.bodyLine2}</p>
+            <h1>{t.hero.titleBefore}{t.hero.titleJoin}<span>{t.hero.titleHighlight}</span></h1>
+            <p>{t.hero.body}{t.hero.bodyJoin}<br />{t.hero.bodyLine2}</p>
             <div className="actions">
               <a href="#build" className="button primary"><Download />{t.hero.download}</a>
               <a href="#safety" className="link">{t.hero.example}<ArrowDown /></a>
@@ -267,7 +267,7 @@ function App() {
         <section id="safety" className="safety wrap">
           <div>
             <p className="label">{t.review.label}</p>
-            <h2>{t.review.headingBefore}<br />{t.review.headingAfter}</h2>
+            <h2>{t.review.headingBefore}{t.review.headingJoin}<br />{t.review.headingAfter}</h2>
             <p>{t.review.body1}</p>
             <p>{t.review.body2}</p>
           </div>

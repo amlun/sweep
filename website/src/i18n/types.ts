@@ -45,9 +45,13 @@ export type Messages = {
   }
   hero: {
     titleBefore: string
+    /** Separator between titleBefore and titleHighlight when they share a line. */
+    titleJoin: string
     titleHighlight: string
     body: string
     bodyLine2: string
+    /** Separator between body and bodyLine2 when the line break is hidden. */
+    bodyJoin: string
     download: string
     example: string
   }
@@ -68,6 +72,8 @@ export type Messages = {
     alt: string
     label: string
     headingBefore: string
+    /** Separator between headingBefore and headingAfter when the line break is hidden. */
+    headingJoin: string
     headingAfter: string
     body1: string
     body2: string
