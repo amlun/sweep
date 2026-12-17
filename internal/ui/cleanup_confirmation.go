@@ -1,8 +1,9 @@
 package ui
 
 import (
-	"fmt"
 	"strings"
+
+	"github.com/amlun/sweep/internal/i18n"
 
 	"github.com/amlun/sweep/internal/scan"
 	"github.com/amlun/sweep/internal/system"
@@ -27,7 +28,7 @@ func recycleConfirmation(entries []scan.Entry) confirmationOptions {
 			models++
 		}
 		if entry.AI.Action != "" && entry.AI.Impact != "" {
-			impact := entry.AI.Tool + " · " + entry.AI.Impact
+			impact := i18n.Text(entry.AI.Tool) + " · " + i18n.Text(entry.AI.Impact)
 			if !impacts[impact] {
 				impacts[impact] = true
 				if len(managementImpacts) < 8 {
@@ -37,21 +38,21 @@ func recycleConfirmation(entries []scan.Entry) confirmationOptions {
 		}
 	}
 	if sessions > 0 {
-		fmt.Fprintf(&detail, "\n包含 %d 个本地会话，回收后这些本地历史将无法继续使用。\n", sessions)
+		detail.WriteString(i18n.T("includes_d_local_sessions_after_recycling_this_local_history_can", sessions))
 	}
 	if models > 0 {
-		fmt.Fprintf(&detail, "\n包含 %d 个模型或版本，后续使用可能需要重新下载或重建工具索引。\n", models)
+		detail.WriteString(i18n.T("includes_d_models_or_versions_later_use_may_require_re_download", models))
 	}
 	for _, impact := range managementImpacts {
 		detail.WriteString(impact + "\n")
 	}
 	if len(impacts) > len(managementImpacts) {
-		detail.WriteString("其他影响可在所选项目详情中查看。\n")
+		detail.WriteString(i18n.T("other_impacts_are_in_the_selected_item_details"))
 	}
-	detail.WriteString("\n将移入系统废纸篓，可在 Finder 中恢复。磁盘空间在清空废纸篓后释放。请先关闭相关应用。")
+	detail.WriteString(i18n.T("items_move_to_trash_and_can_be_restored_in_finder_disk_space_fre"))
 	return confirmationOptions{Items: operationTargets(entries), MessageOptions: mygo.MessageOptions{
-		Type: mygo.MessageWarning, Title: "确认移入废纸篓",
-		Message: fmt.Sprintf("移入废纸篓 %d 项（%s）？", len(entries), system.Bytes(bytes)), Detail: detail.String(),
-		Buttons: []string{"取消", "移入废纸篓"}, DefaultButton: 0, CancelButton: 0, DestructiveButtons: []int{1},
+		Type: mygo.MessageWarning, Title: i18n.T("confirm_move_to_trash"),
+		Message: i18n.T("move_d_items_to_trash_s", len(entries), system.Bytes(bytes)), Detail: detail.String(),
+		Buttons: []string{i18n.T("cancel"), i18n.T("move_to_trash")}, DefaultButton: 0, CancelButton: 0, DestructiveButtons: []int{1},
 	}}
 }

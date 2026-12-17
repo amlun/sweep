@@ -1,5 +1,7 @@
 # 发布 Sweep
 
+[English](RELEASING.en.md)
+
 仓库里有三个 GitHub Actions 工作流：
 
 | 工作流 | 触发条件 | 做什么 |

@@ -226,7 +226,7 @@ func (a *app) uninstallView(c *native.Context) {
 				native.Text(c, i18n.Text(target.Entry.Category)).FillWidth().FontSize(13).Bold().MaxLines(2)
 				detail := target.Entry.Path
 				if target.Entry.RuleName != "" {
-					detail += "\n来源：" + target.Entry.RuleName + "\n" + target.Entry.Note
+					detail += i18n.T("source") + i18n.Text(target.Entry.RuleName) + "\n" + i18n.Text(target.Entry.Note)
 				}
 				native.Text(c, displayPath(target.Entry.Path, a.home)).FillWidth().FontSize(11).TextColor(p.muted).MaxLines(1).TruncateMiddle().Tooltip(i18n.Text(detail))
 				if target.Protected {
@@ -258,9 +258,9 @@ func (a *app) uninstallView(c *native.Context) {
 		}
 	}
 	native.Row(c).FillWidth().Gap(12).AlignItems(native.Center).Children(func() {
-		native.Text(c, i18n.Text(fmt.Sprintf("%d 个应用 · %d 项 · %s", len(s.plan.Groups), count, system.Bytes(bytes)))).FontSize(12).TextColor(p.muted)
+		native.Text(c, i18n.Text(i18n.T("d_apps_d_items_s", len(s.plan.Groups), count, system.Bytes(bytes)))).FontSize(12).TextColor(p.muted)
 		native.Spacer(c)
-		if a.primary(c, "确认卸载…").Disabled(a.busy).Clicked() {
+		if a.primary(c, i18n.T("confirm_uninstall_2")).Disabled(a.busy).Clicked() {
 			a.confirmUninstall()
 		}
 	})
@@ -294,7 +294,7 @@ func (a *app) confirmUninstall() {
 			a.uninstall = nil
 			a.cancel = nil
 			a.refreshApplicationRunning()
-			message := cleanupOutcome(fmt.Sprintf("已卸载 %d 个应用 · 已移入废纸篓 %s", len(outcome.RemovedApps), system.Bytes(outcome.Bytes)), outcome.Failed, outcome.Canceled)
+			message := cleanupOutcome(i18n.T("uninstalled_d_apps_moved_s_to_trash", len(outcome.RemovedApps), system.Bytes(outcome.Bytes)), outcome.Failed, outcome.Canceled)
 			if len(outcome.Failed) > 0 {
 				message += "：" + outcome.Failed[0]
 			}

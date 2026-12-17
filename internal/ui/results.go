@@ -66,7 +66,7 @@ func (a *app) resultList(c *native.Context, d *pageData) {
 				note := resultNote(a.page, e)
 				detail := e.Path + "\n" + note
 				if e.RuleName != "" {
-					detail += "\n来源：" + e.RuleName
+					detail += i18n.T("source") + i18n.Text(e.RuleName)
 				}
 				native.Text(c, displayPath(e.Path, a.home)).FillWidth().FontSize(11).TextColor(p.muted).MaxLines(1).TruncateMiddle().Tooltip(i18n.Text(detail))
 				if note != "" {

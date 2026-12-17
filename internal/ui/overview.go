@@ -1,7 +1,6 @@
 package ui
 
 import (
-	"fmt"
 	"strings"
 	"time"
 
@@ -103,7 +102,7 @@ func (a *app) aiOverviewCard(c *native.Context) {
 					native.Text(c, i18n.Text("已识别 "+size)).FontSize(14).Bold().TextColor(p.text)
 					native.Text(c, i18n.Text("可重建 "+system.Bytes(d.ai.candidateBytes))).FontSize(11).TextColor(p.muted)
 					native.Spacer(c)
-					label := fmt.Sprintf("%d 个工具", d.ai.toolCount)
+					label := i18n.T("d_tools", d.ai.toolCount)
 					if !d.scannedAt.IsZero() {
 						label += " · " + d.scannedAt.Format("01-02 15:04")
 					}
@@ -168,12 +167,12 @@ func (a *app) recentOperationCard(c *native.Context) {
 			return
 		}
 		r := a.operation
-		parts := []string{fmt.Sprintf("%s %d 项", r.completedLabel, r.counts[operationSucceeded])}
+		parts := []string{i18n.T("s_d_items_2", i18n.Text(r.completedLabel), r.counts[operationSucceeded])}
 		if r.counts[operationFailed] > 0 {
-			parts = append(parts, fmt.Sprintf("失败 %d 项", r.counts[operationFailed]))
+			parts = append(parts, i18n.T("d_failed", r.counts[operationFailed]))
 		}
 		if r.counts[operationPending] > 0 {
-			parts = append(parts, fmt.Sprintf("未处理 %d 项", r.counts[operationPending]))
+			parts = append(parts, i18n.T("d_skipped", r.counts[operationPending]))
 		}
 		label := strings.Join(parts, " · ")
 		native.Text(c, i18n.Text(label)).FontSize(11).TextColor(p.muted).MaxLines(2).Tooltip(i18n.Text(r.title + "\n" + label))

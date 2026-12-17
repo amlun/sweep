@@ -124,7 +124,7 @@ func newOperationReview(p page, title, completedLabel string, targets []operatio
 			for _, j := range groups[item.group] {
 				other := &review.items[j]
 				if other.group == item.group && other.path != item.path && other.status == operationPending {
-					other.detail = "关联文件已保留 · " + reason
+					other.detail = i18n.T("operation_related_kept", i18n.Text(reason))
 				}
 			}
 		}
@@ -174,44 +174,44 @@ func (r *operationReview) applyFilter(status operationStatus) {
 }
 
 func (r *operationReview) summary() string {
-	return fmt.Sprintf("%s %d 项 · 失败 %d 项 · 未处理 %d 项", r.completedLabel, r.counts[operationSucceeded], r.counts[operationFailed], r.counts[operationPending])
+	return i18n.T("operation_summary", i18n.Text(r.completedLabel), r.counts[operationSucceeded], r.counts[operationFailed], r.counts[operationPending])
 }
 
 func (r *operationReview) statusLabel(status operationStatus) string {
 	switch status {
 	case operationSucceeded:
-		return r.completedLabel
+		return i18n.Text(r.completedLabel)
 	case operationFailed:
-		return "失败"
+		return i18n.T("failed")
 	case operationNotice:
-		return "提示"
+		return i18n.T("notes")
 	default:
-		return "未处理"
+		return i18n.T("skipped")
 	}
 }
 
 func (r *operationReview) recoveryText() string {
 	if r.page == page(scan.Trash) {
-		return "已永久删除的内容无法恢复，未完成的目录可能已删除部分子项"
+		return i18n.T("permanently_deleted_content_cannot_be_restored_unfinished_folder")
 	}
-	return "已回收的内容可在 Finder 废纸篓中恢复"
+	return i18n.T("recycled_items_can_be_restored_from_trash_in_finder")
 }
 
 // textReport is generated only on an explicit copy action, never each frame.
 // Always include every outcome, independently of the current search/filter.
 func (r *operationReview) textReport() string {
 	var text strings.Builder
-	fmt.Fprintf(&text, "Sweep · %s\n%s\n%s", r.title, r.at.Format("2006-01-02 15:04:05 MST"), r.summary())
+	fmt.Fprintf(&text, "Sweep · %s\n%s\n%s", i18n.Text(r.title), r.at.Format("2006-01-02 15:04:05 MST"), r.summary())
 	if notices := r.counts[operationNotice]; notices > 0 {
-		fmt.Fprintf(&text, " · 提示 %d 条", notices)
+		text.WriteString(i18n.T("operation_notices", notices))
 	}
 	text.WriteString("\n\n")
 	for _, item := range r.items {
-		fmt.Fprintf(&text, "[%s] %s\n", r.statusLabel(item.status), item.name)
+		fmt.Fprintf(&text, "[%s] %s\n", r.statusLabel(item.status), i18n.Text(item.name))
 		if item.path != "" {
-			fmt.Fprintf(&text, "路径：%s\n", item.path)
+			text.WriteString(i18n.T("operation_path", item.path))
 		}
-		fmt.Fprintf(&text, "说明：%s\n\n", item.detail)
+		text.WriteString(i18n.T("operation_note", i18n.Text(item.detail)))
 	}
 	text.WriteString(r.recoveryText())
 	text.WriteByte('\n')
@@ -220,10 +220,10 @@ func (r *operationReview) textReport() string {
 
 func (r *operationReview) copyReport(write func(string) error) {
 	if err := write(r.textReport()); err != nil {
-		r.feedback = "复制失败：" + err.Error()
+		r.feedback = i18n.T("copy_failed") + err.Error()
 		return
 	}
-	r.feedback = fmt.Sprintf("报告已复制 · 包含全部 %d 项结果", len(r.items))
+	r.feedback = i18n.T("report_copied_includes_all_d_results", len(r.items))
 }
 
 func (a *app) operationResultsView(c *native.Context) {
@@ -259,7 +259,7 @@ func (a *app) operationResultsView(c *native.Context) {
 				if option.status == operationNotice && r.counts[operationNotice] == 0 {
 					continue
 				}
-				label := option.label
+				label := i18n.Text(option.label)
 				if option.status != "" {
 					label += fmt.Sprintf(" %d", r.counts[option.status])
 				}
@@ -331,7 +331,7 @@ func (a *app) operationResultsView(c *native.Context) {
 	})
 	label := r.recoveryText()
 	if r.counts[operationNotice] > 0 {
-		label += fmt.Sprintf(" · 另有 %d 条执行提示", r.counts[operationNotice])
+		label += i18n.T("plus_d_operation_notes", r.counts[operationNotice])
 	}
 	native.Column(c).FillWidth().Gap(4).Children(func() {
 		if r.feedback != "" {

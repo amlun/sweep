@@ -2,7 +2,6 @@ package ui
 
 import (
 	"context"
-	"fmt"
 	"strings"
 	"time"
 
@@ -51,11 +50,11 @@ func (a *app) trashFooter(c *native.Context, d *pageData) {
 			a.emptyTrash(true)
 		}
 		native.Spacer(c)
-		label := fmt.Sprintf("%d 个项目", len(d.visible))
+		label := i18n.T("d_items", len(d.visible))
 		if d.count > 0 {
-			label = fmt.Sprintf("已选 %d 项 · %s", d.count, system.Bytes(d.bytes))
+			label = i18n.T("selected_d_items_s", d.count, system.Bytes(d.bytes))
 			if d.hiddenSelected > 0 {
-				label += fmt.Sprintf(" · 筛选外 %d 项", d.hiddenSelected)
+				label += i18n.T("d_outside_filter", d.hiddenSelected)
 			}
 		}
 		native.Text(c, i18n.Text(label)).MinWidth(0).FontSize(11).TextColor(a.palette.muted).MaxLines(1).Tooltip(i18n.Text(label + "\n" + a.message))
@@ -81,12 +80,12 @@ func trashConfirmation(entries []scan.Entry, all bool) confirmationOptions {
 	for _, e := range entries {
 		bytes += e.Size
 	}
-	detail := "仅处理当前用户的 ~/.Trash，不包含外接磁盘。永久删除后无法从废纸篓恢复。扫描后新增、已变化或受保护的文件将保留。"
-	message := fmt.Sprintf("永久删除所选 %d 项（%s）？", len(entries), system.Bytes(bytes))
+	detail := i18n.T("only_the_current_user_s_trash_is_handled_not_external_disks_perm")
+	message := i18n.T("permanently_delete_the_selected_d_items_s", len(entries), system.Bytes(bytes))
 	if all {
-		message = fmt.Sprintf("永久删除本次扫描的全部 %d 项（%s）？", len(entries), system.Bytes(bytes))
+		message = i18n.T("permanently_delete_all_d_items_from_this_scan_s", len(entries), system.Bytes(bytes))
 	}
-	return confirmationOptions{Items: operationTargets(entries), MessageOptions: mygo.MessageOptions{Type: mygo.MessageWarning, Title: "确认清理废纸篓", Message: message, Detail: detail, Buttons: []string{"取消", "永久删除"}, DefaultButton: 0, CancelButton: 0, DestructiveButtons: []int{1}}}
+	return confirmationOptions{Items: operationTargets(entries), MessageOptions: mygo.MessageOptions{Type: mygo.MessageWarning, Title: i18n.T("confirm_emptying_trash"), Message: message, Detail: detail, Buttons: []string{i18n.T("cancel"), i18n.T("delete_permanently")}, DefaultButton: 0, CancelButton: 0, DestructiveButtons: []int{1}}}
 }
 
 func (a *app) emptyTrash(all bool) {
@@ -125,14 +124,14 @@ func (a *app) emptyTrash(all bool) {
 			d.dropEntries(report.Removed)
 			d.stale = report.Canceled || len(report.Failed) > 0
 			a.markPagesStale(page(scan.Trash), page(scan.Applications))
-			a.message = fmt.Sprintf("已永久删除 %d 项 · 已删除文件共 %s", len(report.Removed), system.Bytes(report.Bytes))
+			a.message = i18n.T("permanently_deleted_d_items_s_removed", len(report.Removed), system.Bytes(report.Bytes))
 			if len(report.Failed) > 0 {
-				a.message += fmt.Sprintf(" · %d 项未完成：%s", len(report.Failed), report.Failed[0])
+				a.message += i18n.T("d_incomplete_s", len(report.Failed), report.Failed[0])
 			}
 			if report.Canceled {
-				a.message += " · 已停止"
+				a.message += i18n.T("stopped")
 			}
-			a.message += " · 请刷新查看剩余内容"
+			a.message += i18n.T("refresh_to_see_remaining_items")
 			a.refreshDisk()
 		})
 	})

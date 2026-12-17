@@ -1,7 +1,6 @@
 package ui
 
 import (
-	"fmt"
 	"slices"
 	"strings"
 
@@ -147,7 +146,7 @@ func (d *pageData) cleanupRows() {
 
 func keptLabel(label string, kept int) string {
 	if kept > 0 {
-		label += fmt.Sprintf(" · 保留 %d 项", kept)
+		label += i18n.T("kept_d_items", kept)
 	}
 	return label
 }
@@ -170,9 +169,9 @@ func (a *app) cleanupToolbar(c *native.Context, d *pageData) {
 			numericTransition(c, native.Text(c, i18n.Text(system.Bytes(d.cleanup.candidateBytes))).FontSize(24).Bold().TextColor(p.accent).Tooltip(i18n.T("logical_size_emptying_trash_is_required_to_free_space_after_movi")))
 		})
 		native.Column(c).Grow(1).MinWidth(0).Gap(5).Children(func() {
-			label := keptLabel(fmt.Sprintf("可清理 %d 项", d.cleanup.candidates), d.cleanup.kept)
+			label := keptLabel(i18n.T("d_removable_2", d.cleanup.candidates), d.cleanup.kept)
 			if strings.TrimSpace(d.query) != "" || d.category != "" {
-				label += fmt.Sprintf(" · 匹配 %d 项", len(d.visible))
+				label += i18n.T("matched_d_items", len(d.visible))
 			}
 			native.Text(c, i18n.Text(label)).FillWidth().FontSize(11).TextColor(p.muted).MaxLines(2)
 			if d.count > 0 {
@@ -242,12 +241,12 @@ func (a *app) cleanupGroupHeader(c *native.Context, d *pageData, group cleanupGr
 			native.Row(c).FillWidth().Gap(12).AlignItems(native.Center).Children(func() {
 				native.Column(c).Grow(1).MinWidth(0).Gap(6).Children(func() {
 					native.Text(c, i18n.Text(group.category)).FontSize(14).Bold().MaxLines(1)
-					label := keptLabel(fmt.Sprintf("%d 项", group.removable), len(group.indices)-group.removable)
+					label := keptLabel(i18n.T("d_items_2", group.removable), len(group.indices)-group.removable)
 					if group.removable == 0 {
-						label = fmt.Sprintf("保留 %d 项", len(group.indices))
+						label = i18n.T("kept_d_items_2", len(group.indices))
 					}
 					if group.selected > 0 {
-						label += fmt.Sprintf(" · 已选 %d 项", group.selected)
+						label += i18n.T("selected_d_items", group.selected)
 					}
 					native.Text(c, i18n.Text(label)).FontSize(11).TextColor(p.muted)
 				})
@@ -311,7 +310,7 @@ func (a *app) cleanupEntry(c *native.Context, d *pageData, i int) {
 			detail += "\n" + e.Note
 		}
 		if e.RuleName != "" {
-			detail += "\n来源：" + e.RuleName
+			detail += i18n.T("source") + i18n.Text(e.RuleName)
 		}
 		// Kept entries are not measured as trees; their reason replaces the size.
 		secondary, size := displayPath(e.Path, a.home), system.Bytes(e.Size)

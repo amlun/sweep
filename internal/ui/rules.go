@@ -3,7 +3,6 @@ package ui
 import (
 	"context"
 	"errors"
-	"fmt"
 
 	"github.com/amlun/sweep/internal/i18n"
 	"github.com/amlun/sweep/internal/rules"
@@ -42,14 +41,7 @@ func (a *app) loadRuleStore() {
 }
 
 func (a *app) ruleSettings(c *native.Context) {
-	label := "规则读取中…"
-	if a.ruleSnapshot.Set != nil && !a.ruleLoading {
-		source := "内置"
-		if a.ruleSnapshot.Downloaded {
-			source = "已更新"
-		}
-		label = "规则 " + a.ruleSnapshot.Set.Version() + " · " + source
-	}
+	label := ruleStatus(a.ruleSnapshot, a.ruleLoading)
 	detail := "仅接受可信签名规则\n" + a.ruleSnapshot.Summary
 	if a.ruleURL == "" {
 		detail += "\n在线更新渠道未配置"
@@ -92,7 +84,7 @@ func (a *app) ruleSettings(c *native.Context) {
 		if candidate := a.ruleCandidate; candidate != nil {
 			a.settingsDivider(native.Row(c).FillWidth().PaddingY(12)).Gap(8).AlignItems(native.Center).Children(func() {
 				a.iconBadge(c, "sparkle", 24, p.accent)
-				native.Text(c, i18n.Text(fmt.Sprintf("新规则 %s · %s", candidate.Version(), candidate.Summary()))).Grow(1).MinWidth(0).MaxLines(2).FontSize(12).Tooltip(i18n.Text(candidate.Summary()))
+				native.Text(c, i18n.Text(i18n.T("new_rules_s_s", candidate.Version(), candidate.Summary()))).Grow(1).MinWidth(0).MaxLines(2).FontSize(12).Tooltip(i18n.Text(candidate.Summary()))
 				if native.Button(c, i18n.T("cancel_update")).FontSize(11).Disabled(a.busy).Clicked() {
 					a.ruleCandidate = nil
 				}
@@ -135,15 +127,15 @@ func (a *app) checkRuleUpdate(importFile bool) {
 			a.busy = false
 			a.cancel = nil
 			if canceled {
-				a.message = "规则更新已停止"
+				a.message = i18n.T("rule_update_stopped")
 				return
 			}
 			if err != nil {
 				if errors.Is(err, rules.ErrNoUpdate) {
-					a.message = "没有可安装的新规则"
+					a.message = i18n.T("no_newer_rules_to_install")
 					return
 				}
-				a.message = "规则更新失败：" + err.Error()
+				a.message = i18n.T("rule_update_failed") + err.Error()
 				return
 			}
 			a.ruleCandidate = candidate
@@ -168,7 +160,7 @@ func (a *app) applyRuleUpdate(rollback bool) {
 		a.post(func() {
 			a.busy = false
 			if err != nil {
-				a.message = "规则切换失败：" + err.Error()
+				a.message = i18n.T("rule_switch_failed") + err.Error()
 				return
 			}
 			a.ruleSwitched(snapshot)
@@ -186,5 +178,16 @@ func (a *app) ruleSwitched(snapshot rules.Snapshot) {
 	a.markPageStale(page(scan.Smart))
 	a.markPageStale(page(scan.Deep))
 	a.markPageStale(page(scan.AI))
-	a.message = "规则已切换至 " + snapshot.Set.Version() + "，请重新扫描"
+	a.message = i18n.T("rules_switched_scan_again", snapshot.Set.Version())
+}
+
+func ruleStatus(snapshot rules.Snapshot, loading bool) string {
+	if snapshot.Set == nil || loading {
+		return i18n.T("reading_rules")
+	}
+	source := i18n.T("built_in")
+	if snapshot.Downloaded {
+		source = i18n.T("updated")
+	}
+	return i18n.T("rules_status", snapshot.Set.Version(), source)
 }
