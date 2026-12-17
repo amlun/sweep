@@ -2,10 +2,10 @@
 <html lang="zh-CN">
   <head>
     <meta charset="UTF-8" />
-    <link rel="icon" type="image/png" href="/sweep-icon.png" />
+    <link rel="icon" type="image/webp" href="/sweep.webp" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#F6F4EF" />
-    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#141415" />
+    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#FAFCFB" />
+    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#101716" />
     <meta name="color-scheme" content="light dark" />
     <meta name="description" content="Sweep 是一款开源的 macOS 清理与空间整理工具。扫描只读，结果默认不勾选，确认后才移入废纸篓。" />
     <meta property="og:type" content="website" />
@@ -16,6 +16,14 @@
   </head>
   <body>
     <div id="root"></div>
+    <noscript>
+      <main style="max-width:64rem; margin:3rem auto; font-family:system-ui">
+        <h1>Sweep · 清理之前，先看清楚。</h1>
+        <p>开源的 Mac 清理工具。扫描只读，默认不勾选，确认后才移入废纸篓。</p>
+        <p><a href="https://github.com/amlun/sweep/releases/latest">下载 Apple 芯片或 Intel 版</a> · <a href="https://github.com/amlun/sweep">GitHub</a></p>
+        <img src="/images/overview-light.webp" alt="Sweep 概览" style="width:100%">
+      </main>
+    </noscript>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
