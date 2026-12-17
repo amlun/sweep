@@ -221,6 +221,7 @@ nav {
 }
 
 .scene-tabs { gap: 2px; }
+.scene-tabs button { white-space: nowrap; flex-shrink: 0; }
 .mobile-picker, .position { display: none; }
 .enlarge { color: var(--body); }
 .window, .detail {

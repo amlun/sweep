@@ -52,31 +52,37 @@ const en: Messages = {
   scenes: {
     overview: {
       title: 'Overview',
+      tabLabel: 'Overview',
       alt: 'Sweep overview: free space on this Mac, start scanning, AI and development, and recent cleanup results',
       caption: 'See how much space is left, then decide where to start.',
     },
     space: {
       title: 'Space analysis',
+      tabLabel: 'Analysis',
       alt: 'Directory list and treemap side by side, with Movies using the most space',
       caption: 'Larger tiles mean more space used. Double-click to open a folder; going back does not rescan.',
     },
     cleanup: {
       title: 'Daily cleanup',
+      tabLabel: 'Cleanup',
       alt: 'Scan results listed by app caches, log files, and build artifacts, with nothing selected',
       caption: 'Ordinary caches and logs keep the last 7 days by default. Browser caches are judged separately.',
     },
     organize: {
       title: 'Space organization',
+      tabLabel: 'Organize',
       alt: 'After manually selecting the npm cache and an old installer, the checklist shows 460 MB selected',
       caption: 'Expand the list and check paths. Here the npm cache and an old installer are selected, 460 MB total.',
     },
     ai: {
       title: 'AI and development',
+      tabLabel: 'AI & dev',
       alt: 'Working directories, sessions, models, and runtimes counted separately, with reclaimable size marked',
       caption: 'Separate Codex, Claude Code, and similar tool data. Tell rebuildable artifacts from read-only sessions.',
     },
     monitor: {
       title: 'Status monitor',
+      tabLabel: 'Monitor',
       alt: 'CPU, memory trends, disk and network throughput, battery, and active processes',
       caption: 'While this page is visible, system status updates every two seconds. Leaving the page stops sampling.',
     },

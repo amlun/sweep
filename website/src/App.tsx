@@ -119,10 +119,10 @@ function Gallery({ open }: { open: Preview }) {
     <section id="features" className="gallery wrap" aria-label={t.gallery.label}>
       <div className="picker">
         <div ref={tabs} className="scene-tabs" role="tablist" aria-label={t.gallery.features} onKeyDown={onKeyDown}>
-          {scenes.map(({ id, title, icon: Icon }, i) => (
+          {scenes.map(({ id, title, tabLabel, icon: Icon }, i) => (
             <button type="button" key={id} role="tab" aria-selected={i === index}
-              aria-controls="scene" tabIndex={i === index ? 0 : -1} onClick={() => setIndex(i)}>
-              <Icon aria-hidden="true" />{title}
+              aria-controls="scene" aria-label={title} tabIndex={i === index ? 0 : -1} onClick={() => setIndex(i)}>
+              <Icon aria-hidden="true" />{tabLabel}
             </button>
           ))}
         </div>

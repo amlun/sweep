@@ -12,7 +12,7 @@ export type ToolId =
   | 'protect'
   | 'rules'
 
-type SceneCopy = { title: string; alt: string; caption: string }
+type SceneCopy = { title: string; tabLabel: string; alt: string; caption: string }
 type ToolCopy = { title: string; detail: string }
 
 export type Messages = {

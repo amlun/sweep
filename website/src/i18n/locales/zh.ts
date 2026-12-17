@@ -52,31 +52,37 @@ const zh: Messages = {
   scenes: {
     overview: {
       title: '概览',
+      tabLabel: '概览',
       alt: 'Sweep 概览：本机可用空间、开始扫描、AI 与开发和最近的清理结果',
       caption: '先看 Mac 还剩多少空间，再决定从哪里开始。',
     },
     space: {
       title: '空间分析',
+      tabLabel: '空间分析',
       alt: '目录列表与矩形图并排显示，影片占用的空间最大',
       caption: '图块越大，占用越多。双击进入目录，返回时不用重新扫描。',
     },
     cleanup: {
       title: '日常清理',
+      tabLabel: '日常清理',
       alt: '按应用缓存、日志文件和构建产物列出扫描结果，未勾选任何一项',
       caption: '一般缓存与日志默认保留最近 7 天的内容。浏览器缓存单独判断。',
     },
     organize: {
       title: '空间整理',
+      tabLabel: '空间整理',
       alt: '手动选中 npm 缓存和一个旧安装包后，清单显示已选 460 MB',
       caption: '展开列表，核对路径。这里手动选中了 npm 缓存和一个旧安装包，共 460 MB。',
     },
     ai: {
       title: 'AI 与开发',
+      tabLabel: 'AI 与开发',
       alt: '分开统计工作目录、会话、模型和运行环境，标明其中可清理的容量',
       caption: '把 Codex、Claude Code 等工具的数据分开看，区分可重建的产物和只读的会话。',
     },
     monitor: {
       title: '状态监控',
+      tabLabel: '状态监控',
       alt: 'CPU、内存趋势、磁盘和网络吞吐量、电池及活跃进程',
       caption: '页面可见时，每两秒更新一次系统状态。离开页面，采样就会停止。',
     },
