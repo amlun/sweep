@@ -16,7 +16,6 @@ const commands = [
   'open build/darwin-arm64/Sweep.app',
 ].join('\n')
 
-// Screenshots currently ship with Chinese UI chrome; no English screenshot assets yet.
 const sceneOrder: SceneId[] = ['overview', 'space', 'cleanup', 'organize', 'ai', 'monitor']
 const sceneIcons = {
   overview: Gauge,
@@ -76,16 +75,23 @@ function LanguageSwitch() {
 }
 
 function Screenshot({ shot, lazy = false }: { shot: Shot; lazy?: boolean }) {
-  const t = useMessages()
+  const { locale, messages: t } = useLocale()
+  const path = '/images/' + (locale === 'en' ? 'en/' : '') + shot.id
+  return <ScreenshotImage key={path} path={path} shot={shot} lazy={lazy} unavailable={t.gallery.unavailable} />
+}
+
+function ScreenshotImage({ path, shot, lazy, unavailable }: {
+  path: string; shot: Shot; lazy: boolean; unavailable: string
+}) {
   const [failed, setFailed] = useState(false)
   if (failed) {
-    return <span className="unavailable">{t.gallery.unavailable}{shot.alt}</span>
+    return <span className="unavailable">{unavailable}{shot.alt}</span>
   }
   return (
     <picture>
-      <source media="(prefers-color-scheme: dark)" srcSet={'/images/' + shot.id + '-dark.webp'} />
+      <source media="(prefers-color-scheme: dark)" srcSet={path + '-dark.webp'} />
       <img
-        src={'/images/' + shot.id + '-light.webp'} width="2000" height="1360" alt={shot.alt}
+        src={path + '-light.webp'} width="2000" height="1360" alt={shot.alt}
         fetchPriority={lazy ? 'low' : 'high'} loading={lazy ? 'lazy' : 'eager'} decoding="async"
         onError={() => setFailed(true)}
       />
