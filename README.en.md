@@ -4,7 +4,7 @@
 
 <p align="center"><strong>See clearly before you clean.</strong></p>
 
-<p align="center"><a href="./README.md">中文</a> · <a href="./README.en.md">English</a></p>
+<p align="center"><a href="./README.md">中文</a> · English</p>
 
 <p align="center">
   <a href="https://github.com/amlun/sweep/releases/latest"><img src="https://img.shields.io/github/v/release/amlun/sweep?label=Release&color=188438" alt="Release"></a>
