@@ -154,11 +154,20 @@ var appSupportCacheOwners = map[string][]string{
 	"Code - Insiders/CachedData":           {"Code - Insiders", "Electron"},
 	"Code - Insiders/CachedExtensionVSIXs": {"Code - Insiders", "Electron"},
 	"Code - Insiders/logs":                 {"Code - Insiders", "Electron"},
+	"VSCodium/Cache":                       {"VSCodium", "Electron"},
+	"VSCodium/CachedData":                  {"VSCodium", "Electron"},
+	"VSCodium/CachedExtensionVSIXs":        {"VSCodium", "Electron"},
+	"VSCodium/logs":                        {"VSCodium", "Electron"},
 	"Antigravity/Cache":                    {"Antigravity", "Electron"},
 	"Antigravity/Code Cache":               {"Antigravity", "Electron"},
 	"Antigravity/GPUCache":                 {"Antigravity", "Electron"},
 	"Antigravity/DawnGraphiteCache":        {"Antigravity", "Electron"},
 	"Antigravity/DawnWebGPUCache":          {"Antigravity", "Electron"},
+	"Antigravity IDE/Cache":                {"Antigravity IDE", "Electron"},
+	"Antigravity IDE/Code Cache":           {"Antigravity IDE", "Electron"},
+	"Antigravity IDE/GPUCache":             {"Antigravity IDE", "Electron"},
+	"Antigravity IDE/DawnGraphiteCache":    {"Antigravity IDE", "Electron"},
+	"Antigravity IDE/DawnWebGPUCache":      {"Antigravity IDE", "Electron"},
 	"Trae/Cache":                           {"Trae", "Electron"},
 	"Trae/CachedData":                      {"Trae", "Electron"},
 	"Trae/CachedExtensionVSIXs":            {"Trae", "Electron"},
@@ -167,6 +176,14 @@ var appSupportCacheOwners = map[string][]string{
 	"Trae/DawnGraphiteCache":               {"Trae", "Electron"},
 	"Trae/DawnWebGPUCache":                 {"Trae", "Electron"},
 	"Trae/logs":                            {"Trae", "Electron"},
+	"Trae CN/Cache":                        {"Trae CN", "Electron"},
+	"Trae CN/CachedData":                   {"Trae CN", "Electron"},
+	"Trae CN/CachedExtensionVSIXs":         {"Trae CN", "Electron"},
+	"Trae CN/Code Cache":                   {"Trae CN", "Electron"},
+	"Trae CN/GPUCache":                     {"Trae CN", "Electron"},
+	"Trae CN/DawnGraphiteCache":            {"Trae CN", "Electron"},
+	"Trae CN/DawnWebGPUCache":              {"Trae CN", "Electron"},
+	"Trae CN/logs":                         {"Trae CN", "Electron"},
 }
 
 // Rule packages can select a profile root, but cannot supply leaf paths.
@@ -178,6 +195,7 @@ type profileLayout struct {
 var profileLayouts = map[string]profileLayout{
 	"Code/WebStorage":              {[]string{"Code", "Electron"}, []string{"CacheStorage"}, false},
 	"Code - Insiders/WebStorage":   {[]string{"Code - Insiders", "Electron"}, []string{"CacheStorage"}, false},
+	"VSCodium/WebStorage":          {[]string{"VSCodium", "Electron"}, []string{"CacheStorage"}, false},
 	"Cursor/WebStorage":            {[]string{"Cursor", "Electron"}, []string{"CacheStorage"}, false},
 	"Figma/DesktopProfile":         {[]string{"Figma", "Electron"}, []string{"Cache", "Code Cache", "GPUCache", "DawnGraphiteCache", "DawnWebGPUCache"}, true},
 	"Notion/Partitions":            {[]string{"Notion", "Electron"}, []string{"Cache", "Code Cache", "Service Worker/CacheStorage"}, true},
@@ -456,7 +474,7 @@ func validateProcesses(names []string) error {
 	seen := make(map[string]bool)
 	for _, name := range names {
 		// Keep arbitrary commands invalid; these are known macOS executable names.
-		knownSpacedName := slices.Contains([]string{"Google Chrome", "Google Chrome Helper", "Microsoft Edge", "Microsoft Edge Helper", "Brave Browser", "Brave Browser Helper", "Microsoft Teams", "Arc Helper", "Vivaldi Helper", "Code - Insiders"}, name)
+		knownSpacedName := slices.Contains([]string{"Google Chrome", "Google Chrome Helper", "Microsoft Edge", "Microsoft Edge Helper", "Brave Browser", "Brave Browser Helper", "Microsoft Teams", "Arc Helper", "Vivaldi Helper", "Code - Insiders", "Trae CN", "Antigravity IDE"}, name)
 		if seen[name] || len(name) > 64 || !identifier(name) && !knownSpacedName {
 			return errors.New("owner process must be an executable name")
 		}

@@ -70,7 +70,7 @@ func TestChromiumBlockStoreIsNotSplit(t *testing.T) {
 }
 
 func TestCacheDependencyBoundaries(t *testing.T) {
-	for _, tool := range []string{"Code", "Cursor", "CodeBuddy CN", "Code - Insiders", "Antigravity", "Trae"} {
+	for _, tool := range []string{"Code", "Cursor", "CodeBuddy CN", "Code - Insiders", "VSCodium", "Antigravity", "Antigravity IDE", "Trae", "Trae CN"} {
 		t.Run(tool, func(t *testing.T) {
 			home := testDir(t)
 			root := filepath.Join(home, "Library/Application Support", tool, "Cache/Cache_Data")
