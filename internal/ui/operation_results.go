@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/amlun/sweep/internal/apps"
+	"github.com/amlun/sweep/internal/i18n"
 	"github.com/amlun/sweep/internal/scan"
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/transfer"
@@ -123,7 +124,7 @@ func newOperationReview(p page, title, completedLabel string, targets []operatio
 			for _, j := range groups[item.group] {
 				other := &review.items[j]
 				if other.group == item.group && other.path != item.path && other.status == operationPending {
-					other.detail = "关联文件已保留 · " + reason
+					other.detail = i18n.T("operation_related_kept", i18n.Text(reason))
 				}
 			}
 		}
@@ -173,44 +174,44 @@ func (r *operationReview) applyFilter(status operationStatus) {
 }
 
 func (r *operationReview) summary() string {
-	return fmt.Sprintf("%s %d 项 · 失败 %d 项 · 未处理 %d 项", r.completedLabel, r.counts[operationSucceeded], r.counts[operationFailed], r.counts[operationPending])
+	return i18n.T("operation_summary", i18n.Text(r.completedLabel), r.counts[operationSucceeded], r.counts[operationFailed], r.counts[operationPending])
 }
 
 func (r *operationReview) statusLabel(status operationStatus) string {
 	switch status {
 	case operationSucceeded:
-		return r.completedLabel
+		return i18n.Text(r.completedLabel)
 	case operationFailed:
-		return "失败"
+		return i18n.T("failed")
 	case operationNotice:
-		return "提示"
+		return i18n.T("notes")
 	default:
-		return "未处理"
+		return i18n.T("skipped")
 	}
 }
 
 func (r *operationReview) recoveryText() string {
 	if r.page == page(scan.Trash) {
-		return "已永久删除的内容无法恢复，未完成的目录可能已删除部分子项"
+		return i18n.T("permanently_deleted_content_cannot_be_restored_unfinished_folder")
 	}
-	return "已回收的内容可在 Finder 废纸篓中恢复"
+	return i18n.T("recycled_items_can_be_restored_from_trash_in_finder")
 }
 
 // textReport is generated only on an explicit copy action, never each frame.
 // Always include every outcome, independently of the current search/filter.
 func (r *operationReview) textReport() string {
 	var text strings.Builder
-	fmt.Fprintf(&text, "Sweep · %s\n%s\n%s", r.title, r.at.Format("2006-01-02 15:04:05 MST"), r.summary())
+	fmt.Fprintf(&text, "Sweep · %s\n%s\n%s", i18n.Text(r.title), r.at.Format("2006-01-02 15:04:05 MST"), r.summary())
 	if notices := r.counts[operationNotice]; notices > 0 {
-		fmt.Fprintf(&text, " · 提示 %d 条", notices)
+		text.WriteString(i18n.T("operation_notices", notices))
 	}
 	text.WriteString("\n\n")
 	for _, item := range r.items {
-		fmt.Fprintf(&text, "[%s] %s\n", r.statusLabel(item.status), item.name)
+		fmt.Fprintf(&text, "[%s] %s\n", r.statusLabel(item.status), i18n.Text(item.name))
 		if item.path != "" {
-			fmt.Fprintf(&text, "路径：%s\n", item.path)
+			text.WriteString(i18n.T("operation_path", item.path))
 		}
-		fmt.Fprintf(&text, "说明：%s\n\n", item.detail)
+		text.WriteString(i18n.T("operation_note", i18n.Text(item.detail)))
 	}
 	text.WriteString(r.recoveryText())
 	text.WriteByte('\n')
@@ -219,22 +220,22 @@ func (r *operationReview) textReport() string {
 
 func (r *operationReview) copyReport(write func(string) error) {
 	if err := write(r.textReport()); err != nil {
-		r.feedback = "复制失败：" + err.Error()
+		r.feedback = i18n.T("copy_failed") + err.Error()
 		return
 	}
-	r.feedback = fmt.Sprintf("报告已复制 · 包含全部 %d 项结果", len(r.items))
+	r.feedback = i18n.T("report_copied_includes_all_d_results", len(r.items))
 }
 
 func (a *app) operationResultsView(c *native.Context) {
 	r, p := a.operation, a.palette
 	native.Column(c).FillWidth().Gap(6).Children(func() {
 		native.Row(c).FillWidth().Gap(16).AlignItems(native.Center).Children(func() {
-			native.Text(c, r.title).FontSize(24).Bold()
+			native.Text(c, i18n.Text(r.title)).FontSize(24).Bold()
 			native.Spacer(c)
-			if native.Button(c, "复制报告").Height(34).Tooltip("复制全部执行结果，包括完整路径与失败原因；不受当前筛选影响").Clicked() {
+			if native.Button(c, i18n.T("copy_report")).Height(34).Tooltip(i18n.T("copy_all_operation_results_including_full_paths_and_failure_reas")).Clicked() {
 				r.copyReport(func(text string) error { return mygo.Clipboard.Write(transfer.TextData(text)) })
 			}
-			if native.Button(c, "返回列表").Height(34).Clicked() {
+			if native.Button(c, i18n.T("back_to_list")).Height(34).Clicked() {
 				r.open = false
 			}
 		})
@@ -245,9 +246,9 @@ func (a *app) operationResultsView(c *native.Context) {
 	}
 	native.Row(c).FillWidth().Padding(12, 14).Gap(10).AlignItems(native.Center).Radius(8).Background(p.wash(ink)).Children(func() {
 		a.icon(c, symbol, 19, ink)
-		native.Text(c, r.summary()).FontSize(12).Bold().TextColor(p.text).MinWidth(0).MaxLines(2)
+		native.Text(c, i18n.Text(r.summary())).FontSize(12).Bold().TextColor(p.text).MinWidth(0).MaxLines(2)
 		native.Spacer(c)
-		native.Text(c, r.at.Format("15:04")).FontSize(11).TextColor(p.muted).Tooltip(r.at.Format("2006-01-02 15:04:05"))
+		native.Text(c, i18n.Text(r.at.Format("15:04"))).FontSize(11).TextColor(p.muted).Tooltip(i18n.Text(r.at.Format("2006-01-02 15:04:05")))
 	})
 	native.Column(c).FillWidth().Grow(1).MinHeight(0).Children(func() {
 		native.Row(c).FillWidth().Padding(10, 0).Gap(6).AlignItems(native.Center).BorderWidth(0, 0, 1, 0).BorderColor(p.border).Children(func() {
@@ -258,7 +259,7 @@ func (a *app) operationResultsView(c *native.Context) {
 				if option.status == operationNotice && r.counts[operationNotice] == 0 {
 					continue
 				}
-				label := option.label
+				label := i18n.Text(option.label)
 				if option.status != "" {
 					label += fmt.Sprintf(" %d", r.counts[option.status])
 				}
@@ -267,7 +268,7 @@ func (a *app) operationResultsView(c *native.Context) {
 				}
 			}
 			native.Spacer(c)
-			search := native.TextInput(c.Key("operation-search"), &r.query).Label("搜索执行结果").Placeholder("搜索名称、路径或原因").Width(198).Height(30).FontSize(11).Tooltip("搜索执行结果 · ⌘F")
+			search := native.TextInput(c.Key("operation-search"), &r.query).Label(i18n.T("search_operation_results")).Placeholder(i18n.T("search_name_path_or_reason")).Width(198).Height(30).FontSize(11).Tooltip(i18n.T("search_operation_results_f"))
 			if c.Shortcut(native.Cmd, native.KeyF) {
 				search.Focus()
 			}
@@ -278,9 +279,9 @@ func (a *app) operationResultsView(c *native.Context) {
 		if len(r.visible) == 0 {
 			native.Column(c).Grow(1).FillWidth().Center().Gap(10).Children(func() {
 				a.icon(c, "search", 24, p.muted)
-				native.Text(c, "没有匹配的执行结果").FontSize(14).Bold()
-				native.Text(c, "调整搜索条件，或查看全部状态").FontSize(12).TextColor(p.muted)
-				if native.Button(c, "清除筛选").FontSize(12).Height(30).Clicked() {
+				native.Text(c, i18n.T("no_matching_operation_results")).FontSize(14).Bold()
+				native.Text(c, i18n.T("adjust_search_or_view_all_statuses")).FontSize(12).TextColor(p.muted)
+				if native.Button(c, i18n.T("clear_filters")).FontSize(12).Height(30).Clicked() {
 					r.query = ""
 					r.applyFilter("")
 				}
@@ -294,19 +295,19 @@ func (a *app) operationResultsView(c *native.Context) {
 				native.Column(c).Grow(1).MinWidth(0).Gap(5).Children(func() {
 					if item.status == operationSucceeded {
 						native.Row(c).FillWidth().Gap(12).AlignItems(native.Center).Children(func() {
-							native.Text(c, item.name).FontSize(13).Bold().MaxWidth(240).MaxLines(1).Tooltip(item.name)
+							native.Text(c, i18n.Text(item.name)).FontSize(13).Bold().MaxWidth(240).MaxLines(1).Tooltip(i18n.Text(item.name))
 							if item.path != "" {
-								native.Text(c, displayPath(item.path, a.home)).Grow(1).MinWidth(0).SingleLine().TruncateMiddle().FontSize(11).TextColor(p.muted).Tooltip(item.path)
+								native.Text(c, displayPath(item.path, a.home)).Grow(1).MinWidth(0).SingleLine().TruncateMiddle().FontSize(11).TextColor(p.muted).Tooltip(i18n.Text(item.path))
 							}
 						})
 					} else {
-						native.Text(c, item.name).FontSize(13).Bold().MaxLines(1).Tooltip(item.name)
+						native.Text(c, i18n.Text(item.name)).FontSize(13).Bold().MaxLines(1).Tooltip(i18n.Text(item.name))
 						if item.path != "" {
-							native.Text(c, displayPath(item.path, a.home)).FillWidth().FontSize(11).TextColor(p.muted).Tooltip(item.path)
+							native.Text(c, displayPath(item.path, a.home)).FillWidth().FontSize(11).TextColor(p.muted).Tooltip(i18n.Text(item.path))
 						}
 					}
 					if item.status != operationSucceeded {
-						native.Text(c, item.detail).FillWidth().FontSize(12).TextColor(p.text).Tooltip(item.detail)
+						native.Text(c, i18n.Text(item.detail)).FillWidth().FontSize(12).TextColor(p.text).Tooltip(i18n.Text(item.detail))
 					}
 				})
 				label := r.statusLabel(item.status)
@@ -319,9 +320,9 @@ func (a *app) operationResultsView(c *native.Context) {
 				case operationNotice:
 					color = p.blue
 				}
-				native.Text(c, label).FontSize(11).TextColor(color).Padding(4, 7).Radius(5).Background(p.wash(color))
+				native.Text(c, i18n.Text(label)).FontSize(11).TextColor(color).Padding(4, 7).Radius(5).Background(p.wash(color))
 				if item.path != "" && item.status != operationSucceeded {
-					if native.Button(c.Key(fmt.Sprintf("operation-reveal-%d", r.visible[row])), "显示").Label("在 Finder 中显示 " + item.path).FontSize(11).Clicked() {
+					if native.Button(c.Key(fmt.Sprintf("operation-reveal-%d", r.visible[row])), i18n.T("show")).Label(i18n.Text("在 Finder 中显示 " + item.path)).FontSize(11).Clicked() {
 						mygo.Shell.ShowItemInFolder(item.path)
 					}
 				}
@@ -330,12 +331,12 @@ func (a *app) operationResultsView(c *native.Context) {
 	})
 	label := r.recoveryText()
 	if r.counts[operationNotice] > 0 {
-		label += fmt.Sprintf(" · 另有 %d 条执行提示", r.counts[operationNotice])
+		label += i18n.T("plus_d_operation_notes", r.counts[operationNotice])
 	}
 	native.Column(c).FillWidth().Gap(4).Children(func() {
 		if r.feedback != "" {
-			native.Text(c, r.feedback).FontSize(11).TextColor(p.text).MaxLines(2).Tooltip(r.feedback)
+			native.Text(c, i18n.Text(r.feedback)).FontSize(11).TextColor(p.text).MaxLines(2).Tooltip(i18n.Text(r.feedback))
 		}
-		native.Text(c, label).FontSize(11).TextColor(p.muted).MaxLines(2)
+		native.Text(c, i18n.Text(label)).FontSize(11).TextColor(p.muted).MaxLines(2)
 	})
 }

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"time"
 
+	"github.com/amlun/sweep/internal/i18n"
 	"github.com/amlun/sweep/internal/scan"
 	"github.com/egoist/mygo"
 	native "github.com/egoist/mygo/ui"
@@ -70,7 +71,7 @@ func (a *app) checkSoftwareUpdate() {
 	ctx, cancel := context.WithTimeout(s.ctx, 20*time.Second)
 	s.cancelCheck = cancel
 	s.checking = true
-	s.status = "正在检查新版本…"
+	s.status = i18n.T("checking_for_updates")
 	go func() {
 		defer cancel()
 		candidate, err := checkSoftwareVersion(ctx)
@@ -82,7 +83,7 @@ func (a *app) checkSoftwareUpdate() {
 			s.cancelCheck = nil
 			s.checked(candidate, err)
 			if candidate != nil && err == nil && !a.busy && !a.choosingDirectory {
-				a.message = "Sweep " + candidate.version + " 已可用，可在设置中下载更新"
+				a.message = i18n.T("sweep_s_is_available_download_the_update_in_settings", candidate.version)
 			}
 		})
 	}()
@@ -91,16 +92,16 @@ func (a *app) checkSoftwareUpdate() {
 func (s *softwareUpdateState) checked(candidate *softwareUpdate, err error) {
 	if err != nil {
 		if errors.Is(err, context.Canceled) {
-			s.status = "已停止检查"
+			s.status = i18n.T("stopped_checking")
 		} else {
-			s.status = "检查失败，请稍后重试"
+			s.status = i18n.T("check_failed_try_again_later")
 		}
 		return // A network failure must not discard an already offered update.
 	}
 	s.candidate = candidate
-	s.status = "已是最新版本"
+	s.status = i18n.T("already_up_to_date")
 	if candidate != nil {
-		s.status = "发现新版本 " + candidate.version
+		s.status = i18n.T("software_new_version", candidate.version)
 	}
 }
 
@@ -134,21 +135,21 @@ func (a *app) installSoftwareUpdate() {
 	ctx, cancel := context.WithCancel(s.ctx)
 	a.busy, s.installing = true, true
 	a.cancel = cancel
-	a.progress = scan.Progress{Phase: "准备应用更新"}
-	s.status = "正在准备更新…"
+	a.progress = scan.Progress{Phase: i18n.T("preparing_app_update")}
+	s.status = i18n.T("preparing_update")
 	go func() {
 		defer cancel()
 		ready, err := prepareSoftwareUpdate(ctx, candidate, func() (bool, error) {
 			answer, err := mygo.Dialog.Message(mygo.MessageOptions{
-				Parent: a.win, Type: mygo.MessageQuestion, Title: "更新 Sweep",
-				Message: "下载 Sweep " + candidate.version + "？",
-				Detail:  "下载并校验后，可选择重启使用新版本。当前操作结束后再更新，设置会保留。",
-				Buttons: []string{"取消", "下载更新"}, DefaultButton: 0, CancelButton: 0,
+				Parent: a.win, Type: mygo.MessageQuestion, Title: i18n.T("update_sweep"),
+				Message: i18n.T("download_sweep_s", candidate.version),
+				Detail:  i18n.T("after_download_and_verification_you_can_restart_into_the_new_ver"),
+				Buttons: []string{i18n.T("cancel"), i18n.T("download_update")}, DefaultButton: 0, CancelButton: 0,
 			})
 			if err == nil && answer.Button == 1 && ctx.Err() == nil {
 				a.post(func() {
-					s.status = "正在下载并校验更新…"
-					a.progress = scan.Progress{Phase: "下载并校验更新"}
+					s.status = i18n.T("downloading_and_verifying_update")
+					a.progress = scan.Progress{Phase: i18n.T("download_and_verify_update")}
 				})
 			}
 			return answer.Button == 1, err
@@ -166,66 +167,71 @@ func (s *softwareUpdateState) installed(ready bool, err error) {
 	switch {
 	case ready:
 		s.ready, s.candidate = true, nil
-		s.status = "更新已准备好，重启后生效"
+		s.status = i18n.T("update_ready_takes_effect_after_restart")
 	case errors.Is(err, context.Canceled):
-		s.status = "更新已停止"
+		s.status = i18n.T("update_stopped")
 	case err != nil:
-		s.status = "更新未完成，请重试或手动下载"
+		s.status = i18n.T("update_incomplete_retry_or_download_manually")
 	default:
-		s.status = "已取消更新"
+		s.status = i18n.T("update_canceled")
 	}
 }
 
 func (a *app) softwareUpdateSettings(c *native.Context) {
 	s := &a.software
-	detail := s.status
-	if !s.enabled {
-		detail = "此版本未启用应用内更新，或安装位置不可写"
-	}
-	if version := s.currentVersion; version != "" {
-		if detail != "" {
-			detail = "当前版本 " + version + " · " + detail
-		} else {
-			detail = "当前版本 " + version
-		}
-	}
+	detail := s.settingsDetail()
 	a.settingsDivider(native.Row(c).FillWidth().MinHeight(68).PaddingY(12)).Gap(12).AlignItems(native.Center).Children(func() {
 		native.Column(c).Grow(1).MinWidth(0).Gap(5).Children(func() {
-			native.Text(c, "软件更新").FontSize(13).Bold()
-			native.Text(c, detail).FillWidth().FontSize(11).TextColor(a.palette.muted).MaxLines(2).Tooltip(detail)
+			native.Text(c, i18n.T("software_update")).FontSize(13).Bold()
+			native.Text(c, i18n.Text(detail)).FillWidth().FontSize(11).TextColor(a.palette.muted).MaxLines(2).Tooltip(i18n.Text(detail))
 		})
 		switch {
 		case s.installing:
-			if native.Button(c, "停止下载").FontSize(11).Clicked() && a.cancel != nil {
+			if native.Button(c, i18n.T("stop_download")).FontSize(11).Clicked() && a.cancel != nil {
 				a.cancel()
 			}
 		case s.ready:
-			if a.primary(c, "重启 Sweep").Height(30).FontSize(11).Disabled(a.busy || a.uninstall != nil).Clicked() {
+			if a.primary(c, i18n.T("restart_sweep")).Height(30).FontSize(11).Disabled(a.busy || a.uninstall != nil).Clicked() {
 				mygo.App.Relaunch()
 			}
 		default:
 			if !s.enabled {
-				if native.Button(c, "打开下载页").FontSize(11).Disabled(a.busy).Clicked() {
+				if native.Button(c, i18n.T("open_download_page")).FontSize(11).Disabled(a.busy).Clicked() {
 					if err := mygo.Shell.OpenExternal("https://github.com/amlun/sweep/releases/latest"); err != nil {
-						a.message = "无法打开下载页，请稍后重试"
+						a.message = i18n.T("unable_to_open_the_download_page_try_again_later")
 					}
 				}
 				break
 			}
-			if native.Button(c, "检查新版本").FontSize(11).Disabled(!s.enabled || a.busy || s.checking).Clicked() {
+			if native.Button(c, i18n.T("check_for_updates")).FontSize(11).Disabled(!s.enabled || a.busy || s.checking).Clicked() {
 				a.checkSoftwareUpdate()
 			}
-			if s.candidate != nil && a.primary(c, "下载更新").Height(30).FontSize(11).Disabled(a.busy || s.checking).Clicked() {
+			if s.candidate != nil && a.primary(c, i18n.T("download_update")).Height(30).FontSize(11).Disabled(a.busy || s.checking).Clicked() {
 				a.installSoftwareUpdate()
 			}
-			if s.checking && native.Button(c, "停止检查").FontSize(11).Clicked() && s.cancelCheck != nil {
+			if s.checking && native.Button(c, i18n.T("stop_check")).FontSize(11).Clicked() && s.cancelCheck != nil {
 				s.cancelCheck()
 			}
 		}
 	})
 	a.settingsDivider(native.Row(c).FillWidth().MinHeight(48).PaddingY(12)).Children(func() {
-		if native.Checkbox(c, &a.config.CheckAppUpdates, "启动时检查新版本").Disabled(a.busy || a.configProblem != "").Changed() {
+		if native.Checkbox(c, &a.config.CheckAppUpdates, i18n.T("check_for_updates_on_launch")).Disabled(a.busy || a.configProblem != "").Changed() {
 			a.saveConfig()
 		}
 	})
+}
+
+func (s *softwareUpdateState) settingsDetail() string {
+	detail := s.status
+	if !s.enabled {
+		detail = i18n.T("in_app_updates_are_disabled_in_this_build_or_the_install_locatio")
+	}
+	if s.currentVersion != "" {
+		version := i18n.T("software_current_version", s.currentVersion)
+		if detail != "" {
+			return version + " · " + detail
+		}
+		return version
+	}
+	return detail
 }

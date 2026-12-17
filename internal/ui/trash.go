@@ -2,10 +2,10 @@ package ui
 
 import (
 	"context"
-	"fmt"
 	"strings"
 	"time"
 
+	"github.com/amlun/sweep/internal/i18n"
 	"github.com/amlun/sweep/internal/scan"
 	"github.com/amlun/sweep/internal/system"
 	"github.com/egoist/mygo"
@@ -16,17 +16,17 @@ const fullDiskAccessURL = "x-apple.systempreferences:com.apple.preference.securi
 
 func (a *app) trashPermissionNotice(c *native.Context, d *pageData) {
 	native.Row(c).FillWidth().Gap(12).AlignItems(native.Center).Children(func() {
-		native.Text(c, "隐私与安全性 → 完全磁盘访问权限").Grow(1).MinWidth(0).MaxLines(1).FontSize(11).TextColor(a.palette.muted).Tooltip(strings.Join(d.result.Warnings, "\n") + "\n如使用 go run 或开发模式启动，请同时检查启动终端或开发工具的权限。")
-		if native.Button(c, "打开权限设置").FontSize(12).Disabled(a.busy).Clicked() {
+		native.Text(c, i18n.T("privacy_security_full_disk_access")).Grow(1).MinWidth(0).MaxLines(1).FontSize(11).TextColor(a.palette.muted).Tooltip(i18n.Text(strings.Join(d.result.Warnings, "\n") + "\n如使用 go run 或开发模式启动，请同时检查启动终端或开发工具的权限。"))
+		if native.Button(c, i18n.T("open_permission_settings")).FontSize(12).Disabled(a.busy).Clicked() {
 			if err := mygo.Shell.OpenExternal(fullDiskAccessURL); err != nil {
 				a.message = "无法打开系统设置：" + err.Error()
 			}
 		}
 	})
 	if a.message != "" && !strings.HasPrefix(a.message, "扫描用时 ") {
-		native.Text(c, a.message).FontSize(11).TextColor(a.palette.muted).MaxLines(1).Tooltip(a.message)
+		native.Text(c, i18n.Text(a.message)).FontSize(11).TextColor(a.palette.muted).MaxLines(1).Tooltip(i18n.Text(a.message))
 	} else if d.needsRescan() {
-		native.Text(c, "请重新扫描后再清理").FontSize(11).TextColor(a.palette.muted).MaxLines(1)
+		native.Text(c, i18n.T("scan_again_before_cleaning")).FontSize(11).TextColor(a.palette.muted).MaxLines(1)
 	}
 }
 
@@ -36,29 +36,29 @@ func canEmptyAll(d *pageData) bool {
 
 func (a *app) trashFooter(c *native.Context, d *pageData) {
 	native.Row(c).FillWidth().Gap(10).AlignItems(native.Center).Children(func() {
-		if native.Button(c, "全选").Tooltip("选择当前筛选结果").FontSize(12).Disabled(a.busy || d.needsRescan()).Clicked() {
+		if native.Button(c, i18n.T("select_all")).Tooltip(i18n.T("select_current_filter_results")).FontSize(12).Disabled(a.busy || d.needsRescan()).Clicked() {
 			for _, i := range d.visible {
 				d.selected[i] = true
 			}
 			d.recount()
 		}
-		if native.Button(c, "取消选择").FontSize(11).Disabled(a.busy || d.count == 0).Clicked() {
+		if native.Button(c, i18n.T("clear_selection")).FontSize(11).Disabled(a.busy || d.count == 0).Clicked() {
 			clear(d.selected)
 			d.recount()
 		}
-		if native.Button(c, "清理全部…").FontSize(11).Disabled(a.busy || a.configProblem != "" || !canEmptyAll(d)).Tooltip("永久删除本次完整扫描的全部条目；搜索、部分读取或扫描中断时不可用，保护清单继续生效").Clicked() {
+		if native.Button(c, i18n.T("empty_all")).FontSize(11).Disabled(a.busy || a.configProblem != "" || !canEmptyAll(d)).Tooltip(i18n.T("permanently_delete_every_item_from_this_complete_scan_unavailabl")).Clicked() {
 			a.emptyTrash(true)
 		}
 		native.Spacer(c)
-		label := fmt.Sprintf("%d 个项目", len(d.visible))
+		label := i18n.T("d_items", len(d.visible))
 		if d.count > 0 {
-			label = fmt.Sprintf("已选 %d 项 · %s", d.count, system.Bytes(d.bytes))
+			label = i18n.T("selected_d_items_s", d.count, system.Bytes(d.bytes))
 			if d.hiddenSelected > 0 {
-				label += fmt.Sprintf(" · 筛选外 %d 项", d.hiddenSelected)
+				label += i18n.T("d_outside_filter", d.hiddenSelected)
 			}
 		}
-		native.Text(c, label).MinWidth(0).FontSize(11).TextColor(a.palette.muted).MaxLines(1).Tooltip(label + "\n" + a.message)
-		b := native.Button(c, "永久删除所选…").Height(40).PaddingX(16).Radius(9).Border(0, native.Transparent).Disabled(a.busy || a.configProblem != "" || d.count == 0 || d.needsRescan())
+		native.Text(c, i18n.Text(label)).MinWidth(0).FontSize(11).TextColor(a.palette.muted).MaxLines(1).Tooltip(i18n.Text(label + "\n" + a.message))
+		b := native.Button(c, i18n.T("delete_selected_permanently")).Height(40).PaddingX(16).Radius(9).Border(0, native.Transparent).Disabled(a.busy || a.configProblem != "" || d.count == 0 || d.needsRescan())
 		color := native.Hex("#b93c43")
 		text := native.Hex("#ffffff")
 		if a.themeDark {
@@ -80,12 +80,12 @@ func trashConfirmation(entries []scan.Entry, all bool) confirmationOptions {
 	for _, e := range entries {
 		bytes += e.Size
 	}
-	detail := "仅处理当前用户的 ~/.Trash，不包含外接磁盘。永久删除后无法从废纸篓恢复。扫描后新增、已变化或受保护的文件将保留。"
-	message := fmt.Sprintf("永久删除所选 %d 项（%s）？", len(entries), system.Bytes(bytes))
+	detail := i18n.T("only_the_current_user_s_trash_is_handled_not_external_disks_perm")
+	message := i18n.T("permanently_delete_the_selected_d_items_s", len(entries), system.Bytes(bytes))
 	if all {
-		message = fmt.Sprintf("永久删除本次扫描的全部 %d 项（%s）？", len(entries), system.Bytes(bytes))
+		message = i18n.T("permanently_delete_all_d_items_from_this_scan_s", len(entries), system.Bytes(bytes))
 	}
-	return confirmationOptions{Items: operationTargets(entries), MessageOptions: mygo.MessageOptions{Type: mygo.MessageWarning, Title: "确认清理废纸篓", Message: message, Detail: detail, Buttons: []string{"取消", "永久删除"}, DefaultButton: 0, CancelButton: 0, DestructiveButtons: []int{1}}}
+	return confirmationOptions{Items: operationTargets(entries), MessageOptions: mygo.MessageOptions{Type: mygo.MessageWarning, Title: i18n.T("confirm_emptying_trash"), Message: message, Detail: detail, Buttons: []string{i18n.T("cancel"), i18n.T("delete_permanently")}, DefaultButton: 0, CancelButton: 0, DestructiveButtons: []int{1}}}
 }
 
 func (a *app) emptyTrash(all bool) {
@@ -124,14 +124,14 @@ func (a *app) emptyTrash(all bool) {
 			d.dropEntries(report.Removed)
 			d.stale = report.Canceled || len(report.Failed) > 0
 			a.markPagesStale(page(scan.Trash), page(scan.Applications))
-			a.message = fmt.Sprintf("已永久删除 %d 项 · 已删除文件共 %s", len(report.Removed), system.Bytes(report.Bytes))
+			a.message = i18n.T("permanently_deleted_d_items_s_removed", len(report.Removed), system.Bytes(report.Bytes))
 			if len(report.Failed) > 0 {
-				a.message += fmt.Sprintf(" · %d 项未完成：%s", len(report.Failed), report.Failed[0])
+				a.message += i18n.T("d_incomplete_s", len(report.Failed), report.Failed[0])
 			}
 			if report.Canceled {
-				a.message += " · 已停止"
+				a.message += i18n.T("stopped")
 			}
-			a.message += " · 请刷新查看剩余内容"
+			a.message += i18n.T("refresh_to_see_remaining_items")
 			a.refreshDisk()
 		})
 	})

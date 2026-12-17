@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/amlun/sweep/internal/i18n"
 	"github.com/amlun/sweep/internal/scan"
 	"github.com/amlun/sweep/internal/system"
 	"github.com/egoist/mygo"
@@ -351,8 +352,8 @@ func (a *app) aiSummary(c *native.Context, d *pageData) {
 	p, r := a.palette, &d.ai
 	native.Row(c).FillWidth().Height(76).Gap(20).AlignItems(native.Center).BorderWidth(1, 0, 1, 0).BorderColor(p.border).Children(func() {
 		native.Column(c).Gap(4).Children(func() {
-			native.Text(c, "可清理候选").FontSize(11).TextColor(p.muted)
-			numericTransition(c, native.Text(c, system.Bytes(r.recycleBytes)).FontSize(24).Bold().TextColor(p.accent))
+			native.Text(c, i18n.T("removable_candidates")).FontSize(11).TextColor(p.muted)
+			numericTransition(c, native.Text(c, i18n.Text(system.Bytes(r.recycleBytes))).FontSize(24).Bold().TextColor(p.accent))
 		})
 		label := system.Bytes(r.bytes)
 		if r.partial {
@@ -363,12 +364,12 @@ func (a *app) aiSummary(c *native.Context, d *pageData) {
 				{"已识别占用", label}, {"已识别工具", fmt.Sprintf("%d 个", r.toolCount)},
 			} {
 				native.Row(c).FillWidth().Gap(6).Children(func() {
-					native.Text(c, metric.label).FontSize(11).TextColor(p.muted)
-					native.Text(c, metric.value).MinWidth(0).FontSize(11).TextColor(p.muted).MaxLines(1)
+					native.Text(c, i18n.Text(metric.label)).FontSize(11).TextColor(p.muted)
+					native.Text(c, i18n.Text(metric.value)).MinWidth(0).FontSize(11).TextColor(p.muted).MaxLines(1)
 				})
 			}
 		})
-		if native.TextInput(c, &d.query).Label("搜索 AI 数据").Placeholder("搜索项目、名称或路径").Width(184).Height(30).Disabled(a.busy).Changed() {
+		if native.TextInput(c, &d.query).Label(i18n.T("search_ai_data")).Placeholder(i18n.T("search_project_name_or_path")).Width(184).Height(30).Disabled(a.busy).Changed() {
 			d.filter()
 			d.prepareAI()
 		}
@@ -377,18 +378,18 @@ func (a *app) aiSummary(c *native.Context, d *pageData) {
 
 func (a *app) aiToolbar(c *native.Context, d *pageData) {
 	native.Row(c).FillWidth().Height(48).Gap(8).AlignItems(native.Center).BorderWidth(0, 0, 1, 0).BorderColor(a.palette.border).Children(func() {
-		if native.Select(c, &d.ai.tool, d.ai.tools).Label("筛选 AI 工具").Width(140).Height(30).FontSize(11).Disabled(a.busy).Changed() {
+		if localizedSelect(c, &d.ai.tool, d.ai.tools).Label(i18n.T("filter_ai_tools")).Width(140).Height(30).FontSize(11).Disabled(a.busy).Changed() {
 			d.filter()
 			d.prepareAI()
 		}
-		if native.Select(c, &d.ai.purpose, d.ai.purposes).Label("筛选数据用途").Width(128).Height(30).FontSize(11).Disabled(a.busy).Changed() {
+		if localizedSelect(c, &d.ai.purpose, d.ai.purposes).Label(i18n.T("filter_by_purpose")).Width(128).Height(30).FontSize(11).Disabled(a.busy).Changed() {
 			d.filter()
 			d.prepareAI()
 		}
 		if d.ai.availability == "" {
 			d.ai.availability = "全部项目"
 		}
-		if native.Select(c, &d.ai.availability, []string{"全部项目", "可清理", "仅查看"}).Label("筛选清理状态").Width(104).Height(30).FontSize(11).Disabled(a.busy).Changed() {
+		if localizedSelect(c, &d.ai.availability, []string{"全部项目", "可清理", "仅查看"}).Label(i18n.T("filter_cleanup_status")).Width(104).Height(30).FontSize(11).Disabled(a.busy).Changed() {
 			d.filter()
 			d.prepareAI()
 		}
@@ -414,8 +415,8 @@ func (a *app) aiList(c *native.Context, d *pageData) {
 	r, p := &d.ai, a.palette
 	if len(r.listEntries) == 0 {
 		native.Column(c).Grow(1).FillWidth().Center().Gap(10).Children(func() {
-			native.Text(c, "没有匹配项目").FontSize(13).TextColor(p.muted)
-			if native.Button(c, "清除筛选").FontSize(11).Height(30).Disabled(a.busy).Clicked() {
+			native.Text(c, i18n.T("no_matching_items")).FontSize(13).TextColor(p.muted)
+			if native.Button(c, i18n.T("clear_filters")).FontSize(11).Height(30).Disabled(a.busy).Clicked() {
 				d.query, r.tool, r.purpose, r.availability = "", aiAllTools, aiAllKinds, "全部项目"
 				d.filter()
 			}
@@ -438,7 +439,7 @@ func (a *app) aiList(c *native.Context, d *pageData) {
 			if e.Directory {
 				label = "打开 " + e.Name
 			}
-			b := native.ButtonBase(c.Key("ai-open-" + aiEntryKey(e))).Grow(1).MinWidth(0).FillHeight().Padding(0).Background(native.Transparent).TextColor(p.text).Label(label).Disabled(a.busy)
+			b := native.ButtonBase(c.Key("ai-open-" + aiEntryKey(e))).Grow(1).MinWidth(0).FillHeight().Padding(0).Background(native.Transparent).TextColor(p.text).Label(i18n.Text(label)).Disabled(a.busy)
 			if b.Hovered() {
 				b.Background(p.wash(p.violet))
 			}
@@ -447,13 +448,13 @@ func (a *app) aiList(c *native.Context, d *pageData) {
 					a.icon(c, aiSymbol(e), 22, p.categoryColor(aiKindLabel(e.AI.Kind)))
 					native.Column(c).Grow(1).MinWidth(0).Gap(6).Children(func() {
 						native.Row(c).FillWidth().MinWidth(0).Gap(10).AlignItems(native.Center).Children(func() {
-							native.Text(c, e.Name).MinWidth(0).FontSize(13).Bold().TextColor(p.text).MaxLines(1).Tooltip(e.Name)
-							native.Text(c, e.AI.Tool+" · "+aiKindLabel(e.AI.Kind)).MinWidth(0).FontSize(10).TextColor(p.muted).MaxLines(1)
+							native.Text(c, i18n.Text(e.Name)).MinWidth(0).FontSize(13).Bold().TextColor(p.text).MaxLines(1).Tooltip(i18n.Text(e.Name))
+							native.Text(c, i18n.Text(e.AI.Tool+" · "+aiKindLabel(e.AI.Kind))).MinWidth(0).FontSize(10).TextColor(p.muted).MaxLines(1)
 						})
-						native.Text(c, displayPath(e.Path, a.home)).FillWidth().FontSize(11).TextColor(p.muted).MaxLines(1).TruncateMiddle().Tooltip(e.Path)
+						native.Text(c, displayPath(e.Path, a.home)).FillWidth().FontSize(11).TextColor(p.muted).MaxLines(1).TruncateMiddle().Tooltip(i18n.Text(e.Path))
 					})
 					native.Column(c).Width(144).Shrink(0).AlignItems(native.End).Gap(6).Children(func() {
-						native.Text(c, spaceSize(e)).FontSize(13).Bold().TextColor(p.text)
+						native.Text(c, i18n.Text(spaceSize(e))).FontSize(13).Bold().TextColor(p.text)
 						label, color := aiAvailability(e), p.muted
 						if summary := r.groups[i]; summary.cleanable > 0 {
 							label, color = "可清理 "+system.Bytes(summary.bytes), p.accent
@@ -464,7 +465,7 @@ func (a *app) aiList(c *native.Context, d *pageData) {
 							color = p.accent
 						}
 						if label != "仅查看" {
-							native.Text(c, label).FontSize(10).TextColor(color).MaxLines(1).Tooltip(label)
+							native.Text(c, i18n.Text(label)).FontSize(10).TextColor(color).MaxLines(1).Tooltip(i18n.Text(label))
 						}
 					})
 					a.icon(c, "arrow", 12, p.muted)
@@ -503,7 +504,7 @@ func (a *app) aiCheckbox(c *native.Context, d *pageData, index int) bool {
 		native.Box(c).Width(16).Shrink(0)
 		return false
 	}
-	if native.Checkbox(c.Key("ai-select-"+aiEntryKey(e)), &d.selected[index], "").Label(aiSelectionLabel(e)).Disabled(a.busy || d.needsRescan() || a.configProblem != "").Changed() {
+	if native.Checkbox(c.Key("ai-select-"+aiEntryKey(e)), &d.selected[index], "").Label(i18n.Text(aiSelectionLabel(e))).Disabled(a.busy || d.needsRescan() || a.configProblem != "").Changed() {
 		d.recount()
 		if d.ai.folderPath != "" {
 			d.ai.restoreFocus = true
@@ -520,17 +521,17 @@ func (a *app) aiFolderHeader(c *native.Context, d *pageData) {
 		return
 	}
 	native.Row(c).FillWidth().Height(42).Gap(8).AlignItems(native.Center).BorderWidth(1, 0, 1, 0).BorderColor(p.border).Children(func() {
-		b := native.ButtonBase(c).Label("返回 AI 与开发").Tooltip("返回列表 ⌘←").Height(28).PaddingX(0).Gap(6).Background(native.Transparent).TextColor(p.muted)
+		b := native.ButtonBase(c).Label(i18n.T("back_to_ai_development")).Tooltip(i18n.T("back_to_list_2")).Height(28).PaddingX(0).Gap(6).Background(native.Transparent).TextColor(p.muted)
 		b.Children(func() {
 			a.icon(c, "arrow", 11, p.muted).Rotate(180)
-			native.Text(c, "AI 与开发").FontSize(11).TextColor(p.muted)
+			native.Text(c, i18n.T("ai_development")).FontSize(11).TextColor(p.muted)
 		})
 		if b.Clicked() {
 			d.closeAIFolder()
 		}
 		a.icon(c, "arrow", 10, p.muted)
-		native.Text(c, e.Name).Grow(1).MinWidth(0).FontSize(11).TextColor(p.text).MaxLines(1).Tooltip(e.Name)
-		if native.Button(c, "显示位置").Label("在 Finder 中显示").FontSize(11).Height(28).Background(native.Transparent).Border(0, native.Transparent).Disabled(a.busy).Clicked() {
+		native.Text(c, i18n.Text(e.Name)).Grow(1).MinWidth(0).FontSize(11).TextColor(p.text).MaxLines(1).Tooltip(i18n.Text(e.Name))
+		if native.Button(c, i18n.T("show_location")).Label(i18n.T("show_in_finder")).FontSize(11).Height(28).Background(native.Transparent).Border(0, native.Transparent).Disabled(a.busy).Clicked() {
 			mygo.Shell.ShowItemInFolder(e.Path)
 		}
 	})
@@ -542,13 +543,13 @@ func (a *app) aiFolderHeader(c *native.Context, d *pageData) {
 			a.icon(c, aiSymbol(e), 24, p.categoryColor(aiKindLabel(e.AI.Kind)))
 			native.Column(c).Grow(1).MinWidth(0).Gap(5).Children(func() {
 				native.Row(c).FillWidth().MinWidth(0).Gap(8).AlignItems(native.Center).Children(func() {
-					native.Text(c, e.Name).MinWidth(0).FontSize(16).Bold().TextColor(p.text).MaxLines(1).Tooltip(e.Name)
-					native.Text(c, e.AI.Tool+" · "+aiKindLabel(e.AI.Kind)).MinWidth(0).FontSize(10).TextColor(p.muted).MaxLines(1)
+					native.Text(c, i18n.Text(e.Name)).MinWidth(0).FontSize(16).Bold().TextColor(p.text).MaxLines(1).Tooltip(i18n.Text(e.Name))
+					native.Text(c, i18n.Text(e.AI.Tool+" · "+aiKindLabel(e.AI.Kind))).MinWidth(0).FontSize(10).TextColor(p.muted).MaxLines(1)
 				})
-				native.Text(c, displayPath(e.Path, a.home)).FillWidth().FontSize(11).TextColor(p.muted).MaxLines(1).TruncateMiddle().Tooltip(e.Path)
+				native.Text(c, displayPath(e.Path, a.home)).FillWidth().FontSize(11).TextColor(p.muted).MaxLines(1).TruncateMiddle().Tooltip(i18n.Text(e.Path))
 			})
 			native.Column(c).Shrink(0).AlignItems(native.End).Gap(5).Children(func() {
-				native.Text(c, spaceSize(e)).FontSize(20).Bold().TextColor(p.text)
+				native.Text(c, i18n.Text(spaceSize(e))).FontSize(20).Bold().TextColor(p.text)
 			})
 		})
 		note := e.AI.Impact
@@ -556,12 +557,12 @@ func (a *app) aiFolderHeader(c *native.Context, d *pageData) {
 			note = fallback(e.Note, note)
 		}
 		if note != "" && len(r.children[indexOfAIParent(d, e.Path, e.AI.Tool)]) > 0 {
-			native.Text(c, note).FillWidth().FontSize(11).TextColor(p.muted).MaxLines(2).Tooltip(note)
+			native.Text(c, i18n.Text(note)).FillWidth().FontSize(11).TextColor(p.muted).MaxLines(2).Tooltip(i18n.Text(note))
 		}
 	})
 	if children := r.children[indexOfAIParent(d, e.Path, e.AI.Tool)]; len(children) > 0 {
 		native.Row(c).FillWidth().Height(38).PaddingX(16).Gap(10).AlignItems(native.Center).BorderWidth(1, 0, 1, 0).BorderColor(p.border).Children(func() {
-			native.Text(c, "已识别内容").FontSize(11).Bold().TextColor(p.text).Tooltip("目录占用按整体统计；这里只列出已识别的会话、模型和项目产物，完整内容可在 Finder 中查看")
+			native.Text(c, i18n.T("recognized_content")).FontSize(11).Bold().TextColor(p.text).Tooltip(i18n.T("folder_size_is_measured_as_a_whole_only_recognized_sessions_mode"))
 			summary := r.groups[indexOfAIParent(d, e.Path, e.AI.Tool)]
 			label := fmt.Sprintf("%d 项", len(children))
 			if summary.cleanable > 0 {
@@ -570,10 +571,10 @@ func (a *app) aiFolderHeader(c *native.Context, d *pageData) {
 			if d.query != "" || r.purpose != aiAllKinds || r.availability != "全部项目" {
 				label += " · 已筛选"
 			}
-			native.Text(c, label).Grow(1).MinWidth(0).FontSize(10).TextColor(p.muted).MaxLines(1)
-			b := native.ButtonBase(c).Height(26).PaddingX(0).Gap(6).Background(native.Transparent).Label("目录信息").Expanded(r.showInfo)
+			native.Text(c, i18n.Text(label)).Grow(1).MinWidth(0).FontSize(10).TextColor(p.muted).MaxLines(1)
+			b := native.ButtonBase(c).Height(26).PaddingX(0).Gap(6).Background(native.Transparent).Label(i18n.T("directory_info")).Expanded(r.showInfo)
 			b.Children(func() {
-				native.Text(c, "目录信息").FontSize(11).TextColor(p.muted)
+				native.Text(c, i18n.T("directory_info")).FontSize(11).TextColor(p.muted)
 				arrow := a.icon(c, "arrow", 10, p.muted)
 				if r.showInfo {
 					arrow.Rotate(90)
@@ -660,8 +661,8 @@ func (a *app) aiEntryInfo(c *native.Context, e scan.Entry) {
 
 func (a *app) aiDetailField(c *native.Context, label, value string) {
 	native.Row(c).FillWidth().Padding(10, 0).Gap(16).BorderWidth(0, 0, 1, 0).BorderColor(a.palette.border).Children(func() {
-		native.Text(c, label).Width(64).Shrink(0).FontSize(11).TextColor(a.palette.muted)
-		native.Text(c, value).Grow(1).MinWidth(0).FontSize(12).TextColor(a.palette.text).Tooltip(value)
+		native.Text(c, i18n.Text(label)).Width(64).Shrink(0).FontSize(11).TextColor(a.palette.muted)
+		native.Text(c, i18n.Text(value)).Grow(1).MinWidth(0).FontSize(12).TextColor(a.palette.text).Tooltip(i18n.Text(value))
 	})
 }
 
@@ -765,7 +766,7 @@ func (a *app) aiFolderChildRow(c *native.Context, d *pageData, index, row int) {
 			if !aiCanRecycle(e) {
 				detail = fallback(e.Note, detail)
 			}
-			b := native.ButtonBase(c.Key("ai-child-info-" + e.Path)).Grow(1).MinWidth(0).FillHeight().Padding(0).Background(native.Transparent).TextColor(p.text).Label("查看 " + e.Name).Tooltip(detail).Expanded(expanded).Disabled(a.busy)
+			b := native.ButtonBase(c.Key("ai-child-info-" + e.Path)).Grow(1).MinWidth(0).FillHeight().Padding(0).Background(native.Transparent).TextColor(p.text).Label(i18n.Text("查看 " + e.Name)).Tooltip(i18n.Text(detail)).Expanded(expanded).Disabled(a.busy)
 			if b.Hovered() {
 				b.Background(p.wash(p.violet))
 			}
@@ -777,21 +778,21 @@ func (a *app) aiFolderChildRow(c *native.Context, d *pageData, index, row int) {
 						if relative, err := filepath.Rel(r.folderPath, e.Path); err == nil {
 							name = relative
 						}
-						native.Text(c, name).FillWidth().FontSize(13).Bold().TextColor(p.text).MaxLines(1).Tooltip(e.Path)
+						native.Text(c, i18n.Text(name)).FillWidth().FontSize(13).Bold().TextColor(p.text).MaxLines(1).Tooltip(i18n.Text(e.Path))
 						summary := aiKindLabel(e.AI.Kind)
 						if !e.Modified.IsZero() {
 							summary += " · 修改于 " + e.Modified.Local().Format("2006-01-02")
 						}
-						native.Text(c, summary).FillWidth().FontSize(11).TextColor(p.muted).MaxLines(1).Tooltip(detail)
+						native.Text(c, i18n.Text(summary)).FillWidth().FontSize(11).TextColor(p.muted).MaxLines(1).Tooltip(i18n.Text(detail))
 					})
 					native.Column(c).Width(92).Shrink(0).AlignItems(native.End).Gap(6).Children(func() {
-						native.Text(c, spaceSize(e)).FontSize(13).Bold().TextColor(p.text)
+						native.Text(c, i18n.Text(spaceSize(e))).FontSize(13).Bold().TextColor(p.text)
 						color := p.muted
 						if aiCanRecycle(e) {
 							color = p.accent
 						}
 						if aiAvailability(e) != "仅查看" {
-							native.Text(c, aiAvailability(e)).FontSize(10).TextColor(color)
+							native.Text(c, i18n.Text(aiAvailability(e))).FontSize(10).TextColor(color)
 						}
 					})
 					arrow := a.icon(c, "arrow", 12, p.muted)
@@ -812,7 +813,7 @@ func (a *app) aiFolderChildRow(c *native.Context, d *pageData, index, row int) {
 		if expanded {
 			a.aiEntryInfo(c, e)
 			native.Row(c).FillWidth().Padding(0, 16, 12).Justify(native.End).Children(func() {
-				if native.Button(c.Key("ai-child-reveal-"+e.Path), "在 Finder 中显示").FontSize(11).Height(28).Disabled(a.busy).Clicked() {
+				if native.Button(c.Key("ai-child-reveal-"+e.Path), i18n.T("show_in_finder")).FontSize(11).Height(28).Disabled(a.busy).Clicked() {
 					mygo.Shell.ShowItemInFolder(e.Path)
 				}
 			})
@@ -823,13 +824,13 @@ func (a *app) aiFolderChildRow(c *native.Context, d *pageData, index, row int) {
 func (a *app) aiFooter(c *native.Context, d *pageData) {
 	d.prepareAI()
 	native.Row(c).FillWidth().Gap(10).AlignItems(native.Center).Children(func() {
-		if native.Button(c, "选择可重建产物").FontSize(11).Tooltip("选择当前列表中的可重建项目产物").Disabled(a.busy || d.needsRescan() || a.configProblem != "" || len(d.ai.candidates) == 0).Clicked() {
+		if native.Button(c, i18n.T("select_rebuildable_artifacts")).FontSize(11).Tooltip(i18n.T("select_rebuildable_project_artifacts_in_the_current_list")).Disabled(a.busy || d.needsRescan() || a.configProblem != "" || len(d.ai.candidates) == 0).Clicked() {
 			for _, i := range d.ai.candidates {
 				d.selected[i] = true
 			}
 			d.recount()
 		}
-		if native.Button(c, "取消选择").FontSize(11).Tooltip("取消当前列表中的选择，保留其他目录与筛选外的选择").Disabled(a.busy || d.count == d.ai.scopeHiddenSelected).Clicked() {
+		if native.Button(c, i18n.T("clear_selection")).FontSize(11).Tooltip(i18n.T("clear_selection_in_the_current_list_keep_selections_in_other_fol")).Disabled(a.busy || d.count == d.ai.scopeHiddenSelected).Clicked() {
 			for _, i := range d.aiScope() {
 				d.selected[i] = false
 			}
@@ -851,7 +852,7 @@ func (a *app) aiFooter(c *native.Context, d *pageData) {
 				label += fmt.Sprintf(" · %s %d 项", outside, d.ai.scopeHiddenSelected)
 			}
 		}
-		native.Text(c, label).MinWidth(0).FontSize(11).TextColor(a.palette.muted).MaxLines(1).Tooltip(label)
+		native.Text(c, i18n.Text(label)).MinWidth(0).FontSize(11).TextColor(a.palette.muted).MaxLines(1).Tooltip(i18n.Text(label))
 		if a.primary(c, "移入废纸篓…").Disabled(a.busy || d.needsRescan() || d.count == 0 || a.configProblem != "").Clicked() {
 			a.recycle()
 		}

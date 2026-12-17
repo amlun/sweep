@@ -3,6 +3,7 @@ package ui
 import (
 	"fmt"
 
+	"github.com/amlun/sweep/internal/i18n"
 	"github.com/amlun/sweep/internal/scan"
 	"github.com/amlun/sweep/internal/system"
 	"github.com/egoist/mygo"
@@ -28,9 +29,9 @@ func (a *app) resultList(c *native.Context, d *pageData) {
 	p := a.palette
 	if len(d.visible) == 0 {
 		native.Column(c).Grow(1).MinHeight(0).FillWidth().Center().Gap(8).Children(func() {
-			native.Text(c, "没有匹配项目").FontSize(14)
-			native.Text(c, "调整搜索条件以查看扫描结果").FontSize(12).TextColor(p.muted)
-			if native.Button(c, "清除搜索").FontSize(12).Height(30).Disabled(a.busy).Clicked() {
+			native.Text(c, i18n.T("no_matching_items")).FontSize(14)
+			native.Text(c, i18n.T("adjust_search_to_view_scan_results")).FontSize(12).TextColor(p.muted)
+			if native.Button(c, i18n.T("clear_search")).FontSize(12).Height(30).Disabled(a.busy).Clicked() {
 				d.query = ""
 				d.filter()
 			}
@@ -43,7 +44,7 @@ func (a *app) resultList(c *native.Context, d *pageData) {
 		e := d.result.Entries[i]
 		native.Row(c).Key("result-row-"+e.Path).FillWidth().MinHeight(68).Padding(11, 14).Gap(12).AlignItems(native.Center).BorderWidth(0, 0, 1, 0).BorderColor(p.border).Transition(colorTransition).Children(func() {
 			if e.Removable {
-				if native.Checkbox(c.Key("select-"+e.Path), &d.selected[i], "").Label("选择 " + e.Name).Disabled(a.busy || d.needsRescan()).Changed() {
+				if native.Checkbox(c.Key("select-"+e.Path), &d.selected[i], "").Label(i18n.Text("选择 " + e.Name)).Disabled(a.busy || d.needsRescan()).Changed() {
 					d.recount()
 				}
 			}
@@ -61,18 +62,18 @@ func (a *app) resultList(c *native.Context, d *pageData) {
 				a.icon(c, symbol, 21, p.categoryColor(e.Category))
 			}
 			native.Column(c).Grow(1).MinWidth(0).Gap(5).Children(func() {
-				native.Text(c, e.Name).FillWidth().FontSize(13).Bold().MaxLines(1).Tooltip(e.Name)
+				native.Text(c, i18n.Text(e.Name)).FillWidth().FontSize(13).Bold().MaxLines(1).Tooltip(i18n.Text(e.Name))
 				note := resultNote(a.page, e)
 				detail := e.Path + "\n" + note
 				if e.RuleName != "" {
-					detail += "\n来源：" + e.RuleName
+					detail += i18n.T("source") + i18n.Text(e.RuleName)
 				}
-				native.Text(c, displayPath(e.Path, a.home)).FillWidth().FontSize(11).TextColor(p.muted).MaxLines(1).TruncateMiddle().Tooltip(detail)
+				native.Text(c, displayPath(e.Path, a.home)).FillWidth().FontSize(11).TextColor(p.muted).MaxLines(1).TruncateMiddle().Tooltip(i18n.Text(detail))
 				if note != "" {
 					if e.Keep != nil {
 						note = "保留副本：" + displayPath(e.Keep.Path, a.home)
 					}
-					native.Text(c, note).FillWidth().FontSize(11).TextColor(p.muted).MaxLines(2).Tooltip(detail)
+					native.Text(c, i18n.Text(note)).FillWidth().FontSize(11).TextColor(p.muted).MaxLines(2).Tooltip(i18n.Text(detail))
 				}
 			})
 			native.Column(c).Width(103).Gap(5).AlignItems(native.End).Children(func() {
@@ -80,17 +81,17 @@ func (a *app) resultList(c *native.Context, d *pageData) {
 				if d.scope == scan.KnownLocationsScope {
 					label = spaceSize(e)
 				}
-				native.Text(c, label).FontSize(13).Bold()
+				native.Text(c, i18n.Text(label)).FontSize(13).Bold()
 				if a.page == page(scan.Applications) && e.Version != "" {
-					native.Text(c, e.Version).FillWidth().FontSize(10).TextColor(p.muted).MaxLines(1).Tooltip(e.Version)
+					native.Text(c, i18n.Text(e.Version)).FillWidth().FontSize(10).TextColor(p.muted).MaxLines(1).Tooltip(i18n.Text(e.Version))
 				}
 			})
 			if d.scope == scan.KnownLocationsScope && e.Directory {
-				if native.Button(c.Key("analyze-"+e.Path), "分析").FontSize(11).Border(0, native.Transparent).Background(native.Transparent).Tooltip("分析此目录的空间占用").Disabled(a.busy).Clicked() {
+				if native.Button(c.Key("analyze-"+e.Path), i18n.T("analyze")).FontSize(11).Border(0, native.Transparent).Background(native.Transparent).Tooltip(i18n.T("analyze_disk_usage_of_this_folder")).Disabled(a.busy).Clicked() {
 					a.openSpace(e.Path)
 				}
 			}
-			if native.Button(c.Key("reveal-"+e.Path), "显示").FontSize(11).Border(0, native.Transparent).Background(native.Transparent).Tooltip("在 Finder 中显示").Disabled(a.busy).Clicked() {
+			if native.Button(c.Key("reveal-"+e.Path), i18n.T("show")).FontSize(11).Border(0, native.Transparent).Background(native.Transparent).Tooltip(i18n.T("show_in_finder")).Disabled(a.busy).Clicked() {
 				mygo.Shell.ShowItemInFolder(e.Path)
 			}
 		})
@@ -107,11 +108,11 @@ func (a *app) resultFooter(c *native.Context, d *pageData) {
 		readOnly := a.page == page(scan.Space) || a.page == page(scan.Startup)
 		if !readOnly {
 			if a.page == page(scan.Smart) || a.page == page(scan.Deep) {
-				if native.Button(c, "保护所选").FontSize(11).Disabled(a.busy || a.configProblem != "" || d.count == 0 || d.needsRescan() || len(a.config.ProtectedPaths) >= 1000).Clicked() {
+				if native.Button(c, i18n.T("protect_selected")).FontSize(11).Disabled(a.busy || a.configProblem != "" || d.count == 0 || d.needsRescan() || len(a.config.ProtectedPaths) >= 1000).Clicked() {
 					a.protectSelected(d)
 				}
 			}
-			if native.Button(c, "全选").Tooltip("选择当前筛选结果").FontSize(12).Disabled(a.busy || d.needsRescan() || d.selectable == 0).Clicked() {
+			if native.Button(c, i18n.T("select_all")).Tooltip(i18n.T("select_current_filter_results")).FontSize(12).Disabled(a.busy || d.needsRescan() || d.selectable == 0).Clicked() {
 				for _, i := range d.visible {
 					if d.result.Entries[i].Removable {
 						d.selected[i] = true
@@ -119,7 +120,7 @@ func (a *app) resultFooter(c *native.Context, d *pageData) {
 				}
 				d.recount()
 			}
-			if native.Button(c, "取消选择").FontSize(11).Disabled(a.busy || d.count == 0).Clicked() {
+			if native.Button(c, i18n.T("clear_selection")).FontSize(11).Disabled(a.busy || d.count == 0).Clicked() {
 				clear(d.selected)
 				d.recount()
 			}
@@ -137,13 +138,13 @@ func (a *app) resultFooter(c *native.Context, d *pageData) {
 				}
 			}
 			if label != "" {
-				native.Text(c, label).FontSize(11).TextColor(p.muted).Tooltip(a.message)
+				native.Text(c, i18n.Text(label)).FontSize(11).TextColor(p.muted).Tooltip(i18n.Text(a.message))
 			}
 			native.Spacer(c)
 			if notice, detail := a.workflowNoticeText(d); notice != "" {
-				native.Text(c, notice).MinWidth(0).MaxWidth(360).FontSize(11).TextColor(p.muted).MaxLines(1).Tooltip(detail)
+				native.Text(c, i18n.Text(notice)).MinWidth(0).MaxWidth(360).FontSize(11).TextColor(p.muted).MaxLines(1).Tooltip(i18n.Text(detail))
 			}
-			if a.page == page(scan.Startup) && native.Button(c, "管理登录项…").Clicked() {
+			if a.page == page(scan.Startup) && native.Button(c, i18n.T("manage_login_items")).Clicked() {
 				if err := mygo.Shell.OpenExternal("x-apple.systempreferences:com.apple.LoginItems-Settings.extension"); err != nil {
 					a.message = err.Error()
 				}
@@ -166,7 +167,7 @@ func (a *app) resultFooter(c *native.Context, d *pageData) {
 			}
 			// Cleanup pages already count cleanable and kept entries in the toolbar.
 			if d.count > 0 {
-				native.Text(c, summary).MinWidth(0).FontSize(12).TextColor(p.muted).MaxLines(1).Tooltip(summary + "\n" + a.message)
+				native.Text(c, i18n.Text(summary)).MinWidth(0).FontSize(12).TextColor(p.muted).MaxLines(1).Tooltip(i18n.Text(summary + "\n" + a.message))
 			}
 			label := "移入废纸篓…"
 			if a.page == page(scan.Applications) {

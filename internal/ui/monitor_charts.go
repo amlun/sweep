@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"math"
 
+	"github.com/amlun/sweep/internal/i18n"
 	"github.com/amlun/sweep/internal/system"
 	native "github.com/egoist/mygo/ui"
 )
@@ -116,7 +117,7 @@ func (h *monitorTimeline) rateTrend(c *native.Context, network bool, p palette) 
 	}
 	peak := history.scale(network)
 	tooltip := fmt.Sprintf("%s\n%s · 最近 30 次采样，失败处留空\n共享纵轴 0–%s/s", detail, history.name, system.Bytes(int64(min(peak, float64(math.MaxInt64-1024)))))
-	native.Box(c).FillWidth().Height(40).Grow(1).Shrink(0).Clip().Label(label).Tooltip(tooltip).Draw(func(painter *native.Painter, rect native.Rect) {
+	native.Box(c).FillWidth().Height(40).Grow(1).Shrink(0).Clip().Label(i18n.Text(label)).Tooltip(i18n.Text(tooltip)).Draw(func(painter *native.Painter, rect native.Rect) {
 		r := native.Rect{X: rect.X + 2, Y: rect.Y + 3, W: max(0, rect.W-4), H: max(0, rect.H-6)}
 		if r.W <= 0 || r.H <= 0 {
 			return
@@ -201,7 +202,7 @@ func batteryGauge(c *native.Context, percent float64, ready bool, p palette) nat
 	if ready {
 		label = fmt.Sprintf("当前电量 %.0f%%", percent)
 	}
-	return native.Box(c).Size(104, 48).Shrink(0).Clip().Label("电池电量图").Tooltip(label).Draw(func(painter *native.Painter, rect native.Rect) {
+	return native.Box(c).Size(104, 48).Shrink(0).Clip().Label(i18n.T("battery_level_chart")).Tooltip(i18n.Text(label)).Draw(func(painter *native.Painter, rect native.Rect) {
 		body := native.Rect{X: rect.X + 1, Y: rect.Y + 4, W: 96, H: 40}
 		painter.Stroke(body, outline, 8, 1.5)
 		painter.Fill(native.Rect{X: rect.X + 99, Y: rect.Y + 17, W: 4, H: 14}, outline, 2)

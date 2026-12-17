@@ -1,0 +1,91 @@
+<p align="center"><img src="website/public/sweep-icon.png" alt="Sweep" width="96"></p>
+
+<h1 align="center">Sweep</h1>
+
+<p align="center"><strong>See clearly before you clean.</strong></p>
+
+<p align="center"><a href="./README.md">中文</a> · <a href="./README.en.md">English</a></p>
+
+<p align="center">
+  <a href="https://github.com/amlun/sweep/releases/latest"><img src="https://img.shields.io/github/v/release/amlun/sweep?label=Release&color=188438" alt="Release"></a>
+  <a href="https://github.com/amlun/sweep/actions/workflows/ci.yml"><img src="https://github.com/amlun/sweep/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+  <img src="https://img.shields.io/badge/macOS-Apple%20Silicon%20%7C%20Intel-1f2023?logo=apple" alt="macOS">
+  <img src="https://img.shields.io/badge/Go-1.27.3%2B-00ADD8?logo=go&logoColor=white" alt="Go">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-188438.svg" alt="MIT"></a>
+</p>
+
+<p align="center"><a href="https://awesomemygo.dev/apps/mac-sweep"><img src="https://awesomemygo.dev/badge.svg" alt="Listed on Awesome MyGo"></a></p>
+
+Sweep is an open-source macOS cleanup and space-organization tool written in Go with a native [mygo](https://github.com/egoist/mygo) UI. It turns caches, logs, developer tools, and AI-tool data into a reviewable list: **scans are read-only, results stay unchecked by default, and nothing moves to Trash until you confirm.**
+
+[Download](#download) · [Features](#what-it-can-do) · [Cleanup & permissions](#how-cleanup-works) · [Boundaries](#what-sweep-does-not-do) · [Development](#development)
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="website/public/images/overview-dark.webp">
+  <img src="website/public/images/overview-light.webp" alt="Sweep overview">
+</picture>
+
+## Download
+
+| Chip | Download |
+| --- | --- |
+| Apple silicon | [Sweep-darwin-arm64.dmg](https://github.com/amlun/sweep/releases/latest/download/Sweep-darwin-arm64.dmg) |
+| Intel | [Sweep-darwin-amd64.dmg](https://github.com/amlun/sweep/releases/latest/download/Sweep-darwin-amd64.dmg) |
+
+- **Language**: the app follows the system language if a translation is available; otherwise, it uses English. Chinese systems use the Chinese UI.
+- **Website**: [sweep.amlun.com](https://sweep.amlun.com)
+- **Auto-update**: release builds check an update manifest at launch (can be disabled in Settings). After confirmation, a signed archive is downloaded and verified, then applied on restart. Sweep does not keep a background updater. If the install location is not writable, download a new build manually.
+
+## What it can do
+
+| Area | What you get |
+| --- | --- |
+| **Daily cleanup** | Common app caches, logs, and Xcode build caches. Items modified within the last 7 days are kept by default; retention days are adjustable in Settings. |
+| **Space organization** | Developer tool caches, plus regenerable caches or logs from VS Code, Cursor, CodeBuddy CN, VS Code Insiders, Trae, Google Antigravity, Discord, Legcord, Vesktop, Slack, Teams, Obsidian, and DingTalk. Google Antigravity checks only Cache, Code Cache, GPUCache, DawnGraphiteCache, and DawnWebGPUCache. Postman partitions check only Cache and Code Cache. Also checks selected Notion, Figma, Feishu, and Lark cache locations.<br>Xcode products, build artifacts in default and registered project folders, and Bundle-ID-based leftovers of unclear ownership.<br>Old installers in Downloads and Desktop, including limited recursion into subfolders. ZIP files are listed only when contents are complete and confirmed as an app or installer. |
+| **AI & Development** | Data from Codex, Claude Code, Gemini CLI, Cursor, Ollama, and similar tools, separated by purpose: sessions, models, runtimes, and rebuildable artifacts. Items are marked removable or view-only. Custom storage locations are supported. |
+| **Space analysis** | Directory list and treemap stay in sync so you can drill into where space went. Already measured folders are not scanned again. “Common large items” measures device backups, simulators, archives, container data, dependency caches, system logs, and old downloads for inspection only—no cleanup from that entry. |
+| **Apps** | Browse apps and related files. Personal data is kept by default during uninstall. |
+| **Large / old / duplicate files** | Large-file thresholds at 50 / 100 / 500 MB; old files at 90 / 180 / 365 days; duplicates grouped by content. |
+| **Trash** | Review usage; permanent delete requires another confirmation. |
+| **Launch items** | List LaunchAgents and LaunchDaemons configurations. |
+| **Status** | CPU, memory, disk, network, battery, and the busiest processes. Sampling runs only while the page is visible. |
+| **Protection list & signed rules** | Protected paths and their children are always kept. Cleanup rules ship as declarative signed rule packages; only trusted signatures are accepted. |
+
+## How cleanup works
+
+1. **Scan** — reads file metadata only; does not run cleanup scripts.
+2. **Review** — results stay unchecked by default, with path, size, and reason visible.
+3. **Recheck** — before acting, Sweep rechecks file changes, owning processes, and the protection list.
+4. **Move to Trash** — ordinary cleanup can be restored in Finder; items that cannot be confirmed are kept.
+
+Ordinary cleanup goes to the system Trash. Permanent delete is only for the Trash page and needs a second confirmation. Sweep asks for Full Disk Access so it can read protected locations; without it, some areas are skipped and noted in the UI.
+
+## What Sweep does not do
+
+- Malware detection
+- Browser-history cleaning
+- Temperature or fan monitoring
+- Background automatic scanning
+
+## Development
+
+~~~bash
+git clone https://github.com/amlun/sweep.git
+cd sweep
+make release
+open build/darwin-arm64/Sweep.app
+~~~
+
+See [AGENTS.md](./AGENTS.md) for repository structure and collaboration notes. The marketing site lives in [`website/`](website/) and is deployed separately.
+
+### Tests
+
+~~~bash
+go test ./...
+~~~
+
+macOS-specific GUI behavior needs a Mac. On Linux/CI, package tests and non-GUI logic still run; the native window itself does not.
+
+## License
+
+[MIT](./LICENSE)

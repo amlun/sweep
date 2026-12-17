@@ -3,6 +3,7 @@ package ui
 import (
 	"math"
 
+	"github.com/amlun/sweep/internal/i18n"
 	"github.com/amlun/sweep/internal/system"
 	native "github.com/egoist/mygo/ui"
 )
@@ -53,7 +54,7 @@ func (h *monitorTimeline) trend(c *native.Context, cpu bool, p palette) {
 	if cpu {
 		ink = p.blue
 	}
-	native.Box(c).FillWidth().Height(76).Shrink(0).Clip().Label(label).Tooltip("最近 30 次采样 · 固定纵轴 0–100% · 实点为当前采样，采集失败处留空").Draw(func(painter *native.Painter, rect native.Rect) {
+	native.Box(c).FillWidth().Height(76).Shrink(0).Clip().Label(i18n.Text(label)).Tooltip(i18n.T("last_30_samples_fixed_vertical_axis_0_100_solid_point_is_the_cur")).Draw(func(painter *native.Painter, rect native.Rect) {
 		// Reserve room for scale labels and the endpoint marker inside the box.
 		r := native.Rect{X: rect.X + 29, Y: rect.Y + 5, W: max(0, rect.W-33), H: max(0, rect.H-10)}
 		if r.W <= 0 || r.H <= 0 {

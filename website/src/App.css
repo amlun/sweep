@@ -37,6 +37,40 @@ nav {
 
 .gh-mark { width: 21px; height: 21px; }
 
+.mast-end {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.lang {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--surface) 82%, transparent);
+  border: 1px solid color-mix(in srgb, var(--line) 70%, transparent);
+  font-size: 13px;
+  font-weight: 550;
+}
+
+.lang button {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  color: var(--body);
+  border-radius: 999px;
+  min-height: 28px;
+  padding: 0 10px;
+  cursor: pointer;
+}
+
+.lang button.active {
+  background: color-mix(in srgb, var(--ink) 9%, transparent);
+  color: var(--ink);
+}
+
 /* Two ascending strokes echo the mark on Sweep’s macOS icon. */
 .stage {
   position: relative;
@@ -187,6 +221,7 @@ nav {
 }
 
 .scene-tabs { gap: 2px; }
+.scene-tabs button { white-space: nowrap; flex-shrink: 0; }
 .mobile-picker, .position { display: none; }
 .enlarge { color: var(--body); }
 .window, .detail {
@@ -435,12 +470,38 @@ footer .brand { font-size: 18px; }
   .toolbox li p { grid-column: 2; }
 }
 
+/* Phone widths cannot fit the brand, nav, language switch and GitHub link on one row.
+   Keep the first row for the brand and the language/GitHub controls, and give the nav its own row. */
+@media (max-width: 540px) {
+  .mast {
+    flex-wrap: wrap;
+    padding-block: 8px 2px;
+  }
+  .mast .brand, .mast-end { flex-shrink: 0; white-space: nowrap; }
+  .mast nav {
+    order: 3;
+    flex: 0 0 100%;
+    justify-content: center;
+    gap: clamp(18px, 7vw, 28px);
+    padding-block: 2px 4px;
+  }
+  .mast nav a { white-space: nowrap; }
+}
+
+/* The longer English call-to-action row does not fit on very narrow phones; stack it instead of clipping. */
+@media (max-width: 374px) {
+  .intro .actions { flex-wrap: wrap; gap: 12px 19px; }
+}
+
 @media (max-width: 650px) {
   .mast { height: 64px; }
   .mast .brand { font-size: 20px; gap: 4px; }
   .mast img { width: 36px; height: 36px; }
   .repo span { display: none; }
   .mast nav { gap: clamp(9px, 3.65vw, 23px); font-size: 14px; }
+  .mast-end { gap: 8px; }
+  .lang { font-size: 12px; }
+  .lang button { min-height: 26px; padding: 0 8px; }
   .repo { width: 44px; margin-right: -6px; }
   .intro { padding-top: 33px; }
   .intro h1 { font-size: clamp(46px, 12.8vw, 61px); line-height: 1.13; }
@@ -483,4 +544,9 @@ footer .brand { font-size: 18px; }
   .window.organize picture { width: 228%; left: -43.8%; top: -92%; }
   .window.ai picture { width: 186%; left: -35.7%; top: -2%; }
   .window.overview picture { width: 183%; left: -35%; top: -4%; }
+}
+
+/* Must follow the 650px rule above, which pins the phone header to one 64px row. */
+@media (max-width: 540px) {
+  .mast { height: auto; }
 }

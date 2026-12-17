@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/amlun/sweep/internal/i18n"
+
 	"github.com/amlun/sweep/internal/system"
 )
 
@@ -67,28 +69,28 @@ func cleanupOutcome(prefix string, failed []string, canceled bool) string {
 		label string
 		count int
 	}{
-		{"运行中", running},
-		{"使用中", busy},
-		{"不存在", missing},
-		{"受保护", protected},
-		{"权限不足", denied},
-		{"其他", other},
+		{i18n.T("running_2"), running},
+		{i18n.T("in_use"), busy},
+		{i18n.T("missing"), missing},
+		{i18n.T("protected_2"), protected},
+		{i18n.T("insufficient_permissions"), denied},
+		{i18n.T("other"), other},
 	} {
 		if item.count > 0 {
 			parts = append(parts, fmt.Sprintf("%s %d", item.label, item.count))
 		}
 	}
 	if canceled {
-		parts = append(parts, "已停止")
+		parts = append(parts, i18n.T("stopped_2"))
 	}
 	// Running, busy, protected or denied items need the user to act first;
 	// only vanished or changed items are explained by a fresh scan.
 	if cleanupNeedsRescan(failed) {
-		parts = append(parts, "请重新扫描")
+		parts = append(parts, i18n.T("scan_again"))
 	}
 	return strings.Join(parts, " · ")
 }
 
 func recycleOutcome(moved int, bytes int64, failed []string, canceled bool) string {
-	return cleanupOutcome(fmt.Sprintf("已移入废纸篓 %d 项（%s）", moved, system.Bytes(bytes)), failed, canceled)
+	return cleanupOutcome(i18n.T("moved_d_items_to_trash_s", moved, system.Bytes(bytes)), failed, canceled)
 }

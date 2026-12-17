@@ -3,8 +3,8 @@ package ui
 import (
 	"context"
 	"errors"
-	"fmt"
 
+	"github.com/amlun/sweep/internal/i18n"
 	"github.com/amlun/sweep/internal/rules"
 	"github.com/amlun/sweep/internal/scan"
 	"github.com/egoist/mygo"
@@ -41,14 +41,7 @@ func (a *app) loadRuleStore() {
 }
 
 func (a *app) ruleSettings(c *native.Context) {
-	label := "规则读取中…"
-	if a.ruleSnapshot.Set != nil && !a.ruleLoading {
-		source := "内置"
-		if a.ruleSnapshot.Downloaded {
-			source = "已更新"
-		}
-		label = "规则 " + a.ruleSnapshot.Set.Version() + " · " + source
-	}
+	label := ruleStatus(a.ruleSnapshot, a.ruleLoading)
 	detail := "仅接受可信签名规则\n" + a.ruleSnapshot.Summary
 	if a.ruleURL == "" {
 		detail += "\n在线更新渠道未配置"
@@ -64,35 +57,35 @@ func (a *app) ruleSettings(c *native.Context) {
 	a.settingsGroup(c, native.Column(c), func() {
 		a.settingsDivider(native.Row(c).FillWidth().MinHeight(64).PaddingY(12).Shrink(0)).Gap(12).AlignItems(native.Center).Children(func() {
 			native.Column(c).Grow(1).MinWidth(0).Gap(5).Children(func() {
-				native.Text(c, label).FontSize(13).Bold().MaxLines(1).Tooltip(detail)
-				native.Text(c, "仅接受可信签名的规则文件").FontSize(11).TextColor(p.muted).MaxLines(1).Tooltip(detail)
+				native.Text(c, i18n.Text(label)).FontSize(13).Bold().MaxLines(1).Tooltip(i18n.Text(detail))
+				native.Text(c, i18n.T("only_trusted_signed_rule_files_are_accepted")).FontSize(11).TextColor(p.muted).MaxLines(1).Tooltip(i18n.Text(detail))
 			})
 			if !(a.ruleURL != "" || a.ruleStore != nil && (a.ruleStore.CanImport() || a.ruleSnapshot.CanRollback)) {
 				return
 			}
-			if native.Button(c, "检查更新").FontSize(11).Disabled(a.busy || a.ruleLoading || a.ruleStore == nil || a.ruleURL == "").Tooltip(detail).Clicked() {
+			if native.Button(c, i18n.T("check_for_update")).FontSize(11).Disabled(a.busy || a.ruleLoading || a.ruleStore == nil || a.ruleURL == "").Tooltip(i18n.Text(detail)).Clicked() {
 				a.checkRuleUpdate(false)
 			}
-			if native.Button(c, "导入规则…").FontSize(11).Disabled(a.busy || a.ruleLoading || a.ruleStore == nil || !a.ruleStore.CanImport()).Tooltip(detail).Clicked() {
+			if native.Button(c, i18n.T("import_rules")).FontSize(11).Disabled(a.busy || a.ruleLoading || a.ruleStore == nil || !a.ruleStore.CanImport()).Tooltip(i18n.Text(detail)).Clicked() {
 				a.checkRuleUpdate(true)
 			}
-			if native.Button(c, "回滚规则").FontSize(11).Disabled(a.busy || a.ruleLoading || a.ruleStore == nil || !a.ruleSnapshot.CanRollback).Clicked() {
+			if native.Button(c, i18n.T("roll_back_rules")).FontSize(11).Disabled(a.busy || a.ruleLoading || a.ruleStore == nil || !a.ruleSnapshot.CanRollback).Clicked() {
 				a.applyRuleUpdate(true)
 			}
-			if a.busy && a.cancel != nil && native.Button(c, "停止更新").FontSize(11).Clicked() {
+			if a.busy && a.cancel != nil && native.Button(c, i18n.T("stop_update")).FontSize(11).Clicked() {
 				a.cancel()
 			}
 		})
 		if a.ruleProblem != "" {
 			a.settingsDivider(native.Row(c).FillWidth().PaddingY(10)).Children(func() {
-				native.Text(c, a.ruleProblem).Grow(1).MinWidth(0).FontSize(11).TextColor(p.amber)
+				native.Text(c, i18n.Text(a.ruleProblem)).Grow(1).MinWidth(0).FontSize(11).TextColor(p.amber)
 			})
 		}
 		if candidate := a.ruleCandidate; candidate != nil {
 			a.settingsDivider(native.Row(c).FillWidth().PaddingY(12)).Gap(8).AlignItems(native.Center).Children(func() {
 				a.iconBadge(c, "sparkle", 24, p.accent)
-				native.Text(c, fmt.Sprintf("新规则 %s · %s", candidate.Version(), candidate.Summary())).Grow(1).MinWidth(0).MaxLines(2).FontSize(12).Tooltip(candidate.Summary())
-				if native.Button(c, "取消更新").FontSize(11).Disabled(a.busy).Clicked() {
+				native.Text(c, i18n.Text(i18n.T("new_rules_s_s", candidate.Version(), candidate.Summary()))).Grow(1).MinWidth(0).MaxLines(2).FontSize(12).Tooltip(i18n.Text(candidate.Summary()))
+				if native.Button(c, i18n.T("cancel_update")).FontSize(11).Disabled(a.busy).Clicked() {
 					a.ruleCandidate = nil
 				}
 				if a.primary(c, "安装规则").Height(30).FontSize(11).Disabled(a.busy).Clicked() {
@@ -119,7 +112,7 @@ func (a *app) checkRuleUpdate(importFile bool) {
 		var err error
 		if importFile {
 			var paths []string
-			paths, err = mygo.Dialog.Open(mygo.OpenDialogOptions{Parent: a.win, Title: "导入签名规则包"})
+			paths, err = mygo.Dialog.Open(mygo.OpenDialogOptions{Parent: a.win, Title: i18n.T("import_signed_rule_package")})
 			if err == nil && len(paths) > 0 && ctx.Err() == nil {
 				candidate, err = store.ReadUpdate(paths[0])
 			}
@@ -134,15 +127,15 @@ func (a *app) checkRuleUpdate(importFile bool) {
 			a.busy = false
 			a.cancel = nil
 			if canceled {
-				a.message = "规则更新已停止"
+				a.message = i18n.T("rule_update_stopped")
 				return
 			}
 			if err != nil {
 				if errors.Is(err, rules.ErrNoUpdate) {
-					a.message = "没有可安装的新规则"
+					a.message = i18n.T("no_newer_rules_to_install")
 					return
 				}
-				a.message = "规则更新失败：" + err.Error()
+				a.message = i18n.T("rule_update_failed") + err.Error()
 				return
 			}
 			a.ruleCandidate = candidate
@@ -167,7 +160,7 @@ func (a *app) applyRuleUpdate(rollback bool) {
 		a.post(func() {
 			a.busy = false
 			if err != nil {
-				a.message = "规则切换失败：" + err.Error()
+				a.message = i18n.T("rule_switch_failed") + err.Error()
 				return
 			}
 			a.ruleSwitched(snapshot)
@@ -185,5 +178,16 @@ func (a *app) ruleSwitched(snapshot rules.Snapshot) {
 	a.markPageStale(page(scan.Smart))
 	a.markPageStale(page(scan.Deep))
 	a.markPageStale(page(scan.AI))
-	a.message = "规则已切换至 " + snapshot.Set.Version() + "，请重新扫描"
+	a.message = i18n.T("rules_switched_scan_again", snapshot.Set.Version())
+}
+
+func ruleStatus(snapshot rules.Snapshot, loading bool) string {
+	if snapshot.Set == nil || loading {
+		return i18n.T("reading_rules")
+	}
+	source := i18n.T("built_in")
+	if snapshot.Downloaded {
+		source = i18n.T("updated")
+	}
+	return i18n.T("rules_status", snapshot.Set.Version(), source)
 }

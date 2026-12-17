@@ -3,12 +3,14 @@ package ui
 import (
 	"time"
 
+	"github.com/amlun/sweep/internal/i18n"
 	"github.com/amlun/sweep/internal/scan"
 	"github.com/amlun/sweep/internal/system"
 	native "github.com/egoist/mygo/ui"
 )
 
 func (a *app) view(c *native.Context) {
+	i18n.SyncFromLocale(c.Locale())
 	a.applyTheme(c)
 	p := a.palette
 	background := p.bg
@@ -22,7 +24,7 @@ func (a *app) view(c *native.Context) {
 			native.Box(c).FillWidth().Height(34).DragWindow()
 			native.Column(c).Grow(1).MinHeight(0).FillWidth().Padding(8, 28, 22).Gap(16).Children(func() {
 				if a.configProblem != "" {
-					native.Text(c, "设置读取失败，清理已暂停").FontSize(12).TextColor(p.muted).Tooltip(a.configProblem)
+					native.Text(c, i18n.T("could_not_read_settings_cleanup_paused")).FontSize(12).TextColor(p.muted).Tooltip(i18n.Text(a.configProblem))
 				}
 				if a.operation != nil && a.operation.open {
 					a.operationResultsView(c)
@@ -40,7 +42,7 @@ func (a *app) view(c *native.Context) {
 					a.workflow(c)
 				}
 				if a.message != "" && (a.operation == nil || !a.operation.open) && (a.page == homePage || a.page == settingsPage || a.page == statusPage || a.uninstall != nil) {
-					native.Text(c, a.message).FillWidth().FontSize(11).TextColor(p.muted).MaxLines(2).Tooltip(a.message)
+					native.Text(c, i18n.Text(a.message)).FillWidth().FontSize(11).TextColor(p.muted).MaxLines(2).Tooltip(i18n.Text(a.message))
 				}
 			})
 		})
@@ -54,7 +56,7 @@ func (a *app) sidebar(c *native.Context) {
 		native.Box(c).FillWidth().Height(22).DragWindow()
 		native.Row(c).AlignItems(native.Center).Gap(10).Padding(2, 10, 12).Children(func() {
 			a.icon(c, "sweep", 26, p.accent)
-			native.Text(c, "Sweep").FontSize(21).Bold().TextColor(p.text)
+			native.Text(c, i18n.T("Sweep")).FontSize(21).Bold().TextColor(p.text)
 		})
 		native.Scroll(c.Key("navigation")).Grow(1).FillWidth().MinHeight(0).Children(func() {
 			native.Column(c).FillWidth().Gap(2).Children(func() {
@@ -70,7 +72,7 @@ func (a *app) sidebar(c *native.Context) {
 
 func (a *app) sidebarSection(c *native.Context, title string, pages ...page) {
 	native.Column(c).FillWidth().Gap(2).Margin(9, 0, 0).Children(func() {
-		native.Text(c, title).FontSize(10).TextColor(a.palette.muted).PaddingX(12).Height(17)
+		native.Text(c, i18n.Text(title)).FontSize(10).TextColor(a.palette.muted).PaddingX(12).Height(17)
 		for _, id := range pages {
 			for _, destination := range destinations {
 				if destination.id == id {
@@ -91,7 +93,7 @@ func (a *app) navItem(c *native.Context, d destination) {
 		bg = p.tint
 		iconColor = p.accent
 	}
-	b := native.ButtonBase(c.Key(string(d.id))).FillWidth().Height(32).Radius(6).PaddingX(12).Gap(10).Justify(native.Start).Background(bg).Disabled(a.busy || a.uninstall != nil).Label(d.title).AccessSelected(selected).Transition(colorTransition)
+	b := native.ButtonBase(c.Key(string(d.id))).FillWidth().Height(32).Radius(6).PaddingX(12).Gap(10).Justify(native.Start).Background(bg).Disabled(a.busy || a.uninstall != nil).Label(i18n.Text(d.title)).AccessSelected(selected).Transition(colorTransition)
 	hovered := b.Hovered() && !selected
 	if hovered {
 		b.Background(p.card)
@@ -119,7 +121,7 @@ func (a *app) navItem(c *native.Context, d destination) {
 			scale = icon.AnimateTo("nav-icon", scale, interactionAnimation)
 			icon.Scale(scale, scale)
 		}
-		label := native.Text(c, d.title).FontSize(13).TextColor(fg)
+		label := native.Text(c, i18n.Text(d.title)).FontSize(13).TextColor(fg)
 		if selected {
 			label.Bold()
 		}
@@ -132,9 +134,9 @@ func (a *app) navItem(c *native.Context, d destination) {
 func (a *app) heading(c *native.Context, d destination) {
 	p := a.palette
 	native.Column(c).Gap(6).Children(func() {
-		native.Text(c, d.title).FontSize(24).Bold().TextColor(p.text)
+		native.Text(c, i18n.Text(d.title)).FontSize(24).Bold().TextColor(p.text)
 		if d.description != "" {
-			native.Text(c, d.description).FontSize(13).TextColor(p.muted)
+			native.Text(c, i18n.Text(d.description)).FontSize(13).TextColor(p.muted)
 		}
 	})
 }
@@ -142,17 +144,20 @@ func (a *app) heading(c *native.Context, d destination) {
 func (a *app) diskCard(c *native.Context) {
 	p := a.palette
 	a.panel(native.Column(c).Width(220).Shrink(0).Height(204).Padding(20).Gap(10)).Children(func() {
-		native.Row(c).Gap(8).AlignItems(native.Center).Children(func() { a.icon(c, "disk", 18, p.muted); native.Text(c, "本机储存").FontSize(12).TextColor(p.muted) })
+		native.Row(c).Gap(8).AlignItems(native.Center).Children(func() {
+			a.icon(c, "disk", 18, p.muted)
+			native.Text(c, i18n.T("this_mac")).FontSize(12).TextColor(p.muted)
+		})
 		native.Spacer(c)
 		if a.disk.Total > 0 {
-			native.Text(c, system.Bytes(int64(a.disk.Available))).FontSize(29).Bold()
-			native.Text(c, "可用空间").FontSize(11).TextColor(p.muted)
+			native.Text(c, i18n.Text(system.Bytes(int64(a.disk.Available)))).FontSize(29).Bold()
+			native.Text(c, i18n.T("available")).FontSize(11).TextColor(p.muted)
 		} else {
 			label := "读取中…"
 			if a.diskError != "" {
 				label = "暂不可用"
 			}
-			native.Text(c, label).FontSize(16).TextColor(p.muted).Tooltip(a.diskError)
+			native.Text(c, i18n.Text(label)).FontSize(16).TextColor(p.muted).Tooltip(i18n.Text(a.diskError))
 		}
 		native.Spacer(c)
 		ratio := float32(0)
@@ -163,21 +168,25 @@ func (a *app) diskCard(c *native.Context) {
 			native.Box(c).WidthPercent(max(0, min(100, ratio*100))).Height(5).Radius(3).Background(p.accent.Mix(p.card, .2))
 		})
 		if a.disk.Total > 0 {
-			native.Text(c, "共 "+system.Bytes(int64(a.disk.Total))).FontSize(11).TextColor(p.muted).Tooltip("已用 " + system.Bytes(int64(a.disk.Total-a.disk.Available)))
+			native.Text(c, i18n.Text("共 "+system.Bytes(int64(a.disk.Total)))).FontSize(11).TextColor(p.muted).Tooltip(i18n.Text("已用 " + system.Bytes(int64(a.disk.Total-a.disk.Available))))
 		}
 	})
 }
 
 func (a *app) shortcutCard(c *native.Context, symbol, title string, to page) {
 	p := a.palette
-	b := a.panel(native.ButtonBase(c.Key("quick-" + string(to))).Grow(1).MinWidth(0).Height(124).Padding(18).Disabled(a.busy).Label(title + "快捷入口"))
+	b := a.panel(native.ButtonBase(c.Key("quick-" + string(to))).Grow(1).MinWidth(0).Height(124).Padding(18).Disabled(a.busy).Label(i18n.Text(title + "快捷入口")))
 	if b.Hovered() {
 		b.Background(p.soft).BorderColor(p.accent.Mix(p.border, 0.6))
 	}
 	b.Children(func() {
 		native.Column(c).FillWidth().Gap(16).Children(func() {
 			a.icon(c, symbol, 23, p.accent)
-			native.Row(c).FillWidth().AlignItems(native.Center).Children(func() { native.Text(c, title).FontSize(13).Bold(); native.Spacer(c); a.icon(c, "arrow", 13, p.muted) })
+			native.Row(c).FillWidth().AlignItems(native.Center).Children(func() {
+				native.Text(c, i18n.Text(title)).FontSize(13).Bold()
+				native.Spacer(c)
+				a.icon(c, "arrow", 13, p.muted)
+			})
 		})
 	})
 	if b.Clicked() {
@@ -198,8 +207,8 @@ func (a *app) emptyState(c *native.Context, title, detail string) {
 	}
 	native.Column(c).Grow(1).FillWidth().Center().Gap(14).Children(func() {
 		a.sceneIllustration(c, symbol, 280, 192)
-		native.Text(c, title).FontSize(17).Bold()
-		native.Text(c, detail).MaxWidth(440).TextAlign(native.Center).TextColor(p.muted).FontSize(12)
+		native.Text(c, i18n.Text(title)).FontSize(17).Bold()
+		native.Text(c, i18n.Text(detail)).MaxWidth(440).TextAlign(native.Center).TextColor(p.muted).FontSize(12)
 	})
 }
 

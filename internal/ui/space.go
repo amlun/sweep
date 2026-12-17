@@ -6,6 +6,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/amlun/sweep/internal/i18n"
 	"github.com/amlun/sweep/internal/scan"
 	native "github.com/egoist/mygo/ui"
 )
@@ -187,12 +188,12 @@ func (a *app) openSpace(path string) {
 
 func (a *app) spaceShortcuts(c *native.Context) {
 	native.Row(c).FillWidth().Gap(8).Children(func() {
-		if native.Button(c, "常见大占用").FontSize(11).Disabled(a.busy).Clicked() {
+		if native.Button(c, i18n.T("common_large_items")).FontSize(11).Disabled(a.busy).Clicked() {
 			a.pages[page(scan.Space)] = &pageData{scope: scan.KnownLocationsScope, scopeRoot: scan.KnownLocationsScope}
 			a.start(page(scan.Space))
 		}
 		for _, item := range []struct{ label, path string }{{"个人目录", a.home}, {"应用程序", "/Applications"}, {"用户资源库", filepath.Join(a.home, "Library")}} {
-			if native.Button(c, item.label).FontSize(11).Disabled(a.busy).Clicked() {
+			if native.Button(c, i18n.Text(item.label)).FontSize(11).Disabled(a.busy).Clicked() {
 				a.pages[page(scan.Space)] = &pageData{scope: item.path, scopeRoot: item.path}
 				a.start(page(scan.Space))
 			}
