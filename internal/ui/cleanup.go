@@ -166,20 +166,20 @@ func (a *app) cleanupToolbar(c *native.Context, d *pageData) {
 	p := a.palette
 	native.Row(c).FillWidth().Height(76).Gap(20).AlignItems(native.Center).BorderWidth(1, 0, 1, 0).BorderColor(p.border).Children(func() {
 		native.Column(c).Gap(4).Children(func() {
-			native.Text(c, i18n.T("可清理候选")).FontSize(11).TextColor(p.muted)
-			numericTransition(c, native.Text(c, i18n.T(system.Bytes(d.cleanup.candidateBytes))).FontSize(24).Bold().TextColor(p.accent).Tooltip(i18n.T("逻辑大小；移入废纸篓后需清空才释放空间")))
+			native.Text(c, i18n.T("removable_candidates")).FontSize(11).TextColor(p.muted)
+			numericTransition(c, native.Text(c, i18n.Text(system.Bytes(d.cleanup.candidateBytes))).FontSize(24).Bold().TextColor(p.accent).Tooltip(i18n.T("logical_size_emptying_trash_is_required_to_free_space_after_movi")))
 		})
 		native.Column(c).Grow(1).MinWidth(0).Gap(5).Children(func() {
 			label := keptLabel(fmt.Sprintf("可清理 %d 项", d.cleanup.candidates), d.cleanup.kept)
 			if strings.TrimSpace(d.query) != "" || d.category != "" {
 				label += fmt.Sprintf(" · 匹配 %d 项", len(d.visible))
 			}
-			native.Text(c, i18n.T(label)).FillWidth().FontSize(11).TextColor(p.muted).MaxLines(2)
+			native.Text(c, i18n.Text(label)).FillWidth().FontSize(11).TextColor(p.muted).MaxLines(2)
 			if d.count > 0 {
-				numericTransition(c, native.Text(c, i18n.T("已选 "+system.Bytes(d.bytes))).FontSize(12).TextColor(p.accent))
+				numericTransition(c, native.Text(c, i18n.Text("已选 "+system.Bytes(d.bytes))).FontSize(12).TextColor(p.accent))
 			}
 		})
-		if native.TextInput(c, &d.query).Placeholder("搜索名称或路径").Label(i18n.T("搜索扫描结果")).Width(184).Height(30).Changed() {
+		if native.TextInput(c, &d.query).Placeholder(i18n.T("search_name_or_path")).Label(i18n.T("search_scan_results")).Width(184).Height(30).Changed() {
 			d.filter()
 		}
 	})
@@ -190,7 +190,7 @@ func (a *app) cleanupList(c *native.Context, d *pageData) {
 	rows, groups := d.cleanup.rows, d.cleanup.groups
 	if len(rows) == 0 {
 		native.Column(c).Grow(1).FillWidth().Center().Children(func() {
-			native.Text(c, i18n.T("没有匹配项目")).FontSize(13).TextColor(a.palette.muted)
+			native.Text(c, i18n.T("no_matching_items")).FontSize(13).TextColor(a.palette.muted)
 		})
 		return
 	}
@@ -222,7 +222,7 @@ func (a *app) cleanupGroupHeader(c *native.Context, d *pageData, group cleanupGr
 	}
 	open := d.cleanupOpen(group.category)
 	native.Row(c).Key("cleanup-group-"+group.category).FillWidth().MinHeight(70).Padding(8, 12).Gap(12).AlignItems(native.Center).BorderWidth(0, 0, 1, 0).BorderColor(p.border).Transition(colorTransition).Children(func() {
-		if native.CheckboxState(c.Key("group-select-"+group.category), &state, "").Label(i18n.T("选择分类 " + group.category)).Disabled(a.busy || d.needsRescan() || group.removable == 0).Changed() {
+		if native.CheckboxState(c.Key("group-select-"+group.category), &state, "").Label(i18n.Text("选择分类 " + group.category)).Disabled(a.busy || d.needsRescan() || group.removable == 0).Changed() {
 			d.selectCleanupGroup(group, state == native.CheckOn)
 		}
 		symbol := "folder"
@@ -237,11 +237,11 @@ func (a *app) cleanupGroupHeader(c *native.Context, d *pageData, group cleanupGr
 			symbol = "package"
 		}
 		a.icon(c, symbol, 22, p.categoryColor(group.category))
-		b := native.ButtonBase(c.Key("group-open-" + group.category)).Grow(1).MinWidth(0).Height(54).Background(native.Transparent).Label(i18n.T("展开分类 " + group.category)).Expanded(open)
+		b := native.ButtonBase(c.Key("group-open-" + group.category)).Grow(1).MinWidth(0).Height(54).Background(native.Transparent).Label(i18n.Text("展开分类 " + group.category)).Expanded(open)
 		b.Children(func() {
 			native.Row(c).FillWidth().Gap(12).AlignItems(native.Center).Children(func() {
 				native.Column(c).Grow(1).MinWidth(0).Gap(6).Children(func() {
-					native.Text(c, i18n.T(group.category)).FontSize(14).Bold().MaxLines(1)
+					native.Text(c, i18n.Text(group.category)).FontSize(14).Bold().MaxLines(1)
 					label := keptLabel(fmt.Sprintf("%d 项", group.removable), len(group.indices)-group.removable)
 					if group.removable == 0 {
 						label = fmt.Sprintf("保留 %d 项", len(group.indices))
@@ -249,7 +249,7 @@ func (a *app) cleanupGroupHeader(c *native.Context, d *pageData, group cleanupGr
 					if group.selected > 0 {
 						label += fmt.Sprintf(" · 已选 %d 项", group.selected)
 					}
-					native.Text(c, i18n.T(label)).FontSize(11).TextColor(p.muted)
+					native.Text(c, i18n.Text(label)).FontSize(11).TextColor(p.muted)
 				})
 				native.Column(c).AlignItems(native.End).Gap(6).Children(func() {
 					label := system.Bytes(group.bytes)
@@ -258,12 +258,12 @@ func (a *app) cleanupGroupHeader(c *native.Context, d *pageData, group cleanupGr
 					} else if group.removable == 0 {
 						label = "已保留"
 					}
-					native.Text(c, i18n.T(label)).FontSize(13).Bold().Tooltip(i18n.T("已选容量 / 当前筛选候选容量"))
+					native.Text(c, i18n.Text(label)).FontSize(13).Bold().Tooltip(i18n.T("selected_size_current_filter_candidate_size"))
 					label = "查看明细"
 					if open {
 						label = "收起明细"
 					}
-					native.Text(c, i18n.T(label)).FontSize(10).TextColor(p.muted)
+					native.Text(c, i18n.Text(label)).FontSize(10).TextColor(p.muted)
 				})
 				angle := float32(0)
 				if open {
@@ -297,7 +297,7 @@ func (a *app) cleanupEntry(c *native.Context, d *pageData, i int) {
 	e, p := d.result.Entries[i], a.palette
 	native.Row(c).Key("cleanup-entry-"+e.Path).FillWidth().MinHeight(66).Padding(10, 12, 10, 28).Gap(12).AlignItems(native.Center).BorderWidth(0, 0, 1, 0).BorderColor(p.border).Transition(colorTransition).Children(func() {
 		if e.Removable {
-			if native.Checkbox(c.Key("select-"+e.Path), &d.selected[i], "").Label(i18n.T("选择 " + e.Name)).Disabled(a.busy || d.needsRescan()).Changed() {
+			if native.Checkbox(c.Key("select-"+e.Path), &d.selected[i], "").Label(i18n.Text("选择 " + e.Name)).Disabled(a.busy || d.needsRescan()).Changed() {
 				d.recount()
 			}
 		}
@@ -322,11 +322,11 @@ func (a *app) cleanupEntry(c *native.Context, d *pageData, i int) {
 			}
 		}
 		native.Column(c).Grow(1).MinWidth(0).Gap(4).Children(func() {
-			native.Text(c, i18n.T(e.Name)).FillWidth().FontSize(13).MaxLines(1).Tooltip(i18n.T(detail))
-			native.Text(c, i18n.T(secondary)).FillWidth().FontSize(11).TextColor(p.muted).MaxLines(1).TruncateMiddle().Tooltip(i18n.T(detail))
+			native.Text(c, i18n.Text(e.Name)).FillWidth().FontSize(13).MaxLines(1).Tooltip(i18n.Text(detail))
+			native.Text(c, i18n.Text(secondary)).FillWidth().FontSize(11).TextColor(p.muted).MaxLines(1).TruncateMiddle().Tooltip(i18n.Text(detail))
 		})
-		native.Text(c, i18n.T(size)).FontSize(12).TextColor(p.muted)
-		if native.Button(c.Key("reveal-"+e.Path), i18n.T("显示")).FontSize(11).Border(0, native.Transparent).Background(native.Transparent).Tooltip(i18n.T("在 Finder 中显示")).Disabled(a.busy).Clicked() {
+		native.Text(c, i18n.Text(size)).FontSize(12).TextColor(p.muted)
+		if native.Button(c.Key("reveal-"+e.Path), i18n.T("show")).FontSize(11).Border(0, native.Transparent).Background(native.Transparent).Tooltip(i18n.T("show_in_finder")).Disabled(a.busy).Clicked() {
 			mygo.Shell.ShowItemInFolder(e.Path)
 		}
 	})

@@ -141,10 +141,10 @@ func (a *app) installSoftwareUpdate() {
 		defer cancel()
 		ready, err := prepareSoftwareUpdate(ctx, candidate, func() (bool, error) {
 			answer, err := mygo.Dialog.Message(mygo.MessageOptions{
-				Parent: a.win, Type: mygo.MessageQuestion, Title: i18n.T("更新 Sweep"),
-				Message: i18n.T("下载 Sweep ") + candidate.version + "？",
-				Detail:  i18n.T("下载并校验后，可选择重启使用新版本。当前操作结束后再更新，设置会保留。"),
-				Buttons: []string{i18n.T("取消"), i18n.T("下载更新")}, DefaultButton: 0, CancelButton: 0,
+				Parent: a.win, Type: mygo.MessageQuestion, Title: i18n.T("update_sweep"),
+				Message: i18n.Text("下载 Sweep " + candidate.version + "？"),
+				Detail:  i18n.T("after_download_and_verification_you_can_restart_into_the_new_ver"),
+				Buttons: []string{i18n.T("cancel"), i18n.T("download_update")}, DefaultButton: 0, CancelButton: 0,
 			})
 			if err == nil && answer.Button == 1 && ctx.Err() == nil {
 				a.post(func() {
@@ -192,12 +192,12 @@ func (a *app) softwareUpdateSettings(c *native.Context) {
 	}
 	a.settingsDivider(native.Row(c).FillWidth().MinHeight(68).PaddingY(12)).Gap(12).AlignItems(native.Center).Children(func() {
 		native.Column(c).Grow(1).MinWidth(0).Gap(5).Children(func() {
-			native.Text(c, i18n.T("软件更新")).FontSize(13).Bold()
-			native.Text(c, i18n.T(detail)).FillWidth().FontSize(11).TextColor(a.palette.muted).MaxLines(2).Tooltip(i18n.T(detail))
+			native.Text(c, i18n.T("software_update")).FontSize(13).Bold()
+			native.Text(c, i18n.Text(detail)).FillWidth().FontSize(11).TextColor(a.palette.muted).MaxLines(2).Tooltip(i18n.Text(detail))
 		})
 		switch {
 		case s.installing:
-			if native.Button(c, i18n.T("停止下载")).FontSize(11).Clicked() && a.cancel != nil {
+			if native.Button(c, i18n.T("stop_download")).FontSize(11).Clicked() && a.cancel != nil {
 				a.cancel()
 			}
 		case s.ready:
@@ -206,26 +206,26 @@ func (a *app) softwareUpdateSettings(c *native.Context) {
 			}
 		default:
 			if !s.enabled {
-				if native.Button(c, i18n.T("打开下载页")).FontSize(11).Disabled(a.busy).Clicked() {
+				if native.Button(c, i18n.T("open_download_page")).FontSize(11).Disabled(a.busy).Clicked() {
 					if err := mygo.Shell.OpenExternal("https://github.com/amlun/sweep/releases/latest"); err != nil {
 						a.message = "无法打开下载页，请稍后重试"
 					}
 				}
 				break
 			}
-			if native.Button(c, i18n.T("检查新版本")).FontSize(11).Disabled(!s.enabled || a.busy || s.checking).Clicked() {
+			if native.Button(c, i18n.T("check_for_updates")).FontSize(11).Disabled(!s.enabled || a.busy || s.checking).Clicked() {
 				a.checkSoftwareUpdate()
 			}
 			if s.candidate != nil && a.primary(c, "下载更新").Height(30).FontSize(11).Disabled(a.busy || s.checking).Clicked() {
 				a.installSoftwareUpdate()
 			}
-			if s.checking && native.Button(c, i18n.T("停止检查")).FontSize(11).Clicked() && s.cancelCheck != nil {
+			if s.checking && native.Button(c, i18n.T("stop_check")).FontSize(11).Clicked() && s.cancelCheck != nil {
 				s.cancelCheck()
 			}
 		}
 	})
 	a.settingsDivider(native.Row(c).FillWidth().MinHeight(48).PaddingY(12)).Children(func() {
-		if native.Checkbox(c, &a.config.CheckAppUpdates, "启动时检查新版本").Disabled(a.busy || a.configProblem != "").Changed() {
+		if native.Checkbox(c, &a.config.CheckAppUpdates, i18n.T("check_for_updates_on_launch")).Disabled(a.busy || a.configProblem != "").Changed() {
 			a.saveConfig()
 		}
 	})

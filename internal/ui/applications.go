@@ -188,18 +188,18 @@ func (a *app) uninstallView(c *native.Context) {
 	p := a.palette
 	s := a.uninstall
 	native.Row(c).FillWidth().AlignItems(native.Center).Children(func() {
-		native.Text(c, i18n.T("卸载应用")).FontSize(24).Bold()
+		native.Text(c, i18n.T("uninstallapp")).FontSize(24).Bold()
 		native.Spacer(c)
 		if a.busy && a.cancel != nil {
-			if native.Button(c, i18n.T("取消任务")).Clicked() {
+			if native.Button(c, i18n.T("cancel_task")).Clicked() {
 				a.cancel()
 			}
-		} else if native.Button(c, i18n.T("返回")).Disabled(a.busy).Clicked() {
+		} else if native.Button(c, i18n.T("back")).Disabled(a.busy).Clicked() {
 			a.uninstall = nil
 			a.refreshApplicationRunning()
 		}
 	})
-	native.Text(c, i18n.T("关联文件将一并移入废纸篓；个人数据默认保留。")).FontSize(12).TextColor(p.muted)
+	native.Text(c, i18n.T("related_files_move_to_trash_together_personal_data_is_kept_by_de")).FontSize(12).TextColor(p.muted)
 	if a.busy {
 		native.Progress(c, -1).FillWidth().Height(2)
 	}
@@ -211,38 +211,38 @@ func (a *app) uninstallView(c *native.Context) {
 				native.Row(c).FillWidth().Gap(10).AlignItems(native.Center).Children(func() {
 					a.applicationIcon(c, g.Application)
 					a.applicationRunningDot(c, g.Application.Path)
-					native.Text(c, i18n.T(g.Application.Name)).Grow(1).MinWidth(0).FontSize(14).Bold().MaxLines(2)
+					native.Text(c, i18n.Text(g.Application.Name)).Grow(1).MinWidth(0).FontSize(14).Bold().MaxLines(2)
 				})
 				if len(g.Warnings) > 0 {
-					native.Text(c, strings.Join(g.Warnings, "\n")).FillWidth().FontSize(12).TextColor(p.muted)
+					native.Text(c, i18n.Text(strings.Join(g.Warnings, "\n"))).FillWidth().FontSize(12).TextColor(p.muted)
 				}
 			})
 			return
 		}
 		target := &g.Targets[row.target]
 		native.Row(c).FillWidth().Padding(12, 16).Gap(12).AlignItems(native.Center).BorderWidth(0, 0, 1, 0).BorderColor(p.border).Children(func() {
-			native.Checkbox(c, &target.Selected, "").Label(i18n.T("卸载选择 " + target.Entry.Path)).Disabled(a.busy || row.target == 0 || target.Protected)
+			native.Checkbox(c, &target.Selected, "").Label(i18n.Text("卸载选择 " + target.Entry.Path)).Disabled(a.busy || row.target == 0 || target.Protected)
 			native.Column(c).Grow(1).MinWidth(0).Gap(5).Children(func() {
-				native.Text(c, i18n.T(target.Entry.Category)).FillWidth().FontSize(13).Bold().MaxLines(2)
+				native.Text(c, i18n.Text(target.Entry.Category)).FillWidth().FontSize(13).Bold().MaxLines(2)
 				detail := target.Entry.Path
 				if target.Entry.RuleName != "" {
 					detail += "\n来源：" + target.Entry.RuleName + "\n" + target.Entry.Note
 				}
-				native.Text(c, displayPath(target.Entry.Path, a.home)).FillWidth().FontSize(11).TextColor(p.muted).MaxLines(1).TruncateMiddle().Tooltip(i18n.T(detail))
+				native.Text(c, displayPath(target.Entry.Path, a.home)).FillWidth().FontSize(11).TextColor(p.muted).MaxLines(1).TruncateMiddle().Tooltip(i18n.Text(detail))
 				if target.Protected {
-					native.Text(c, i18n.T("已受保护，本次保留")).FillWidth().FontSize(11).TextColor(p.muted)
+					native.Text(c, i18n.T("protected_kept_this_time")).FillWidth().FontSize(11).TextColor(p.muted)
 				} else if target.Personal {
 					label := "个人数据，默认保留"
 					if target.Selected {
 						label = "个人数据，已明确选择移除"
 					}
-					native.Text(c, i18n.T(label)).FillWidth().FontSize(11).TextColor(p.muted)
+					native.Text(c, i18n.Text(label)).FillWidth().FontSize(11).TextColor(p.muted)
 				} else if target.Entry.Note != "" {
-					native.Text(c, i18n.T(target.Entry.Note)).FillWidth().FontSize(11).TextColor(p.muted).MaxLines(2).Tooltip(i18n.T(detail))
+					native.Text(c, i18n.Text(target.Entry.Note)).FillWidth().FontSize(11).TextColor(p.muted).MaxLines(2).Tooltip(i18n.Text(detail))
 				}
 			})
-			native.Text(c, i18n.T(system.Bytes(target.Entry.Size))).FontSize(12).TextColor(p.muted)
-			if native.Button(c, i18n.T("显示")).Disabled(a.busy).FontSize(11).Clicked() {
+			native.Text(c, i18n.Text(system.Bytes(target.Entry.Size))).FontSize(12).TextColor(p.muted)
+			if native.Button(c, i18n.T("show")).Disabled(a.busy).FontSize(11).Clicked() {
 				mygo.Shell.ShowItemInFolder(target.Entry.Path)
 			}
 		})
@@ -258,7 +258,7 @@ func (a *app) uninstallView(c *native.Context) {
 		}
 	}
 	native.Row(c).FillWidth().Gap(12).AlignItems(native.Center).Children(func() {
-		native.Text(c, fmt.Sprintf("%d 个应用 · %d 项 · %s", len(s.plan.Groups), count, system.Bytes(bytes))).FontSize(12).TextColor(p.muted)
+		native.Text(c, i18n.Text(fmt.Sprintf("%d 个应用 · %d 项 · %s", len(s.plan.Groups), count, system.Bytes(bytes)))).FontSize(12).TextColor(p.muted)
 		native.Spacer(c)
 		if a.primary(c, "确认卸载…").Disabled(a.busy).Clicked() {
 			a.confirmUninstall()

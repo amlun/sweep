@@ -98,8 +98,8 @@ func (a *app) confirmationView(c *native.Context) {
 	p := a.palette
 	native.Modal(c.Key("operation-confirmation"), &s.open, func() {
 		native.Column(c).Width(680).MaxWidth(680).Gap(14).Children(func() {
-			native.Text(c, i18n.T(s.options.Title)).FontSize(20).Bold().TextColor(p.text)
-			native.Text(c, i18n.T(s.options.Message)).FontSize(14).Bold().TextColor(p.text)
+			native.Text(c, i18n.Text(s.options.Title)).FontSize(20).Bold().TextColor(p.text)
+			native.Text(c, i18n.Text(s.options.Message)).FontSize(14).Bold().TextColor(p.text)
 			// Headings share the same virtual list as targets, so even large uninstall
 			// plans retain a bounded viewport and never create a nested scroll view.
 			rows := len(s.options.Items)
@@ -112,24 +112,24 @@ func (a *app) confirmationView(c *native.Context) {
 						if name == "" {
 							name = filepath.Base(item.group)
 						}
-						native.Text(c, i18n.T(name)).FontSize(11).Bold().TextColor(p.muted).Padding(8, 10, 2)
+						native.Text(c, i18n.Text(name)).FontSize(11).Bold().TextColor(p.muted).Padding(8, 10, 2)
 					}
 					native.Row(c).FillWidth().Height(36).PaddingX(10).Gap(12).AlignItems(native.Center).BorderWidth(0, 0, 1, 0).BorderColor(p.border).Children(func() {
 						name := item.name
 						if name == "" {
 							name = filepath.Base(item.path)
 						}
-						native.Text(c, i18n.T(name)).FontSize(12).Bold().MaxWidth(220).MaxLines(1).Tooltip(i18n.T(name))
-						native.Text(c, displayPath(item.path, a.home)).Grow(1).MinWidth(0).SingleLine().TruncateMiddle().FontSize(11).TextColor(p.muted).Tooltip(i18n.T(item.path))
+						native.Text(c, i18n.Text(name)).FontSize(12).Bold().MaxWidth(220).MaxLines(1).Tooltip(i18n.Text(name))
+						native.Text(c, displayPath(item.path, a.home)).Grow(1).MinWidth(0).SingleLine().TruncateMiddle().FontSize(11).TextColor(p.muted).Tooltip(i18n.Text(item.path))
 					})
 				})
 			}).FillWidth().Height(s.listHeight).Background(p.soft).Radius(8)
 			native.Scroll(c.Key("confirmation-safety")).FillWidth().MaxHeight(140).Children(func() {
-				native.Text(c, i18n.T(s.options.Detail)).FillWidth().FontSize(12).TextColor(p.muted)
+				native.Text(c, i18n.Text(s.options.Detail)).FillWidth().FontSize(12).TextColor(p.muted)
 			})
 			native.Row(c).FillWidth().Gap(10).AlignItems(native.Center).Children(func() {
 				native.Spacer(c)
-				cancel := native.Button(c.Key("confirmation-cancel"), i18n.T("取消")).Height(36)
+				cancel := native.Button(c.Key("confirmation-cancel"), i18n.T("cancel")).Height(36)
 				if !s.focused {
 					cancel.Focus()
 					s.focused = true
@@ -137,7 +137,7 @@ func (a *app) confirmationView(c *native.Context) {
 				if cancel.Clicked() {
 					a.finishConfirmation(s, false)
 				}
-				action := native.Button(c.Key("confirmation-accept"), i18n.T(s.options.Buttons[1])).Height(36).PaddingX(16).Background(p.wash(p.rose)).TextColor(p.rose)
+				action := native.Button(c.Key("confirmation-accept"), i18n.Text(s.options.Buttons[1])).Height(36).PaddingX(16).Background(p.wash(p.rose)).TextColor(p.rose)
 				if action.Clicked() {
 					a.finishConfirmation(s, true)
 				}

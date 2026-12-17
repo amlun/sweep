@@ -174,7 +174,7 @@ func Run() error {
 	if err != nil {
 		a.configProblem = err.Error()
 	}
-	mygo.App.SetLanguages("zh-Hans", "en")
+	mygo.App.SetLanguages(appLanguages()...)
 	mygo.App.SetName("Sweep")
 	i18n.SyncFromLocale(mygo.App.Locale())
 	mygo.Theme.SetSource(mygo.ThemeSource(a.config.Appearance))
@@ -386,7 +386,7 @@ func (a *app) chooseDirectory(options mygo.OpenDialogOptions, chosen func(string
 
 func (a *app) chooseScope() {
 	p := a.page
-	a.chooseDirectory(mygo.OpenDialogOptions{Title: "选择扫描目录", DefaultPath: a.pages[p].scope, Directory: true}, func(path string) {
+	a.chooseDirectory(mygo.OpenDialogOptions{Title: i18n.T("choose_scan_folder"), DefaultPath: a.pages[p].scope, Directory: true}, func(path string) {
 		a.pages[p] = &pageData{scope: path, scopeRoot: path}
 		a.start(p)
 	})
@@ -676,4 +676,21 @@ func platformLabel() string {
 		return "macOS · " + runtime.GOARCH
 	}
 	return runtime.GOOS + " · " + runtime.GOARCH
+}
+
+// appLanguages lists English first so mygo falls back to English when the
+// system language is not one of the catalogs. Other catalog tags follow.
+func appLanguages() []string {
+	langs := []string{"en"}
+	for _, lang := range i18n.Languages() {
+		if lang == "en" {
+			continue
+		}
+		if lang == "zh" {
+			langs = append(langs, "zh-Hans")
+			continue
+		}
+		langs = append(langs, lang)
+	}
+	return langs
 }

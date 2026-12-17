@@ -43,7 +43,7 @@ func (a *app) removeProjectRoot(path string) {
 }
 
 func (a *app) chooseProjectRoot() {
-	a.chooseDirectory(mygo.OpenDialogOptions{Title: "添加项目目录", DefaultPath: a.home, Directory: true}, a.addProjectRoot)
+	a.chooseDirectory(mygo.OpenDialogOptions{Title: i18n.T("add_project_folder"), DefaultPath: a.home, Directory: true}, a.addProjectRoot)
 }
 
 func (a *app) projectSettingRow(c *native.Context) {
@@ -62,7 +62,7 @@ func (a *app) projectSettingRow(c *native.Context) {
 			}
 		}
 	}, func() {
-		if native.Button(c, i18n.T("添加目录…")).FontSize(11).Height(35).Clicked() {
+		if native.Button(c, i18n.T("add_folder")).FontSize(11).Height(35).Clicked() {
 			a.chooseProjectRoot()
 		}
 	})
@@ -78,8 +78,8 @@ func (a *app) projectRootList(c *native.Context) {
 	for _, root := range roots {
 		a.settingsDivider(native.Row(c).FillWidth().Height(44).Shrink(0)).Gap(10).AlignItems(native.Center).Children(func() {
 			a.icon(c, "folder", 16, a.palette.amber).MarginStart(2)
-			native.Text(c, displayPath(root, a.home)).FontSize(12).Grow(1).MinWidth(0).MaxLines(1).TruncateMiddle().Tooltip(i18n.T(root))
-			if native.Button(c.Key("project-"+root), i18n.T("移除")).Label(i18n.T("移除项目目录 " + root)).Height(26).FontSize(11).Disabled(a.busy || a.configProblem != "").Clicked() {
+			native.Text(c, displayPath(root, a.home)).FontSize(12).Grow(1).MinWidth(0).MaxLines(1).TruncateMiddle().Tooltip(i18n.Text(root))
+			if native.Button(c.Key("project-"+root), i18n.T("remove")).Label(i18n.Text("移除项目目录 " + root)).Height(26).FontSize(11).Disabled(a.busy || a.configProblem != "").Clicked() {
 				a.removeProjectRoot(root)
 			}
 		})

@@ -16,8 +16,8 @@ func (a *app) scanPermissionNotice(c *native.Context, d *pageData) {
 		detail += "\n" + strings.Join(d.result.Warnings, "\n")
 	}
 	native.Row(c).FillWidth().Gap(12).AlignItems(native.Center).Children(func() {
-		native.Text(c, i18n.T("部分位置因权限限制未扫描 · 完全磁盘访问权限")).Grow(1).MinWidth(0).MaxLines(1).FontSize(11).TextColor(a.palette.muted).Tooltip(i18n.T(detail))
-		if native.Button(c, i18n.T("打开权限设置")).FontSize(12).Disabled(a.busy).Tooltip(i18n.T(guidance)).Clicked() {
+		native.Text(c, i18n.T("some_locations_were_not_scanned_due_to_permissions_full_disk_acc")).Grow(1).MinWidth(0).MaxLines(1).FontSize(11).TextColor(a.palette.muted).Tooltip(i18n.Text(detail))
+		if native.Button(c, i18n.T("open_permission_settings")).FontSize(12).Disabled(a.busy).Tooltip(i18n.Text(guidance)).Clicked() {
 			if err := mygo.Shell.OpenExternal(fullDiskAccessURL); err != nil {
 				a.message = "无法打开系统设置：" + err.Error()
 			}

@@ -4,6 +4,7 @@ import (
 	"time"
 
 	"github.com/amlun/sweep/internal/brand"
+	"github.com/amlun/sweep/internal/i18n"
 	"github.com/amlun/sweep/internal/scan"
 	native "github.com/egoist/mygo/ui"
 )
@@ -224,7 +225,7 @@ func (a *app) iconBadge(c *native.Context, name string, size float32, color nati
 }
 
 func (a *app) primary(c *native.Context, label string) native.Element {
-	e := native.PrimaryButton(c, label).Height(36).PaddingX(16).Radius(7).Transition(colorTransition)
+	e := native.PrimaryButton(c, i18n.Text(label)).Height(36).PaddingX(16).Radius(7).Transition(colorTransition)
 	return a.pressFeedback(c, e)
 }
 
@@ -363,3 +364,30 @@ var icons = func() map[string]*native.SVG {
 	out["sweep"] = native.MustParseSVG([]byte(brand.LogoSVG))
 	return out
 }()
+
+// localizedSelect shows translated option labels without changing the canonical
+// Chinese values stored in application state and compared by filters.
+func localizedSelect(c *native.Context, selected *string, options []string) native.Element {
+	if i18n.Current() == i18n.Chinese {
+		return native.Select(c, selected, options)
+	}
+	display := i18n.Text(*selected)
+	labels := make([]string, len(options))
+	back := make(map[string]string, len(options))
+	for i, opt := range options {
+		labels[i] = i18n.Text(opt)
+		if prev, ok := back[labels[i]]; ok && prev != opt {
+			return native.Select(c, selected, options)
+		}
+		back[labels[i]] = opt
+	}
+	el := native.Select(c, &display, labels)
+	if canon, ok := back[display]; ok {
+		*selected = canon
+	} else if display == i18n.Text(*selected) {
+		// Selection unchanged and not one of the listed options.
+	} else {
+		*selected = display
+	}
+	return el
+}

@@ -6,7 +6,7 @@ import (
 	"sync/atomic"
 )
 
-// Lang is the UI language for user-visible text.
+// Lang is a catalog tag such as "zh" or "en".
 type Lang string
 
 const (
@@ -15,32 +15,34 @@ const (
 )
 
 var current atomic.Value // Lang
+var locked atomic.Bool
 
 func init() {
-	current.Store(Chinese)
+	current.Store(Lang(fallbackLang))
 }
 
-// Current returns the active UI language.
+// Current returns the active UI language catalog tag.
 func Current() Lang {
-	if v, ok := current.Load().(Lang); ok {
+	if v, ok := current.Load().(Lang); ok && v != "" {
 		return v
 	}
-	return Chinese
+	return Lang(fallbackLang)
 }
 
-// Set forces the UI language. Tests use this; production calls Init.
+// Set selects a catalog tag. Unknown tags fall back to English.
 func Set(lang Lang) {
-	if lang != English {
-		lang = Chinese
+	loadCatalog()
+	locked.Store(true)
+	if _, ok := catalogs[string(lang)]; ok {
+		current.Store(lang)
+		return
 	}
-	current.Store(lang)
+	current.Store(Lang(fallbackLang))
 }
 
 // Init chooses the UI language from the process environment.
-// English is used only when the preferred language is English; otherwise Chinese
-// stays the default so the existing Chinese experience is unchanged.
 func Init() {
-	Set(detect(envPrefs()))
+	SyncFromPreferred(envPrefs())
 }
 
 func envPrefs() []string {
@@ -60,20 +62,50 @@ func envPrefs() []string {
 	return prefs
 }
 
-func detect(prefs []string) Lang {
-	for _, raw := range prefs {
-		tag := normalizeTag(raw)
-		if tag == "" || tag == "c" || tag == "posix" {
-			continue
-		}
-		if strings.HasPrefix(tag, "en") {
-			return English
-		}
-		if strings.HasPrefix(tag, "zh") {
-			return Chinese
+// SyncFromLocale selects the catalog matching a BCP 47 tag.
+// If that language has no catalog, English is used.
+func SyncFromLocale(tag string) {
+	SyncFromPreferred([]string{tag})
+}
+
+// SyncFromPreferred selects the first preferred language that has a catalog.
+// If none match, the UI language is English.
+func SyncFromPreferred(tags []string) {
+	loadCatalog()
+	if locked.Load() {
+		return
+	}
+	for _, raw := range tags {
+		if lang, ok := matchCatalog(raw); ok {
+			current.Store(Lang(lang))
+			return
 		}
 	}
-	return Chinese
+	current.Store(Lang(fallbackLang))
+}
+
+func matchCatalog(raw string) (string, bool) {
+	tag := normalizeTag(raw)
+	if tag == "" || tag == "c" || tag == "posix" {
+		return "", false
+	}
+	if _, ok := catalogs[tag]; ok {
+		return tag, true
+	}
+	parts := strings.Split(tag, "-")
+	for i := len(parts) - 1; i >= 1; i-- {
+		cand := strings.Join(parts[:i], "-")
+		if _, ok := catalogs[cand]; ok {
+			return cand, true
+		}
+	}
+	base := parts[0]
+	for _, lang := range langs {
+		if lang == base || strings.HasPrefix(lang, base+"-") {
+			return lang, true
+		}
+	}
+	return "", false
 }
 
 func normalizeTag(v string) string {
@@ -81,10 +113,9 @@ func normalizeTag(v string) string {
 	if v == "" {
 		return ""
 	}
-	// LANG values look like en_US.UTF-8
 	if i := strings.IndexAny(v, ".@"); i >= 0 {
 		v = v[:i]
 	}
-	v = strings.ReplaceAll(v, "-", "_")
+	v = strings.ReplaceAll(v, "_", "-")
 	return strings.ToLower(v)
 }

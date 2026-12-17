@@ -32,7 +32,7 @@ Sweep is an open-source macOS cleanup and space-organization tool written in Go 
 | Apple silicon | [Sweep-darwin-arm64.dmg](https://github.com/amlun/sweep/releases/latest/download/Sweep-darwin-arm64.dmg) |
 | Intel | [Sweep-darwin-amd64.dmg](https://github.com/amlun/sweep/releases/latest/download/Sweep-darwin-amd64.dmg) |
 
-- **Language**: the app follows the system language when practical. English is used for English system languages; otherwise the existing Chinese UI is kept.
+- **Language**: the app follows the system language when practical. If the system language has no translation catalog, the app uses English. Chinese system languages keep the Chinese UI.
 - **Website**: [sweep.amlun.com](https://sweep.amlun.com)
 - **Auto-update**: release builds check an update manifest at launch (can be disabled in Settings). After confirmation, a signed archive is downloaded and verified, then applied on restart. Sweep does not keep a background updater. If the install location is not writable, download a new build manually.
 
