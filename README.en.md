@@ -32,7 +32,7 @@ Sweep is an open-source macOS cleanup and space-organization tool written in Go 
 | Apple silicon | [Sweep-darwin-arm64.dmg](https://github.com/amlun/sweep/releases/latest/download/Sweep-darwin-arm64.dmg) |
 | Intel | [Sweep-darwin-amd64.dmg](https://github.com/amlun/sweep/releases/latest/download/Sweep-darwin-amd64.dmg) |
 
-- **Language**: the app follows the system language when practical. If the system language has no translation catalog, the app uses English. Chinese system languages keep the Chinese UI.
+- **Language**: the app follows the system language if a translation is available; otherwise, it uses English. Chinese systems use the Chinese UI.
 - **Website**: [sweep.amlun.com](https://sweep.amlun.com)
 - **Auto-update**: release builds check an update manifest at launch (can be disabled in Settings). After confirmation, a signed archive is downloaded and verified, then applied on restart. Sweep does not keep a background updater. If the install location is not writable, download a new build manually.
 
@@ -41,10 +41,10 @@ Sweep is an open-source macOS cleanup and space-organization tool written in Go 
 | Area | What you get |
 | --- | --- |
 | **Daily cleanup** | Common app caches, logs, and Xcode build caches. Items modified within the last 7 days are kept by default; retention days are adjustable in Settings. |
-| **Space organize** | Developer tool caches, plus regenerable caches or logs from VS Code, Cursor, CodeBuddy CN, VS Code Insiders, Trae, Google Antigravity, Discord, Legcord, Vesktop, Slack, Teams, Obsidian, and DingTalk. Google Antigravity checks only Cache, Code Cache, GPUCache, DawnGraphiteCache, and DawnWebGPUCache. Postman partitions check only Cache and Code Cache. Also checks selected Notion, Figma, Feishu, and Lark cache locations.<br>Xcode products, build artifacts in default and registered project folders, and Bundle-ID-based leftovers of unclear ownership.<br>Old installers in Downloads and Desktop, including limited recursion into subfolders. ZIP files are listed only when contents are complete and confirmed as an app or installer. |
+| **Space organization** | Developer tool caches, plus regenerable caches or logs from VS Code, Cursor, CodeBuddy CN, VS Code Insiders, Trae, Google Antigravity, Discord, Legcord, Vesktop, Slack, Teams, Obsidian, and DingTalk. Google Antigravity checks only Cache, Code Cache, GPUCache, DawnGraphiteCache, and DawnWebGPUCache. Postman partitions check only Cache and Code Cache. Also checks selected Notion, Figma, Feishu, and Lark cache locations.<br>Xcode products, build artifacts in default and registered project folders, and Bundle-ID-based leftovers of unclear ownership.<br>Old installers in Downloads and Desktop, including limited recursion into subfolders. ZIP files are listed only when contents are complete and confirmed as an app or installer. |
 | **AI & Development** | Data from Codex, Claude Code, Gemini CLI, Cursor, Ollama, and similar tools, separated by purpose: sessions, models, runtimes, and rebuildable artifacts. Items are marked removable or view-only. Custom storage locations are supported. |
 | **Space analysis** | Directory list and treemap stay in sync so you can drill into where space went. Already measured folders are not scanned again. “Common large items” measures device backups, simulators, archives, container data, dependency caches, system logs, and old downloads for inspection only—no cleanup from that entry. |
-| **Apps** | Browse apps and related files. Personal data stays kept by default during uninstall. |
+| **Apps** | Browse apps and related files. Personal data is kept by default during uninstall. |
 | **Large / old / duplicate files** | Large-file thresholds at 50 / 100 / 500 MB; old files at 90 / 180 / 365 days; duplicates grouped by content. |
 | **Trash** | Review usage; permanent delete requires another confirmation. |
 | **Launch items** | List LaunchAgents and LaunchDaemons configurations. |
