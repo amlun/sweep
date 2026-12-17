@@ -130,26 +130,43 @@ var appSupportCacheOwners = map[string][]string{
 	"vesktop/sessionData/Cache":         {"vesktop", "Electron"},
 	"vesktop/sessionData/Code Cache":    {"vesktop", "Electron"},
 
-	"Code/Cache":                        {"Code", "Electron"},
-	"Code/CachedData":                   {"Code", "Electron"},
-	"Code/CachedExtensionVSIXs":         {"Code", "Electron"},
-	"Code/logs":                         {"Code", "Electron"},
-	"Cursor/Cache":                      {"Cursor", "Electron"},
-	"Cursor/CachedData":                 {"Cursor", "Electron"},
-	"Cursor/CachedExtensionVSIXs":       {"Cursor", "Electron"},
-	"Cursor/Code Cache":                 {"Cursor", "Electron"},
-	"Cursor/GPUCache":                   {"Cursor", "Electron"},
-	"Cursor/DawnGraphiteCache":          {"Cursor", "Electron"},
-	"Cursor/DawnWebGPUCache":            {"Cursor", "Electron"},
-	"Cursor/logs":                       {"Cursor", "Electron"},
-	"CodeBuddy CN/Cache":                {"CodeBuddy", "Electron"},
-	"CodeBuddy CN/CachedData":           {"CodeBuddy", "Electron"},
-	"CodeBuddy CN/CachedExtensionVSIXs": {"CodeBuddy", "Electron"},
-	"CodeBuddy CN/Code Cache":           {"CodeBuddy", "Electron"},
-	"CodeBuddy CN/GPUCache":             {"CodeBuddy", "Electron"},
-	"CodeBuddy CN/DawnGraphiteCache":    {"CodeBuddy", "Electron"},
-	"CodeBuddy CN/DawnWebGPUCache":      {"CodeBuddy", "Electron"},
-	"CodeBuddy CN/logs":                 {"CodeBuddy", "Electron"},
+	"Code/Cache":                           {"Code", "Electron"},
+	"Code/CachedData":                      {"Code", "Electron"},
+	"Code/CachedExtensionVSIXs":            {"Code", "Electron"},
+	"Code/logs":                            {"Code", "Electron"},
+	"Cursor/Cache":                         {"Cursor", "Electron"},
+	"Cursor/CachedData":                    {"Cursor", "Electron"},
+	"Cursor/CachedExtensionVSIXs":          {"Cursor", "Electron"},
+	"Cursor/Code Cache":                    {"Cursor", "Electron"},
+	"Cursor/GPUCache":                      {"Cursor", "Electron"},
+	"Cursor/DawnGraphiteCache":             {"Cursor", "Electron"},
+	"Cursor/DawnWebGPUCache":               {"Cursor", "Electron"},
+	"Cursor/logs":                          {"Cursor", "Electron"},
+	"CodeBuddy CN/Cache":                   {"CodeBuddy", "Electron"},
+	"CodeBuddy CN/CachedData":              {"CodeBuddy", "Electron"},
+	"CodeBuddy CN/CachedExtensionVSIXs":    {"CodeBuddy", "Electron"},
+	"CodeBuddy CN/Code Cache":              {"CodeBuddy", "Electron"},
+	"CodeBuddy CN/GPUCache":                {"CodeBuddy", "Electron"},
+	"CodeBuddy CN/DawnGraphiteCache":       {"CodeBuddy", "Electron"},
+	"CodeBuddy CN/DawnWebGPUCache":         {"CodeBuddy", "Electron"},
+	"CodeBuddy CN/logs":                    {"CodeBuddy", "Electron"},
+	"Code - Insiders/Cache":                {"Code - Insiders", "Electron"},
+	"Code - Insiders/CachedData":           {"Code - Insiders", "Electron"},
+	"Code - Insiders/CachedExtensionVSIXs": {"Code - Insiders", "Electron"},
+	"Code - Insiders/logs":                 {"Code - Insiders", "Electron"},
+	"Antigravity/Cache":                    {"Antigravity", "Electron"},
+	"Antigravity/Code Cache":               {"Antigravity", "Electron"},
+	"Antigravity/GPUCache":                 {"Antigravity", "Electron"},
+	"Antigravity/DawnGraphiteCache":        {"Antigravity", "Electron"},
+	"Antigravity/DawnWebGPUCache":          {"Antigravity", "Electron"},
+	"Trae/Cache":                           {"Trae", "Electron"},
+	"Trae/CachedData":                      {"Trae", "Electron"},
+	"Trae/CachedExtensionVSIXs":            {"Trae", "Electron"},
+	"Trae/Code Cache":                      {"Trae", "Electron"},
+	"Trae/GPUCache":                        {"Trae", "Electron"},
+	"Trae/DawnGraphiteCache":               {"Trae", "Electron"},
+	"Trae/DawnWebGPUCache":                 {"Trae", "Electron"},
+	"Trae/logs":                            {"Trae", "Electron"},
 }
 
 // Rule packages can select a profile root, but cannot supply leaf paths.
@@ -160,6 +177,7 @@ type profileLayout struct {
 
 var profileLayouts = map[string]profileLayout{
 	"Code/WebStorage":              {[]string{"Code", "Electron"}, []string{"CacheStorage"}, false},
+	"Code - Insiders/WebStorage":   {[]string{"Code - Insiders", "Electron"}, []string{"CacheStorage"}, false},
 	"Cursor/WebStorage":            {[]string{"Cursor", "Electron"}, []string{"CacheStorage"}, false},
 	"Figma/DesktopProfile":         {[]string{"Figma", "Electron"}, []string{"Cache", "Code Cache", "GPUCache", "DawnGraphiteCache", "DawnWebGPUCache"}, true},
 	"Notion/Partitions":            {[]string{"Notion", "Electron"}, []string{"Cache", "Code Cache", "Service Worker/CacheStorage"}, true},
@@ -438,7 +456,7 @@ func validateProcesses(names []string) error {
 	seen := make(map[string]bool)
 	for _, name := range names {
 		// Keep arbitrary commands invalid; these are known macOS executable names.
-		knownSpacedName := slices.Contains([]string{"Google Chrome", "Google Chrome Helper", "Microsoft Edge", "Microsoft Edge Helper", "Brave Browser", "Brave Browser Helper", "Microsoft Teams", "Arc Helper", "Vivaldi Helper"}, name)
+		knownSpacedName := slices.Contains([]string{"Google Chrome", "Google Chrome Helper", "Microsoft Edge", "Microsoft Edge Helper", "Brave Browser", "Brave Browser Helper", "Microsoft Teams", "Arc Helper", "Vivaldi Helper", "Code - Insiders"}, name)
 		if seen[name] || len(name) > 64 || !identifier(name) && !knownSpacedName {
 			return errors.New("owner process must be an executable name")
 		}

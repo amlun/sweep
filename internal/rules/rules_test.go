@@ -212,32 +212,50 @@ func TestBuiltinMoleAlignedCacheScopesHaveNarrowRootsAndOwners(t *testing.T) {
 		root    string
 		process []string
 	}{
-		"developer.npm-prebuilds":              {"/Users/demo/.npm/_prebuilds", []string{"npm", "npx", "node", "bun"}},
-		"developer.pyenv-cache":                {"/Users/demo/.pyenv/cache", []string{"pyenv", "python-build", "python", "python3"}},
-		"developer.corepack-cache":             {"/Users/demo/.cache/node/corepack", []string{"corepack", "node", "pnpm", "yarn"}},
-		"developer.xcode-products":             {"/Users/demo/Library/Developer/Xcode/Products", []string{"Xcode", "xcodebuild", "swift", "swift-frontend"}},
-		"app.vscode.cache":                     {"/Users/demo/Library/Application Support/Code/Cache", []string{"Code", "Electron"}},
-		"app.vscode.cached-data":               {"/Users/demo/Library/Application Support/Code/CachedData", []string{"Code", "Electron"}},
-		"app.vscode.extension-downloads":       {"/Users/demo/Library/Application Support/Code/CachedExtensionVSIXs", []string{"Code", "Electron"}},
-		"app.vscode.profile-cache-storage":     {"/Users/demo/Library/Application Support/Code/WebStorage", []string{"Code", "Electron"}},
-		"app.vscode.logs":                      {"/Users/demo/Library/Application Support/Code/logs", []string{"Code", "Electron"}},
-		"app.cursor.cache":                     {"/Users/demo/Library/Application Support/Cursor/Cache", []string{"Cursor", "Electron"}},
-		"app.cursor.cached-data":               {"/Users/demo/Library/Application Support/Cursor/CachedData", []string{"Cursor", "Electron"}},
-		"app.cursor.extension-downloads":       {"/Users/demo/Library/Application Support/Cursor/CachedExtensionVSIXs", []string{"Cursor", "Electron"}},
-		"app.cursor.code-cache":                {"/Users/demo/Library/Application Support/Cursor/Code Cache", []string{"Cursor", "Electron"}},
-		"app.cursor.gpu-cache":                 {"/Users/demo/Library/Application Support/Cursor/GPUCache", []string{"Cursor", "Electron"}},
-		"app.cursor.dawn-graphite-cache":       {"/Users/demo/Library/Application Support/Cursor/DawnGraphiteCache", []string{"Cursor", "Electron"}},
-		"app.cursor.dawn-webgpu-cache":         {"/Users/demo/Library/Application Support/Cursor/DawnWebGPUCache", []string{"Cursor", "Electron"}},
-		"app.cursor.profile-cache-storage":     {"/Users/demo/Library/Application Support/Cursor/WebStorage", []string{"Cursor", "Electron"}},
-		"app.cursor.logs":                      {"/Users/demo/Library/Application Support/Cursor/logs", []string{"Cursor", "Electron"}},
-		"app.codebuddy-cn.cache":               {"/Users/demo/Library/Application Support/CodeBuddy CN/Cache", []string{"CodeBuddy", "Electron"}},
-		"app.codebuddy-cn.cached-data":         {"/Users/demo/Library/Application Support/CodeBuddy CN/CachedData", []string{"CodeBuddy", "Electron"}},
-		"app.codebuddy-cn.extension-downloads": {"/Users/demo/Library/Application Support/CodeBuddy CN/CachedExtensionVSIXs", []string{"CodeBuddy", "Electron"}},
-		"app.codebuddy-cn.code-cache":          {"/Users/demo/Library/Application Support/CodeBuddy CN/Code Cache", []string{"CodeBuddy", "Electron"}},
-		"app.codebuddy-cn.gpu-cache":           {"/Users/demo/Library/Application Support/CodeBuddy CN/GPUCache", []string{"CodeBuddy", "Electron"}},
-		"app.codebuddy-cn.dawn-graphite-cache": {"/Users/demo/Library/Application Support/CodeBuddy CN/DawnGraphiteCache", []string{"CodeBuddy", "Electron"}},
-		"app.codebuddy-cn.dawn-webgpu-cache":   {"/Users/demo/Library/Application Support/CodeBuddy CN/DawnWebGPUCache", []string{"CodeBuddy", "Electron"}},
-		"app.codebuddy-cn.logs":                {"/Users/demo/Library/Application Support/CodeBuddy CN/logs", []string{"CodeBuddy", "Electron"}},
+		"developer.npm-prebuilds":                   {"/Users/demo/.npm/_prebuilds", []string{"npm", "npx", "node", "bun"}},
+		"developer.pyenv-cache":                     {"/Users/demo/.pyenv/cache", []string{"pyenv", "python-build", "python", "python3"}},
+		"developer.corepack-cache":                  {"/Users/demo/.cache/node/corepack", []string{"corepack", "node", "pnpm", "yarn"}},
+		"developer.xcode-products":                  {"/Users/demo/Library/Developer/Xcode/Products", []string{"Xcode", "xcodebuild", "swift", "swift-frontend"}},
+		"app.vscode.cache":                          {"/Users/demo/Library/Application Support/Code/Cache", []string{"Code", "Electron"}},
+		"app.vscode.cached-data":                    {"/Users/demo/Library/Application Support/Code/CachedData", []string{"Code", "Electron"}},
+		"app.vscode.extension-downloads":            {"/Users/demo/Library/Application Support/Code/CachedExtensionVSIXs", []string{"Code", "Electron"}},
+		"app.vscode.profile-cache-storage":          {"/Users/demo/Library/Application Support/Code/WebStorage", []string{"Code", "Electron"}},
+		"app.vscode.logs":                           {"/Users/demo/Library/Application Support/Code/logs", []string{"Code", "Electron"}},
+		"app.cursor.cache":                          {"/Users/demo/Library/Application Support/Cursor/Cache", []string{"Cursor", "Electron"}},
+		"app.cursor.cached-data":                    {"/Users/demo/Library/Application Support/Cursor/CachedData", []string{"Cursor", "Electron"}},
+		"app.cursor.extension-downloads":            {"/Users/demo/Library/Application Support/Cursor/CachedExtensionVSIXs", []string{"Cursor", "Electron"}},
+		"app.cursor.code-cache":                     {"/Users/demo/Library/Application Support/Cursor/Code Cache", []string{"Cursor", "Electron"}},
+		"app.cursor.gpu-cache":                      {"/Users/demo/Library/Application Support/Cursor/GPUCache", []string{"Cursor", "Electron"}},
+		"app.cursor.dawn-graphite-cache":            {"/Users/demo/Library/Application Support/Cursor/DawnGraphiteCache", []string{"Cursor", "Electron"}},
+		"app.cursor.dawn-webgpu-cache":              {"/Users/demo/Library/Application Support/Cursor/DawnWebGPUCache", []string{"Cursor", "Electron"}},
+		"app.cursor.profile-cache-storage":          {"/Users/demo/Library/Application Support/Cursor/WebStorage", []string{"Cursor", "Electron"}},
+		"app.cursor.logs":                           {"/Users/demo/Library/Application Support/Cursor/logs", []string{"Cursor", "Electron"}},
+		"app.codebuddy-cn.cache":                    {"/Users/demo/Library/Application Support/CodeBuddy CN/Cache", []string{"CodeBuddy", "Electron"}},
+		"app.codebuddy-cn.cached-data":              {"/Users/demo/Library/Application Support/CodeBuddy CN/CachedData", []string{"CodeBuddy", "Electron"}},
+		"app.codebuddy-cn.extension-downloads":      {"/Users/demo/Library/Application Support/CodeBuddy CN/CachedExtensionVSIXs", []string{"CodeBuddy", "Electron"}},
+		"app.codebuddy-cn.code-cache":               {"/Users/demo/Library/Application Support/CodeBuddy CN/Code Cache", []string{"CodeBuddy", "Electron"}},
+		"app.codebuddy-cn.gpu-cache":                {"/Users/demo/Library/Application Support/CodeBuddy CN/GPUCache", []string{"CodeBuddy", "Electron"}},
+		"app.codebuddy-cn.dawn-graphite-cache":      {"/Users/demo/Library/Application Support/CodeBuddy CN/DawnGraphiteCache", []string{"CodeBuddy", "Electron"}},
+		"app.codebuddy-cn.dawn-webgpu-cache":        {"/Users/demo/Library/Application Support/CodeBuddy CN/DawnWebGPUCache", []string{"CodeBuddy", "Electron"}},
+		"app.codebuddy-cn.logs":                     {"/Users/demo/Library/Application Support/CodeBuddy CN/logs", []string{"CodeBuddy", "Electron"}},
+		"app.vscode-insiders.cache":                 {"/Users/demo/Library/Application Support/Code - Insiders/Cache", []string{"Code - Insiders", "Electron"}},
+		"app.vscode-insiders.cached-data":           {"/Users/demo/Library/Application Support/Code - Insiders/CachedData", []string{"Code - Insiders", "Electron"}},
+		"app.vscode-insiders.extension-downloads":   {"/Users/demo/Library/Application Support/Code - Insiders/CachedExtensionVSIXs", []string{"Code - Insiders", "Electron"}},
+		"app.vscode-insiders.profile-cache-storage": {"/Users/demo/Library/Application Support/Code - Insiders/WebStorage", []string{"Code - Insiders", "Electron"}},
+		"app.vscode-insiders.logs":                  {"/Users/demo/Library/Application Support/Code - Insiders/logs", []string{"Code - Insiders", "Electron"}},
+		"app.antigravity.cache":                     {"/Users/demo/Library/Application Support/Antigravity/Cache", []string{"Antigravity", "Electron"}},
+		"app.antigravity.code-cache":                {"/Users/demo/Library/Application Support/Antigravity/Code Cache", []string{"Antigravity", "Electron"}},
+		"app.antigravity.gpu-cache":                 {"/Users/demo/Library/Application Support/Antigravity/GPUCache", []string{"Antigravity", "Electron"}},
+		"app.antigravity.dawn-graphite-cache":       {"/Users/demo/Library/Application Support/Antigravity/DawnGraphiteCache", []string{"Antigravity", "Electron"}},
+		"app.antigravity.dawn-webgpu-cache":         {"/Users/demo/Library/Application Support/Antigravity/DawnWebGPUCache", []string{"Antigravity", "Electron"}},
+		"app.trae.cache":                            {"/Users/demo/Library/Application Support/Trae/Cache", []string{"Trae", "Electron"}},
+		"app.trae.cached-data":                      {"/Users/demo/Library/Application Support/Trae/CachedData", []string{"Trae", "Electron"}},
+		"app.trae.extension-downloads":              {"/Users/demo/Library/Application Support/Trae/CachedExtensionVSIXs", []string{"Trae", "Electron"}},
+		"app.trae.code-cache":                       {"/Users/demo/Library/Application Support/Trae/Code Cache", []string{"Trae", "Electron"}},
+		"app.trae.gpu-cache":                        {"/Users/demo/Library/Application Support/Trae/GPUCache", []string{"Trae", "Electron"}},
+		"app.trae.dawn-graphite-cache":              {"/Users/demo/Library/Application Support/Trae/DawnGraphiteCache", []string{"Trae", "Electron"}},
+		"app.trae.dawn-webgpu-cache":                {"/Users/demo/Library/Application Support/Trae/DawnWebGPUCache", []string{"Trae", "Electron"}},
+		"app.trae.logs":                             {"/Users/demo/Library/Application Support/Trae/logs", []string{"Trae", "Electron"}},
 	}
 	for _, app := range []struct {
 		name, path string
@@ -341,7 +359,7 @@ func TestRuleResolutionIsImmutableAndBounded(t *testing.T) {
 		t.Fatal(err)
 	}
 	items, err := set.Cleanup("/Users/demo", "deep", 30)
-	if err != nil || len(items) != 96 {
+	if err != nil || len(items) != 114 {
 		t.Fatalf("unexpected cleanup rules: %+v %v", items, err)
 	}
 	roots := map[string]bool{}
@@ -724,8 +742,10 @@ func TestDailyAppsUninstallAssociationsAreExactAndPersonal(t *testing.T) {
 		{"company.thebrowser.Browser", "Arc"}, {"com.vivaldi.Vivaldi", "Vivaldi"}, {"md.obsidian", "obsidian"},
 		{"com.microsoft.teams2", "Microsoft/Teams"}, {"com.alibaba.DingTalkMac", "iDingTalk"},
 		{"app.legcord.Legcord", "legcord"}, {"dev.vencord.vesktop", "vesktop"},
-		{"com.microsoft.VSCode", "Code"}, {"com.todesktop.230313mzl4w4u92", "Cursor"},
+		{"com.microsoft.VSCode", "Code"}, {"com.microsoft.VSCodeInsiders", "Code - Insiders"},
+		{"com.todesktop.230313mzl4w4u92", "Cursor"},
 		{"com.tencent.codebuddycn", "CodeBuddy CN"},
+		{"com.google.antigravity", "Antigravity"}, {"com.trae.app", "Trae"},
 		{"com.anthropic.claudefordesktop", "Claude"},
 		{"com.postmanlabs.mac", "Postman"},
 		{"notion.id", "Notion"}, {"com.figma.Desktop", "Figma"},
@@ -754,7 +774,25 @@ func TestDailyAppsUninstallAssociationsAreExactAndPersonal(t *testing.T) {
 			t.Fatalf("missing association: %+v", app)
 		}
 	}
-	for _, id := range []string{"com.example.editor", "com.tencent.codebuddy", "com.tencent.codebuddycn.helper", "com.anthropic.claudefordesktop.helper", "com.postmanlabs.mac.helper", "com.alibaba.AliLang.osx", "com.microsoft.teams", "com.bytedance.macos.feishu", "com.larksuite.macos.lark"} {
+	for _, app := range []struct{ id, path string }{
+		{"com.microsoft.VSCode", "Code - Insiders"},
+		{"com.microsoft.VSCodeInsiders", "Code"},
+		{"com.google.antigravity-ide", "Antigravity"},
+		{"com.google.antigravity", "Antigravity IDE"},
+		{"cn.trae.app", "Trae"},
+		{"com.trae.app", "Trae CN"},
+	} {
+		items, err := set.Uninstall("/Users/demo", app.id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, item := range items {
+			if item.Path == "/Users/demo/Library/Application Support/"+app.path || strings.HasPrefix(item.Path, "/Users/demo/Library/Application Support/"+app.path+"/") {
+				t.Fatalf("%s received lookalike support %s: %+v", app.id, app.path, item)
+			}
+		}
+	}
+	for _, id := range []string{"com.example.editor", "com.tencent.codebuddy", "com.tencent.codebuddycn.helper", "com.anthropic.claudefordesktop.helper", "com.postmanlabs.mac.helper", "com.alibaba.AliLang.osx", "com.microsoft.teams", "com.bytedance.macos.feishu", "com.larksuite.macos.lark", "com.google.antigravity-ide", "cn.trae.app"} {
 		items, err := set.Uninstall("/Users/demo", id)
 		if err != nil {
 			t.Fatal(err)
@@ -763,7 +801,7 @@ func TestDailyAppsUninstallAssociationsAreExactAndPersonal(t *testing.T) {
 			if strings.HasSuffix(item.ID, ".support") && item.ID != "uninstall.support" {
 				t.Fatalf("unexpected named support folder for %s: %+v", id, item)
 			}
-			if strings.HasSuffix(item.Path, "/LarkInternational") || strings.HasSuffix(item.Path, "/LarkShell") || strings.Contains(item.Path, "/iDingTalk") || strings.Contains(item.Path, "/Microsoft/Teams") || strings.Contains(item.Path, "/dd.work.exclusive4aliding") || strings.HasSuffix(item.Path, "/discord") || strings.HasSuffix(item.Path, "/Slack") || strings.HasSuffix(item.Path, "/legcord") || strings.HasSuffix(item.Path, "/vesktop") {
+			if strings.HasSuffix(item.Path, "/LarkInternational") || strings.HasSuffix(item.Path, "/LarkShell") || strings.Contains(item.Path, "/iDingTalk") || strings.Contains(item.Path, "/Microsoft/Teams") || strings.Contains(item.Path, "/dd.work.exclusive4aliding") || strings.HasSuffix(item.Path, "/discord") || strings.HasSuffix(item.Path, "/Slack") || strings.HasSuffix(item.Path, "/legcord") || strings.HasSuffix(item.Path, "/vesktop") || strings.HasSuffix(item.Path, "/Code") || strings.HasSuffix(item.Path, "/Code - Insiders") || strings.HasSuffix(item.Path, "/Antigravity") || strings.HasSuffix(item.Path, "/Trae") {
 				t.Fatalf("unrelated app association: %+v", item)
 			}
 		}
@@ -814,6 +852,62 @@ func TestDailyAppCacheCapabilitiesCannotBroadenOrWeakenGuards(t *testing.T) {
 					t.Fatalf("engine guards absent: %+v %v", scopes, err)
 				}
 			}
+		}
+	}
+}
+
+func TestInsidersAntigravityAndTraeCachesStayOnExactLeaves(t *testing.T) {
+	for path, owners := range map[string][]string{
+		"Code - Insiders/Cache": {"Code - Insiders", "Electron"}, "Code - Insiders/CachedData": {"Code - Insiders", "Electron"},
+		"Code - Insiders/CachedExtensionVSIXs": {"Code - Insiders", "Electron"}, "Code - Insiders/logs": {"Code - Insiders", "Electron"},
+		"Antigravity/Cache": {"Antigravity", "Electron"}, "Antigravity/Code Cache": {"Antigravity", "Electron"},
+		"Antigravity/GPUCache": {"Antigravity", "Electron"}, "Antigravity/DawnGraphiteCache": {"Antigravity", "Electron"}, "Antigravity/DawnWebGPUCache": {"Antigravity", "Electron"},
+		"Trae/Cache": {"Trae", "Electron"}, "Trae/CachedData": {"Trae", "Electron"}, "Trae/CachedExtensionVSIXs": {"Trae", "Electron"},
+		"Trae/Code Cache": {"Trae", "Electron"}, "Trae/GPUCache": {"Trae", "Electron"},
+		"Trae/DawnGraphiteCache": {"Trae", "Electron"}, "Trae/DawnWebGPUCache": {"Trae", "Electron"}, "Trae/logs": {"Trae", "Electron"},
+	} {
+		if !slices.Equal(appSupportCacheOwners[path], owners) {
+			t.Fatalf("unexpected owners for %s: %v", path, appSupportCacheOwners[path])
+		}
+		r := rule{ID: "test.cache", Name: "应用缓存", Kind: "cleanup", Modes: []string{"deep"}, Target: target{"app_support_cache", path}, Category: "应用缓存", Reason: "可再生成", Processes: owners}
+		if appSupportLogPath(path) {
+			r.Category, r.Idle, r.MinAgeDays = "日志文件", true, 7
+		}
+		data, err := json.Marshal(pack{SchemaVersion: 1, Version: "test.1", Rules: []rule{r}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := Load(data); err != nil {
+			t.Fatalf("known leaf rejected: %s: %v", path, err)
+		}
+	}
+	layout := profileLayouts["Code - Insiders/WebStorage"]
+	if !slices.Equal(layout.owners, []string{"Code - Insiders", "Electron"}) || !slices.Equal(layout.leaves, []string{"CacheStorage"}) || layout.whole {
+		t.Fatalf("unexpected Insiders profile layout: %+v", layout)
+	}
+	profile := rule{ID: "test.profile", Name: "配置缓存", Kind: "cleanup", Modes: []string{"deep"}, Target: target{"app_support_cache", "Code - Insiders/WebStorage"}, Category: "应用缓存", Reason: "仅整理配置内缓存", Processes: []string{"Code - Insiders", "Electron"}, ProfileCache: true}
+	data, err := json.Marshal(pack{SchemaVersion: 1, Version: "test.1", Rules: []rule{profile}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Load(data); err != nil {
+		t.Fatalf("Insiders profile cache rejected: %v", err)
+	}
+	for _, path := range []string{
+		"Antigravity/Local Storage", "Antigravity/Cookies", "Antigravity/IndexedDB", "Antigravity/Session Storage", "Antigravity/User", "Antigravity/Partitions",
+		"Trae/IndexedDB", "Trae/User", "Code - Insiders/User",
+		"Antigravity", "Trae", "Code - Insiders", "Antigravity IDE/Cache", "Trae CN/Cache",
+	} {
+		if appSupportCacheOwners[path] != nil {
+			t.Fatalf("unexpected application-support cleanup capability: %s", path)
+		}
+		r := rule{ID: "test.cache", Name: "应用缓存", Kind: "cleanup", Modes: []string{"deep"}, Target: target{"app_support_cache", path}, Category: "应用缓存", Reason: "可再生成", Processes: []string{"Electron"}, MinAgeDays: 7}
+		data, err := json.Marshal(pack{SchemaVersion: 1, Version: "test.1", Rules: []rule{r}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := Load(data); err == nil {
+			t.Fatalf("sibling path accepted: %s", path)
 		}
 	}
 }
