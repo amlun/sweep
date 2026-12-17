@@ -5,6 +5,7 @@ import (
 
 	"github.com/egoist/mygo"
 
+	"github.com/amlun/sweep/internal/i18n"
 	native "github.com/egoist/mygo/ui"
 )
 
@@ -15,8 +16,8 @@ func (a *app) scanPermissionNotice(c *native.Context, d *pageData) {
 		detail += "\n" + strings.Join(d.result.Warnings, "\n")
 	}
 	native.Row(c).FillWidth().Gap(12).AlignItems(native.Center).Children(func() {
-		native.Text(c, "部分位置因权限限制未扫描 · 完全磁盘访问权限").Grow(1).MinWidth(0).MaxLines(1).FontSize(11).TextColor(a.palette.muted).Tooltip(detail)
-		if native.Button(c, "打开权限设置").FontSize(12).Disabled(a.busy).Tooltip(guidance).Clicked() {
+		native.Text(c, i18n.T("部分位置因权限限制未扫描 · 完全磁盘访问权限")).Grow(1).MinWidth(0).MaxLines(1).FontSize(11).TextColor(a.palette.muted).Tooltip(i18n.T(detail))
+		if native.Button(c, i18n.T("打开权限设置")).FontSize(12).Disabled(a.busy).Tooltip(i18n.T(guidance)).Clicked() {
 			if err := mygo.Shell.OpenExternal(fullDiskAccessURL); err != nil {
 				a.message = "无法打开系统设置：" + err.Error()
 			}

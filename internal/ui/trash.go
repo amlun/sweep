@@ -6,6 +6,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/amlun/sweep/internal/i18n"
 	"github.com/amlun/sweep/internal/scan"
 	"github.com/amlun/sweep/internal/system"
 	"github.com/egoist/mygo"
@@ -16,17 +17,17 @@ const fullDiskAccessURL = "x-apple.systempreferences:com.apple.preference.securi
 
 func (a *app) trashPermissionNotice(c *native.Context, d *pageData) {
 	native.Row(c).FillWidth().Gap(12).AlignItems(native.Center).Children(func() {
-		native.Text(c, "隐私与安全性 → 完全磁盘访问权限").Grow(1).MinWidth(0).MaxLines(1).FontSize(11).TextColor(a.palette.muted).Tooltip(strings.Join(d.result.Warnings, "\n") + "\n如使用 go run 或开发模式启动，请同时检查启动终端或开发工具的权限。")
-		if native.Button(c, "打开权限设置").FontSize(12).Disabled(a.busy).Clicked() {
+		native.Text(c, i18n.T("隐私与安全性 → 完全磁盘访问权限")).Grow(1).MinWidth(0).MaxLines(1).FontSize(11).TextColor(a.palette.muted).Tooltip(i18n.T(strings.Join(d.result.Warnings, "\n")) + "\n如使用 go run 或开发模式启动，请同时检查启动终端或开发工具的权限。")
+		if native.Button(c, i18n.T("打开权限设置")).FontSize(12).Disabled(a.busy).Clicked() {
 			if err := mygo.Shell.OpenExternal(fullDiskAccessURL); err != nil {
 				a.message = "无法打开系统设置：" + err.Error()
 			}
 		}
 	})
 	if a.message != "" && !strings.HasPrefix(a.message, "扫描用时 ") {
-		native.Text(c, a.message).FontSize(11).TextColor(a.palette.muted).MaxLines(1).Tooltip(a.message)
+		native.Text(c, i18n.T(a.message)).FontSize(11).TextColor(a.palette.muted).MaxLines(1).Tooltip(i18n.T(a.message))
 	} else if d.needsRescan() {
-		native.Text(c, "请重新扫描后再清理").FontSize(11).TextColor(a.palette.muted).MaxLines(1)
+		native.Text(c, i18n.T("请重新扫描后再清理")).FontSize(11).TextColor(a.palette.muted).MaxLines(1)
 	}
 }
 
@@ -36,17 +37,17 @@ func canEmptyAll(d *pageData) bool {
 
 func (a *app) trashFooter(c *native.Context, d *pageData) {
 	native.Row(c).FillWidth().Gap(10).AlignItems(native.Center).Children(func() {
-		if native.Button(c, "全选").Tooltip("选择当前筛选结果").FontSize(12).Disabled(a.busy || d.needsRescan()).Clicked() {
+		if native.Button(c, i18n.T("全选")).Tooltip(i18n.T("选择当前筛选结果")).FontSize(12).Disabled(a.busy || d.needsRescan()).Clicked() {
 			for _, i := range d.visible {
 				d.selected[i] = true
 			}
 			d.recount()
 		}
-		if native.Button(c, "取消选择").FontSize(11).Disabled(a.busy || d.count == 0).Clicked() {
+		if native.Button(c, i18n.T("取消选择")).FontSize(11).Disabled(a.busy || d.count == 0).Clicked() {
 			clear(d.selected)
 			d.recount()
 		}
-		if native.Button(c, "清理全部…").FontSize(11).Disabled(a.busy || a.configProblem != "" || !canEmptyAll(d)).Tooltip("永久删除本次完整扫描的全部条目；搜索、部分读取或扫描中断时不可用，保护清单继续生效").Clicked() {
+		if native.Button(c, i18n.T("清理全部…")).FontSize(11).Disabled(a.busy || a.configProblem != "" || !canEmptyAll(d)).Tooltip(i18n.T("永久删除本次完整扫描的全部条目；搜索、部分读取或扫描中断时不可用，保护清单继续生效")).Clicked() {
 			a.emptyTrash(true)
 		}
 		native.Spacer(c)
@@ -57,8 +58,8 @@ func (a *app) trashFooter(c *native.Context, d *pageData) {
 				label += fmt.Sprintf(" · 筛选外 %d 项", d.hiddenSelected)
 			}
 		}
-		native.Text(c, label).MinWidth(0).FontSize(11).TextColor(a.palette.muted).MaxLines(1).Tooltip(label + "\n" + a.message)
-		b := native.Button(c, "永久删除所选…").Height(40).PaddingX(16).Radius(9).Border(0, native.Transparent).Disabled(a.busy || a.configProblem != "" || d.count == 0 || d.needsRescan())
+		native.Text(c, i18n.T(label)).MinWidth(0).FontSize(11).TextColor(a.palette.muted).MaxLines(1).Tooltip(i18n.T(label + "\n" + a.message))
+		b := native.Button(c, i18n.T("永久删除所选…")).Height(40).PaddingX(16).Radius(9).Border(0, native.Transparent).Disabled(a.busy || a.configProblem != "" || d.count == 0 || d.needsRescan())
 		color := native.Hex("#b93c43")
 		text := native.Hex("#ffffff")
 		if a.themeDark {

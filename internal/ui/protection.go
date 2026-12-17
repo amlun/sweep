@@ -3,6 +3,7 @@ package ui
 import (
 	"slices"
 
+	"github.com/amlun/sweep/internal/i18n"
 	"github.com/amlun/sweep/internal/scan"
 	native "github.com/egoist/mygo/ui"
 )
@@ -55,7 +56,7 @@ func (a *app) protectionSettings(c *native.Context) {
 	if len(a.config.ProtectedPaths) == 0 {
 		a.settingsGroup(c, native.Row(c).Height(56).Gap(10).AlignItems(native.Center), func() {
 			a.icon(c, "shield", 18, p.muted)
-			native.Text(c, "暂无额外保护路径；可在扫描结果中选择项目并加入保护清单").Grow(1).MinWidth(0).FontSize(12).TextColor(p.muted)
+			native.Text(c, i18n.T("暂无额外保护路径；可在扫描结果中选择项目并加入保护清单")).Grow(1).MinWidth(0).FontSize(12).TextColor(p.muted)
 		})
 		return
 	}
@@ -68,8 +69,8 @@ func (a *app) protectionSettings(c *native.Context) {
 		}
 		row.Children(func() {
 			a.icon(c, "shield", 16, p.green).MarginStart(2)
-			native.Text(c, displayPath(path, a.home)).FontSize(12).Grow(1).MinWidth(0).MaxLines(1).TruncateMiddle().Tooltip(path)
-			if native.Button(c.Key(path), "解除").Label("解除保护 " + path).Height(26).FontSize(11).Disabled(a.busy || a.configProblem != "").Clicked() {
+			native.Text(c, displayPath(path, a.home)).FontSize(12).Grow(1).MinWidth(0).MaxLines(1).TruncateMiddle().Tooltip(i18n.T(path))
+			if native.Button(c.Key(path), i18n.T("解除")).Label(i18n.T("解除保护 " + path)).Height(26).FontSize(11).Disabled(a.busy || a.configProblem != "").Clicked() {
 				a.config.ProtectedPaths = append(append([]string(nil), paths[:i]...), paths[i+1:]...)
 				for _, mode := range []scan.Mode{scan.Smart, scan.Deep, scan.AI, scan.Trash, scan.Large, scan.Old, scan.Duplicates} {
 					a.markPageStale(page(mode))

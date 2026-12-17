@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/amlun/sweep/internal/apps"
+	"github.com/amlun/sweep/internal/i18n"
 	"github.com/amlun/sweep/internal/scan"
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/transfer"
@@ -229,12 +230,12 @@ func (a *app) operationResultsView(c *native.Context) {
 	r, p := a.operation, a.palette
 	native.Column(c).FillWidth().Gap(6).Children(func() {
 		native.Row(c).FillWidth().Gap(16).AlignItems(native.Center).Children(func() {
-			native.Text(c, r.title).FontSize(24).Bold()
+			native.Text(c, i18n.T(r.title)).FontSize(24).Bold()
 			native.Spacer(c)
-			if native.Button(c, "复制报告").Height(34).Tooltip("复制全部执行结果，包括完整路径与失败原因；不受当前筛选影响").Clicked() {
+			if native.Button(c, i18n.T("复制报告")).Height(34).Tooltip(i18n.T("复制全部执行结果，包括完整路径与失败原因；不受当前筛选影响")).Clicked() {
 				r.copyReport(func(text string) error { return mygo.Clipboard.Write(transfer.TextData(text)) })
 			}
-			if native.Button(c, "返回列表").Height(34).Clicked() {
+			if native.Button(c, i18n.T("返回列表")).Height(34).Clicked() {
 				r.open = false
 			}
 		})
@@ -245,9 +246,9 @@ func (a *app) operationResultsView(c *native.Context) {
 	}
 	native.Row(c).FillWidth().Padding(12, 14).Gap(10).AlignItems(native.Center).Radius(8).Background(p.wash(ink)).Children(func() {
 		a.icon(c, symbol, 19, ink)
-		native.Text(c, r.summary()).FontSize(12).Bold().TextColor(p.text).MinWidth(0).MaxLines(2)
+		native.Text(c, i18n.T(r.summary())).FontSize(12).Bold().TextColor(p.text).MinWidth(0).MaxLines(2)
 		native.Spacer(c)
-		native.Text(c, r.at.Format("15:04")).FontSize(11).TextColor(p.muted).Tooltip(r.at.Format("2006-01-02 15:04:05"))
+		native.Text(c, i18n.T(r.at.Format("15:04"))).FontSize(11).TextColor(p.muted).Tooltip(i18n.T(r.at.Format("2006-01-02 15:04:05")))
 	})
 	native.Column(c).FillWidth().Grow(1).MinHeight(0).Children(func() {
 		native.Row(c).FillWidth().Padding(10, 0).Gap(6).AlignItems(native.Center).BorderWidth(0, 0, 1, 0).BorderColor(p.border).Children(func() {
@@ -267,7 +268,7 @@ func (a *app) operationResultsView(c *native.Context) {
 				}
 			}
 			native.Spacer(c)
-			search := native.TextInput(c.Key("operation-search"), &r.query).Label("搜索执行结果").Placeholder("搜索名称、路径或原因").Width(198).Height(30).FontSize(11).Tooltip("搜索执行结果 · ⌘F")
+			search := native.TextInput(c.Key("operation-search"), &r.query).Label(i18n.T("搜索执行结果")).Placeholder("搜索名称、路径或原因").Width(198).Height(30).FontSize(11).Tooltip(i18n.T("搜索执行结果 · ⌘F"))
 			if c.Shortcut(native.Cmd, native.KeyF) {
 				search.Focus()
 			}
@@ -278,9 +279,9 @@ func (a *app) operationResultsView(c *native.Context) {
 		if len(r.visible) == 0 {
 			native.Column(c).Grow(1).FillWidth().Center().Gap(10).Children(func() {
 				a.icon(c, "search", 24, p.muted)
-				native.Text(c, "没有匹配的执行结果").FontSize(14).Bold()
-				native.Text(c, "调整搜索条件，或查看全部状态").FontSize(12).TextColor(p.muted)
-				if native.Button(c, "清除筛选").FontSize(12).Height(30).Clicked() {
+				native.Text(c, i18n.T("没有匹配的执行结果")).FontSize(14).Bold()
+				native.Text(c, i18n.T("调整搜索条件，或查看全部状态")).FontSize(12).TextColor(p.muted)
+				if native.Button(c, i18n.T("清除筛选")).FontSize(12).Height(30).Clicked() {
 					r.query = ""
 					r.applyFilter("")
 				}
@@ -294,19 +295,19 @@ func (a *app) operationResultsView(c *native.Context) {
 				native.Column(c).Grow(1).MinWidth(0).Gap(5).Children(func() {
 					if item.status == operationSucceeded {
 						native.Row(c).FillWidth().Gap(12).AlignItems(native.Center).Children(func() {
-							native.Text(c, item.name).FontSize(13).Bold().MaxWidth(240).MaxLines(1).Tooltip(item.name)
+							native.Text(c, i18n.T(item.name)).FontSize(13).Bold().MaxWidth(240).MaxLines(1).Tooltip(i18n.T(item.name))
 							if item.path != "" {
-								native.Text(c, displayPath(item.path, a.home)).Grow(1).MinWidth(0).SingleLine().TruncateMiddle().FontSize(11).TextColor(p.muted).Tooltip(item.path)
+								native.Text(c, displayPath(item.path, a.home)).Grow(1).MinWidth(0).SingleLine().TruncateMiddle().FontSize(11).TextColor(p.muted).Tooltip(i18n.T(item.path))
 							}
 						})
 					} else {
-						native.Text(c, item.name).FontSize(13).Bold().MaxLines(1).Tooltip(item.name)
+						native.Text(c, i18n.T(item.name)).FontSize(13).Bold().MaxLines(1).Tooltip(i18n.T(item.name))
 						if item.path != "" {
-							native.Text(c, displayPath(item.path, a.home)).FillWidth().FontSize(11).TextColor(p.muted).Tooltip(item.path)
+							native.Text(c, displayPath(item.path, a.home)).FillWidth().FontSize(11).TextColor(p.muted).Tooltip(i18n.T(item.path))
 						}
 					}
 					if item.status != operationSucceeded {
-						native.Text(c, item.detail).FillWidth().FontSize(12).TextColor(p.text).Tooltip(item.detail)
+						native.Text(c, i18n.T(item.detail)).FillWidth().FontSize(12).TextColor(p.text).Tooltip(i18n.T(item.detail))
 					}
 				})
 				label := r.statusLabel(item.status)
@@ -319,9 +320,9 @@ func (a *app) operationResultsView(c *native.Context) {
 				case operationNotice:
 					color = p.blue
 				}
-				native.Text(c, label).FontSize(11).TextColor(color).Padding(4, 7).Radius(5).Background(p.wash(color))
+				native.Text(c, i18n.T(label)).FontSize(11).TextColor(color).Padding(4, 7).Radius(5).Background(p.wash(color))
 				if item.path != "" && item.status != operationSucceeded {
-					if native.Button(c.Key(fmt.Sprintf("operation-reveal-%d", r.visible[row])), "显示").Label("在 Finder 中显示 " + item.path).FontSize(11).Clicked() {
+					if native.Button(c.Key(fmt.Sprintf("operation-reveal-%d", r.visible[row])), "显示").Label(i18n.T("在 Finder 中显示 " + item.path)).FontSize(11).Clicked() {
 						mygo.Shell.ShowItemInFolder(item.path)
 					}
 				}
@@ -334,8 +335,8 @@ func (a *app) operationResultsView(c *native.Context) {
 	}
 	native.Column(c).FillWidth().Gap(4).Children(func() {
 		if r.feedback != "" {
-			native.Text(c, r.feedback).FontSize(11).TextColor(p.text).MaxLines(2).Tooltip(r.feedback)
+			native.Text(c, i18n.T(r.feedback)).FontSize(11).TextColor(p.text).MaxLines(2).Tooltip(i18n.T(r.feedback))
 		}
-		native.Text(c, label).FontSize(11).TextColor(p.muted).MaxLines(2)
+		native.Text(c, i18n.T(label)).FontSize(11).TextColor(p.muted).MaxLines(2)
 	})
 }

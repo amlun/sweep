@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/amlun/sweep/internal/apps"
+	"github.com/amlun/sweep/internal/i18n"
 	"github.com/amlun/sweep/internal/rules"
 	"github.com/amlun/sweep/internal/scan"
 	"github.com/amlun/sweep/internal/settings"
@@ -173,7 +174,9 @@ func Run() error {
 	if err != nil {
 		a.configProblem = err.Error()
 	}
+	mygo.App.SetLanguages("zh-Hans", "en")
 	mygo.App.SetName("Sweep")
+	i18n.SyncFromLocale(mygo.App.Locale())
 	mygo.Theme.SetSource(mygo.ThemeSource(a.config.Appearance))
 	if !mygo.App.RequestSingleInstanceLock() {
 		return nil

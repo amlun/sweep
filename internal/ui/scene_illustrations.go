@@ -4,6 +4,7 @@ import (
 	"math"
 	"time"
 
+	"github.com/amlun/sweep/internal/i18n"
 	native "github.com/egoist/mygo/ui"
 )
 
@@ -77,7 +78,7 @@ func (a *app) sceneIllustration(c *native.Context, symbol string, width, height 
 func (a *app) sceneBox(c *native.Context, symbol string, scene native.Element) {
 	preferences := c.Preferences()
 	colors := illustrationColors(a.palette, preferences)
-	scene.Label("整理主题插画")
+	scene.Label(i18n.T("整理主题插画"))
 	depth, draw := float32(0), float32(1)
 	if !preferences.ReduceMotion {
 		if scene.Hovered() {

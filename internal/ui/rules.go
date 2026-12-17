@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 
+	"github.com/amlun/sweep/internal/i18n"
 	"github.com/amlun/sweep/internal/rules"
 	"github.com/amlun/sweep/internal/scan"
 	"github.com/egoist/mygo"
@@ -64,35 +65,35 @@ func (a *app) ruleSettings(c *native.Context) {
 	a.settingsGroup(c, native.Column(c), func() {
 		a.settingsDivider(native.Row(c).FillWidth().MinHeight(64).PaddingY(12).Shrink(0)).Gap(12).AlignItems(native.Center).Children(func() {
 			native.Column(c).Grow(1).MinWidth(0).Gap(5).Children(func() {
-				native.Text(c, label).FontSize(13).Bold().MaxLines(1).Tooltip(detail)
-				native.Text(c, "仅接受可信签名的规则文件").FontSize(11).TextColor(p.muted).MaxLines(1).Tooltip(detail)
+				native.Text(c, i18n.T(label)).FontSize(13).Bold().MaxLines(1).Tooltip(i18n.T(detail))
+				native.Text(c, i18n.T("仅接受可信签名的规则文件")).FontSize(11).TextColor(p.muted).MaxLines(1).Tooltip(i18n.T(detail))
 			})
 			if !(a.ruleURL != "" || a.ruleStore != nil && (a.ruleStore.CanImport() || a.ruleSnapshot.CanRollback)) {
 				return
 			}
-			if native.Button(c, "检查更新").FontSize(11).Disabled(a.busy || a.ruleLoading || a.ruleStore == nil || a.ruleURL == "").Tooltip(detail).Clicked() {
+			if native.Button(c, i18n.T("检查更新")).FontSize(11).Disabled(a.busy || a.ruleLoading || a.ruleStore == nil || a.ruleURL == "").Tooltip(i18n.T(detail)).Clicked() {
 				a.checkRuleUpdate(false)
 			}
-			if native.Button(c, "导入规则…").FontSize(11).Disabled(a.busy || a.ruleLoading || a.ruleStore == nil || !a.ruleStore.CanImport()).Tooltip(detail).Clicked() {
+			if native.Button(c, i18n.T("导入规则…")).FontSize(11).Disabled(a.busy || a.ruleLoading || a.ruleStore == nil || !a.ruleStore.CanImport()).Tooltip(i18n.T(detail)).Clicked() {
 				a.checkRuleUpdate(true)
 			}
-			if native.Button(c, "回滚规则").FontSize(11).Disabled(a.busy || a.ruleLoading || a.ruleStore == nil || !a.ruleSnapshot.CanRollback).Clicked() {
+			if native.Button(c, i18n.T("回滚规则")).FontSize(11).Disabled(a.busy || a.ruleLoading || a.ruleStore == nil || !a.ruleSnapshot.CanRollback).Clicked() {
 				a.applyRuleUpdate(true)
 			}
-			if a.busy && a.cancel != nil && native.Button(c, "停止更新").FontSize(11).Clicked() {
+			if a.busy && a.cancel != nil && native.Button(c, i18n.T("停止更新")).FontSize(11).Clicked() {
 				a.cancel()
 			}
 		})
 		if a.ruleProblem != "" {
 			a.settingsDivider(native.Row(c).FillWidth().PaddingY(10)).Children(func() {
-				native.Text(c, a.ruleProblem).Grow(1).MinWidth(0).FontSize(11).TextColor(p.amber)
+				native.Text(c, i18n.T(a.ruleProblem)).Grow(1).MinWidth(0).FontSize(11).TextColor(p.amber)
 			})
 		}
 		if candidate := a.ruleCandidate; candidate != nil {
 			a.settingsDivider(native.Row(c).FillWidth().PaddingY(12)).Gap(8).AlignItems(native.Center).Children(func() {
 				a.iconBadge(c, "sparkle", 24, p.accent)
-				native.Text(c, fmt.Sprintf("新规则 %s · %s", candidate.Version(), candidate.Summary())).Grow(1).MinWidth(0).MaxLines(2).FontSize(12).Tooltip(candidate.Summary())
-				if native.Button(c, "取消更新").FontSize(11).Disabled(a.busy).Clicked() {
+				native.Text(c, fmt.Sprintf("新规则 %s · %s", candidate.Version(), candidate.Summary())).Grow(1).MinWidth(0).MaxLines(2).FontSize(12).Tooltip(i18n.T(candidate.Summary()))
+				if native.Button(c, i18n.T("取消更新")).FontSize(11).Disabled(a.busy).Clicked() {
 					a.ruleCandidate = nil
 				}
 				if a.primary(c, "安装规则").Height(30).FontSize(11).Disabled(a.busy).Clicked() {

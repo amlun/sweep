@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/amlun/sweep/internal/i18n"
 	"github.com/amlun/sweep/internal/scan"
 	"github.com/egoist/mygo"
 	native "github.com/egoist/mygo/ui"
@@ -95,7 +96,7 @@ func (a *app) startupList(c *native.Context, d *pageData) {
 		row := d.startupRows[i]
 		if row.entry < 0 {
 			native.Row(c).FillWidth().MinHeight(32).Padding(8, 14).Gap(8).AlignItems(native.Center).Children(func() {
-				native.Text(c, row.label).MinWidth(0).FontSize(11).Bold().TextColor(p.muted).MaxLines(1).TruncateMiddle().Tooltip(row.location)
+				native.Text(c, i18n.T(row.label)).MinWidth(0).FontSize(11).Bold().TextColor(p.muted).MaxLines(1).TruncateMiddle().Tooltip(i18n.T(row.location))
 				native.Text(c, fmt.Sprintf("%d 项", row.count)).FontSize(11).TextColor(p.muted)
 			})
 			return
@@ -113,19 +114,19 @@ func (a *app) startupList(c *native.Context, d *pageData) {
 				a.icon(c, "launch", 21, p.categoryColor(e.Category))
 			}
 			native.Column(c).Grow(1).MinWidth(0).Gap(5).Children(func() {
-				native.Text(c, e.Name).FillWidth().FontSize(13).Bold().MaxLines(1).Tooltip(e.Name)
-				native.Text(c, displayPath(e.Path, a.home)).FillWidth().FontSize(11).TextColor(p.muted).MaxLines(1).TruncateMiddle().Tooltip(e.Path)
+				native.Text(c, i18n.T(e.Name)).FillWidth().FontSize(13).Bold().MaxLines(1).Tooltip(i18n.T(e.Name))
+				native.Text(c, displayPath(e.Path, a.home)).FillWidth().FontSize(11).TextColor(p.muted).MaxLines(1).TruncateMiddle().Tooltip(i18n.T(e.Path))
 				if e.Note != "" {
-					native.Text(c, e.Note).FillWidth().FontSize(11).TextColor(p.muted).MaxLines(2).Tooltip(e.Note)
+					native.Text(c, i18n.T(e.Note)).FillWidth().FontSize(11).TextColor(p.muted).MaxLines(2).Tooltip(i18n.T(e.Note))
 				}
 			})
 			if item.Known {
 				on := item.Enabled
-				if native.Switch(c.Key("startup-switch-"+e.Path), &on).Label("启用 " + e.Name).Disabled(!item.Mutable || a.startupPending || a.busy || a.choosingDirectory).Changed() {
+				if native.Switch(c.Key("startup-switch-"+e.Path), &on).Label(i18n.T("启用 " + e.Name)).Disabled(!item.Mutable || a.startupPending || a.busy || a.choosingDirectory).Changed() {
 					a.toggleStartup(e.Path, on)
 				}
 			}
-			if native.Button(c.Key("reveal-"+e.Path), "显示").FontSize(11).Border(0, native.Transparent).Background(native.Transparent).Tooltip("在 Finder 中显示").Disabled(a.busy).Clicked() {
+			if native.Button(c.Key("reveal-"+e.Path), i18n.T("显示")).FontSize(11).Border(0, native.Transparent).Background(native.Transparent).Tooltip(i18n.T("在 Finder 中显示")).Disabled(a.busy).Clicked() {
 				mygo.Shell.ShowItemInFolder(e.Path)
 			}
 		})

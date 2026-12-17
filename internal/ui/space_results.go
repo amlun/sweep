@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/amlun/sweep/internal/i18n"
 	"github.com/amlun/sweep/internal/scan"
 	"github.com/amlun/sweep/internal/system"
 	"github.com/egoist/mygo"
@@ -80,9 +81,9 @@ func (a *app) spaceSummary(c *native.Context, d *pageData) {
 	p := a.palette
 	headline, insight := d.space.headline, d.space.insight
 	native.Column(c).FillWidth().Padding(14, 0, 0, 16).Gap(5).Children(func() {
-		native.Text(c, headline).FillWidth().MinWidth(0).FontSize(13).Bold().MaxLines(1).Tooltip("当前目录 · 图块面积按逻辑大小分配。占用是按设备号和 inode 去重后的分配块，同一硬链接在整个分析范围内只计入最先遍历到的目录，不含 APFS 克隆或快照共享。筛选时不显示目录占用。")
+		native.Text(c, i18n.T(headline)).FillWidth().MinWidth(0).FontSize(13).Bold().MaxLines(1).Tooltip(i18n.T("当前目录 · 图块面积按逻辑大小分配。占用是按设备号和 inode 去重后的分配块，同一硬链接在整个分析范围内只计入最先遍历到的目录，不含 APFS 克隆或快照共享。筛选时不显示目录占用。"))
 		if insight != "" {
-			native.Text(c, insight).FillWidth().FontSize(10).TextColor(p.muted).MaxLines(1).Tooltip(insight)
+			native.Text(c, i18n.T(insight)).FillWidth().FontSize(10).TextColor(p.muted).MaxLines(1).Tooltip(i18n.T(insight))
 		}
 	})
 }
@@ -108,7 +109,7 @@ func (a *app) spaceDirectoryList(c *native.Context, d *pageData) {
 			}
 			a.icon(c, symbol, 17, p.categoryColor(e.Category))
 			native.Column(c).Grow(1).MinWidth(0).Gap(5).Children(func() {
-				native.Text(c, e.Name).FontSize(12).TextColor(p.text).MaxLines(1).Tooltip(e.Path)
+				native.Text(c, i18n.T(e.Name)).FontSize(12).TextColor(p.text).MaxLines(1).Tooltip(i18n.T(e.Path))
 				label := "未计量"
 				if e.State != scan.Unavailable {
 					label = "0%"
@@ -119,9 +120,9 @@ func (a *app) spaceDirectoryList(c *native.Context, d *pageData) {
 						label += " · 部分计量"
 					}
 				}
-				native.Text(c, label).FontSize(10).TextColor(p.muted)
+				native.Text(c, i18n.T(label)).FontSize(10).TextColor(p.muted)
 			})
-			native.Text(c, spaceSize(e)).FontSize(11).TextColor(p.muted).Shrink(0)
+			native.Text(c, i18n.T(spaceSize(e))).FontSize(11).TextColor(p.muted).Shrink(0)
 		})
 	})
 	if list.Changed() && s.row >= 0 && s.row < len(d.visible) {
@@ -137,7 +138,7 @@ func (a *app) spaceDirectoryList(c *native.Context, d *pageData) {
 
 func (a *app) spaceMap(c *native.Context, d *pageData) {
 	s, p := &d.space, a.palette
-	native.Box(c).Fill().MinWidth(0).MinHeight(0).Clip().Role(native.RoleListBox).Label("空间占用图").
+	native.Box(c).Fill().MinWidth(0).MinHeight(0).Clip().Role(native.RoleListBox).Label(i18n.T("空间占用图")).
 		FocusGroup(native.Horizontal | native.Vertical).Children(func() {
 		if len(s.tiles) == 0 {
 			label := "暂无已计量容量"
@@ -146,7 +147,7 @@ func (a *app) spaceMap(c *native.Context, d *pageData) {
 			}
 			native.Column(c).Fill().Center().Gap(8).Children(func() {
 				a.icon(c, "space", 24, p.muted)
-				native.Text(c, label).FontSize(12).TextColor(p.muted)
+				native.Text(c, i18n.T(label)).FontSize(12).TextColor(p.muted)
 			})
 			return
 		}
@@ -182,7 +183,7 @@ func (a *app) spaceMap(c *native.Context, d *pageData) {
 			native.Box(c.Key(spaceTileKey{path: path, aggregate: tile.entry < 0})).Absolute().LeftPercent(tile.rect.X * 100).TopPercent(tile.rect.Y * 100).
 				WidthPercent(tile.rect.W * 100).HeightPercent(tile.rect.H * 100).MinWidth(0).MinHeight(0).Padding(gap).Children(func() {
 				color := spaceTileColor(p, path)
-				b := native.ButtonBase(c).Fill().MinWidth(0).MinHeight(0).Padding(0).Radius(3).Clip().Role(native.RoleListItem).RoleDescription("占用图块").Label(label).Tooltip(detail).
+				b := native.ButtonBase(c).Fill().MinWidth(0).MinHeight(0).Padding(0).Radius(3).Clip().Role(native.RoleListItem).RoleDescription("占用图块").Label(i18n.T(label)).Tooltip(i18n.T(detail)).
 					AccessSelected(selected).Disabled(a.busy).Background(color).Border(0, native.Transparent).Transition(colorTransition)
 				if selected {
 					b.Border(2, p.accent)
@@ -246,24 +247,24 @@ func (a *app) spaceDetail(c *native.Context, d *pageData) {
 				label = fmt.Sprintf("其他 %d 项", len(d.space.others))
 				hint = "小项已合并，可在左侧列表逐项查看"
 			}
-			native.Text(c, label).FontSize(12).TextColor(p.muted)
-			native.Text(c, hint).FontSize(10).TextColor(p.muted)
+			native.Text(c, i18n.T(label)).FontSize(12).TextColor(p.muted)
+			native.Text(c, i18n.T(hint)).FontSize(10).TextColor(p.muted)
 			return
 		}
 		native.Row(c).FillWidth().Gap(10).AlignItems(native.Center).Children(func() {
-			native.Text(c, spaceAllocation(e)).Grow(1).MinWidth(0).FontSize(12).Bold().MaxLines(1).Tooltip("逻辑大小按文件长度累加。占用是 512 字节分配块，目录合计按设备号和 inode 去重。不含 APFS 克隆或快照共享。")
+			native.Text(c, i18n.T(spaceAllocation(e))).Grow(1).MinWidth(0).FontSize(12).Bold().MaxLines(1).Tooltip(i18n.T("逻辑大小按文件长度累加。占用是 512 字节分配块，目录合计按设备号和 inode 去重。不含 APFS 克隆或快照共享。"))
 		})
-		native.Text(c, displayPath(e.Path, a.home)).FillWidth().MinWidth(0).FontSize(11).TextColor(p.muted).MaxLines(2).Tooltip(e.Path + "\n" + e.Note)
+		native.Text(c, displayPath(e.Path, a.home)).FillWidth().MinWidth(0).FontSize(11).TextColor(p.muted).MaxLines(2).Tooltip(i18n.T(e.Path + "\n" + e.Note))
 		if e.Note != "" {
-			native.Text(c, e.Note).FillWidth().MinWidth(0).FontSize(11).TextColor(p.muted).MaxLines(2).Tooltip(e.Note)
+			native.Text(c, i18n.T(e.Note)).FillWidth().MinWidth(0).FontSize(11).TextColor(p.muted).MaxLines(2).Tooltip(i18n.T(e.Note))
 		}
 		native.Row(c).FillWidth().Gap(8).Children(func() {
 			if e.Directory {
-				if native.Button(c, "打开").Label("打开所选目录").Height(27).FontSize(11).Disabled(a.busy).Clicked() {
+				if native.Button(c, i18n.T("打开")).Label(i18n.T("打开所选目录")).Height(27).FontSize(11).Disabled(a.busy).Clicked() {
 					a.openSpace(e.Path)
 				}
 			}
-			if native.Button(c, "在 Finder 中显示").Height(27).FontSize(11).Disabled(a.busy).Clicked() {
+			if native.Button(c, i18n.T("在 Finder 中显示")).Height(27).FontSize(11).Disabled(a.busy).Clicked() {
 				mygo.Shell.ShowItemInFolder(e.Path)
 			}
 		})

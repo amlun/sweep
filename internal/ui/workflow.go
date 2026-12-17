@@ -6,6 +6,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/amlun/sweep/internal/i18n"
 	"github.com/amlun/sweep/internal/scan"
 	"github.com/amlun/sweep/internal/system"
 	native "github.com/egoist/mygo/ui"
@@ -85,7 +86,7 @@ func (a *app) workflowHeader(c *native.Context, d *pageData) {
 		native.Column(c).Grow(1).MinWidth(0).Gap(6).Children(func() {
 			for _, dest := range destinations {
 				if dest.id == a.page {
-					native.Text(c, dest.title).FontSize(24).Bold()
+					native.Text(c, i18n.T(dest.title)).FontSize(24).Bold()
 					break
 				}
 			}
@@ -129,9 +130,9 @@ func (a *app) workflowHeader(c *native.Context, d *pageData) {
 					if d.scopeRoot == a.home {
 						root = "~"
 					}
-					b := native.ButtonBase(c.Key("scope-root")).Label("起始目录").MaxWidth(140).MinWidth(0).Height(22).PaddingX(0).Background(native.Transparent).Tooltip(d.scopeRoot)
+					b := native.ButtonBase(c.Key("scope-root")).Label(i18n.T("起始目录")).MaxWidth(140).MinWidth(0).Height(22).PaddingX(0).Background(native.Transparent).Tooltip(i18n.T(d.scopeRoot))
 					b.Children(func() {
-						native.Text(c, root).FillWidth().MinWidth(0).FontSize(11).TextColor(a.palette.muted).MaxLines(1).TruncateMiddle()
+						native.Text(c, i18n.T(root)).FillWidth().MinWidth(0).FontSize(11).TextColor(a.palette.muted).MaxLines(1).TruncateMiddle()
 					})
 					if b.Clicked() {
 						a.openSpace(d.scopeRoot)
@@ -144,28 +145,28 @@ func (a *app) workflowHeader(c *native.Context, d *pageData) {
 					detail = d.scope
 				}
 				if label != "" {
-					native.Text(c, label).Grow(1).MinWidth(0).FontSize(11).TextColor(a.palette.muted).MaxLines(1).TruncateMiddle().Tooltip(detail)
+					native.Text(c, i18n.T(label)).Grow(1).MinWidth(0).FontSize(11).TextColor(a.palette.muted).MaxLines(1).TruncateMiddle().Tooltip(i18n.T(detail))
 				}
 			})
 		})
 		native.Row(c).Gap(8).Shrink(0).AlignItems(native.Center).Children(func() {
 			if a.operation != nil && a.operation.page == a.page {
-				if native.Button(c, "执行结果…").Height(36).Disabled(a.busy).Clicked() {
+				if native.Button(c, i18n.T("执行结果…")).Height(36).Disabled(a.busy).Clicked() {
 					a.operation.open = true
 				}
 			}
 			if a.page == page(scan.Space) && d.scope != d.scopeRoot && d.scopeRoot != scan.KnownLocationsScope {
-				if native.Button(c, "上一级").Height(36).Disabled(a.busy).Tooltip("返回父目录").Clicked() {
+				if native.Button(c, i18n.T("上一级")).Height(36).Disabled(a.busy).Tooltip(i18n.T("返回父目录")).Clicked() {
 					a.openSpace(filepath.Dir(d.scope))
 				}
 			}
 			if needsScope {
-				if native.Button(c, "选择目录…").Height(36).Disabled(a.busy).Clicked() {
+				if native.Button(c, i18n.T("选择目录…")).Height(36).Disabled(a.busy).Clicked() {
 					a.chooseScope()
 				}
 			}
 			if a.busy && a.cancel != nil {
-				if native.Button(c, "取消任务").Height(36).Clicked() {
+				if native.Button(c, i18n.T("取消任务")).Height(36).Clicked() {
 					a.cancel()
 				}
 			} else {
@@ -200,7 +201,7 @@ func (a *app) scanActivity(c *native.Context) {
 		if path == "" {
 			path = a.pages[a.page].scope
 		}
-		native.Text(c, displayPath(path, a.home)).MaxWidth(440).FontSize(11).TextColor(p.muted).MaxLines(1).TruncateMiddle().Tooltip(path)
+		native.Text(c, displayPath(path, a.home)).MaxWidth(440).FontSize(11).TextColor(p.muted).MaxLines(1).TruncateMiddle().Tooltip(i18n.T(path))
 		native.Progress(c, -1).Width(260).Height(3)
 		native.Row(c).Gap(30).Children(func() {
 			for _, item := range []struct{ value, label string }{
@@ -212,8 +213,8 @@ func (a *app) scanActivity(c *native.Context) {
 					// Progress lands about every 150ms, faster than a numeric roll
 					// settles, so the counters switch directly instead of overlapping
 					// the previous value or misplacing a changed unit.
-					native.Text(c, item.value).FontSize(20).Bold()
-					native.Text(c, item.label).FontSize(10).TextColor(p.muted)
+					native.Text(c, i18n.T(item.value)).FontSize(20).Bold()
+					native.Text(c, i18n.T(item.label)).FontSize(10).TextColor(p.muted)
 				})
 			}
 		})
@@ -263,9 +264,9 @@ func (a *app) resultToolbar(c *native.Context, d *pageData) {
 		return
 	}
 	native.Row(c).FillWidth().Height(46).Gap(10).AlignItems(native.Center).BorderWidth(1, 0, 1, 0).BorderColor(a.palette.border).Children(func() {
-		native.Text(c, fmt.Sprintf("%d 个项目", len(d.visible))).FontSize(12).TextColor(a.palette.muted).Tooltip(a.message)
+		native.Text(c, fmt.Sprintf("%d 个项目", len(d.visible))).FontSize(12).TextColor(a.palette.muted).Tooltip(i18n.T(a.message))
 		native.Spacer(c)
-		if native.TextInput(c, &d.query).Placeholder("搜索名称或路径").Label("搜索扫描结果").Width(184).Height(30).Changed() {
+		if native.TextInput(c, &d.query).Placeholder("搜索名称或路径").Label(i18n.T("搜索扫描结果")).Width(184).Height(30).Changed() {
 			d.filter()
 		}
 	})
@@ -283,7 +284,7 @@ func (a *app) workflowNotice(c *native.Context, d *pageData) {
 	if label == "" {
 		return
 	}
-	native.Text(c, label).FillWidth().FontSize(11).TextColor(a.palette.muted).MaxLines(1).Tooltip(detail)
+	native.Text(c, i18n.T(label)).FillWidth().FontSize(11).TextColor(a.palette.muted).MaxLines(1).Tooltip(i18n.T(detail))
 }
 
 func (a *app) workflowNoticeText(d *pageData) (string, string) {
