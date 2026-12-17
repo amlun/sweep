@@ -2,6 +2,8 @@
 
 网站使用 React、Vite、Tailwind CSS 和 shadcn/ui。页面和图片都在这个目录中；站点只展示 Sweep 已有的功能。
 
+文案使用 `src/i18n` 下的稳定 key 目录（`locales/zh.ts`、`locales/en.ts`）。默认跟随浏览器语言：中文浏览器用中文，其他不受支持的语言回退到英文。页头提供显式语言切换，选择会写入 `localStorage`（`sweep.website.locale`）。当前截图仍是中文界面；尚无英文截图资源。
+
 ```sh
 npm install
 npm run dev

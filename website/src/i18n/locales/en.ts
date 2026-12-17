@@ -1,0 +1,130 @@
+import type { Messages } from '../types'
+
+const en: Messages = {
+  meta: {
+    title: 'Sweep — See clearly before you clean',
+    description: 'Sweep is an open-source macOS cleaner and space organizer. Scans are read-only, nothing is selected by default, and items move to Trash only after you confirm.',
+    ogTitle: 'Sweep — See clearly before you clean',
+    ogDescription: 'Caches, logs, developer tools, and AI data in one checklist. You choose what goes to Trash.',
+  },
+  noscript: {
+    title: 'Sweep · See clearly before you clean.',
+    body: 'An open-source Mac cleaner. Scans are read-only, nothing is selected by default, and items move to Trash only after you confirm.',
+    download: 'Download for Apple silicon or Intel',
+    overviewAlt: 'Sweep overview',
+  },
+  lang: {
+    switcher: 'Language',
+    zh: '中文',
+    en: 'English',
+  },
+  brand: {
+    home: 'Sweep home',
+  },
+  nav: {
+    main: 'Primary',
+    features: 'Features',
+    safety: 'Safety',
+    download: 'Download',
+    footer: 'Footer',
+  },
+  hero: {
+    titleBefore: 'See clearly',
+    titleHighlight: 'before you clean.',
+    body: 'Free up space on your Mac with Sweep.',
+    bodyLine2: 'Read-only scans, you choose, then confirm before anything goes to Trash.',
+    download: 'Download for Mac',
+    example: 'Cleanup example',
+  },
+  gallery: {
+    label: 'Sweep feature screenshots',
+    features: 'Features',
+    prev: 'Previous',
+    next: 'Next',
+    choose: 'Choose a feature',
+    enlarge: 'View full-size image',
+    enlargeShort: 'Enlarge',
+    viewLargeSuffix: ', view larger',
+    unavailable: 'Screenshot could not be loaded. ',
+  },
+  scenes: {
+    overview: {
+      title: 'Overview',
+      alt: 'Sweep overview: free space on this Mac, start scanning, AI and development, and recent cleanup results',
+      caption: 'See how much space is left, then decide where to start.',
+    },
+    space: {
+      title: 'Space analysis',
+      alt: 'Directory list and treemap side by side, with Movies using the most space',
+      caption: 'Larger tiles mean more space used. Double-click to open a folder; going back does not rescan.',
+    },
+    cleanup: {
+      title: 'Daily cleanup',
+      alt: 'Scan results listed by app caches, log files, and build artifacts, with nothing selected',
+      caption: 'Ordinary caches and logs keep the last 7 days by default. Browser caches are judged separately.',
+    },
+    organize: {
+      title: 'Space organization',
+      alt: 'After manually selecting the npm cache and an old installer, the checklist shows 460 MB selected',
+      caption: 'Expand the list and check paths. Here the npm cache and an old installer are selected, 460 MB total.',
+    },
+    ai: {
+      title: 'AI and development',
+      alt: 'Working directories, sessions, models, and runtimes counted separately, with reclaimable size marked',
+      caption: 'Separate Codex, Claude Code, and similar tool data. Tell rebuildable artifacts from read-only sessions.',
+    },
+    monitor: {
+      title: 'Status monitor',
+      alt: 'CPU, memory trends, disk and network throughput, battery, and active processes',
+      caption: 'While this page is visible, system status updates every two seconds. Leaving the page stops sampling.',
+    },
+  },
+  review: {
+    title: 'Cleanup confirmation',
+    alt: 'Confirming two items for Trash: the npm cache and Editor.dmg, 460 MB total',
+    label: 'Cleanup confirmation',
+    headingBefore: 'One last look,',
+    headingAfter: 'then move to Trash.',
+    body1: 'Scan results start unchecked. Before moving anything, Sweep rechecks the selection and skips items that changed, are protected, or cannot be confirmed.',
+    body2: 'You can still restore files in Finder before emptying Trash.',
+    viewLarge: 'View cleanup confirmation larger',
+    caption: 'Example: two items chosen from 1.4 GB, 460 MB total.',
+  },
+  tools: {
+    title: 'More small tools.',
+    boundaries: 'No telemetry and no automatic background scans. Sweep does not detect malware, clear browser history, or monitor temperature or fans.',
+    apps: { title: 'App management', detail: 'Uninstalling an app keeps personal data by default.' },
+    large: { title: 'Large files', detail: 'Filter by 50, 100, or 500 MB.' },
+    stale: { title: 'Stale files', detail: 'Find older files by 90, 180, or 365 days.' },
+    duplicates: { title: 'Duplicate files', detail: 'Compare file contents to find identical copies.' },
+    trash: { title: 'Trash', detail: 'See usage; emptying permanently needs a separate confirmation.' },
+    launch: { title: 'Login items', detail: 'Toggle user login items; system items stay read-only.' },
+    protect: { title: 'Protection list', detail: 'Keep important folders and items out of cleanup.' },
+    rules: { title: 'Signed rules', detail: 'Only accept rule packs verified with a trusted signature.' },
+  },
+  download: {
+    title: 'Download Sweep',
+    body: 'Check your chip type in Apple menu → About This Mac.',
+    bodyLine2: 'Open the DMG and drag Sweep into Applications.',
+    apple: 'Apple silicon',
+    intel: 'Intel',
+    notarized: 'Release builds are notarized by Apple',
+    releases: 'Release notes',
+  },
+  source: {
+    summary: 'Build from source',
+    body: 'Requires macOS, Go 1.27.3+, and Xcode command-line tools. The commands below build a temporarily signed arm64 app.',
+    copy: 'Copy commands',
+    copied: 'Copied',
+    copyFailed: 'Copy manually',
+  },
+  viewer: {
+    demo: 'Demo data',
+    fit: 'Fit to window',
+    zoom: 'Zoom in',
+    close: 'Close large view',
+    shotSuffix: ' screenshot',
+  },
+}
+
+export default en

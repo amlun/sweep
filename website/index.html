@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="zh-CN">
+<html lang="en">
   <head>
     <meta charset="UTF-8" />
     <link rel="icon" type="image/webp" href="/sweep.webp" />
@@ -7,21 +7,66 @@
     <meta name="theme-color" media="(prefers-color-scheme: light)" content="#FAFCFB" />
     <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#101716" />
     <meta name="color-scheme" content="light dark" />
-    <meta name="description" content="Sweep 是一款开源的 macOS 清理与空间整理工具。扫描只读，结果默认不勾选，确认后才移入废纸篓。" />
+    <meta name="description" content="Sweep is an open-source macOS cleaner and space organizer. Scans are read-only, nothing is selected by default, and items move to Trash only after you confirm." />
     <meta property="og:type" content="website" />
-    <meta property="og:title" content="Sweep — 清理之前，先看清楚" />
-    <meta property="og:description" content="缓存、日志、开发工具与 AI 数据整理成一张清单，由你决定哪些移入废纸篓。" />
+    <meta property="og:title" content="Sweep — See clearly before you clean" />
+    <meta property="og:description" content="Caches, logs, developer tools, and AI data in one checklist. You choose what goes to Trash." />
     <meta property="og:image" content="/images/overview-dark.png" />
-    <title>Sweep — 清理之前，先看清楚</title>
+    <title>Sweep — See clearly before you clean</title>
+    <script>
+      (function () {
+        var key = 'sweep.website.locale';
+        var stored = null;
+        try { stored = localStorage.getItem(key); } catch (e) {}
+        function resolve(tag) {
+          if (!tag) return null;
+          var lower = String(tag).toLowerCase();
+          if (lower === 'zh' || lower.indexOf('zh-') === 0 || lower.indexOf('zh_') === 0) return 'zh';
+          if (lower === 'en' || lower.indexOf('en-') === 0 || lower.indexOf('en_') === 0) return 'en';
+          return null;
+        }
+        var locale = resolve(stored);
+        if (!locale && typeof navigator !== 'undefined') {
+          var list = (navigator.languages || []).concat([navigator.language]);
+          for (var i = 0; i < list.length; i++) {
+            locale = resolve(list[i]);
+            if (locale) break;
+          }
+        }
+        if (!locale) locale = 'en';
+        var zh = {
+          title: 'Sweep — 清理之前，先看清楚',
+          description: 'Sweep 是一款开源的 macOS 清理与空间整理工具。扫描只读，结果默认不勾选，确认后才移入废纸篓。',
+          ogTitle: 'Sweep — 清理之前，先看清楚',
+          ogDescription: '缓存、日志、开发工具与 AI 数据整理成一张清单，由你决定哪些移入废纸篓。'
+        };
+        var en = {
+          title: 'Sweep — See clearly before you clean',
+          description: 'Sweep is an open-source macOS cleaner and space organizer. Scans are read-only, nothing is selected by default, and items move to Trash only after you confirm.',
+          ogTitle: 'Sweep — See clearly before you clean',
+          ogDescription: 'Caches, logs, developer tools, and AI data in one checklist. You choose what goes to Trash.'
+        };
+        var copy = locale === 'zh' ? zh : en;
+        document.documentElement.lang = locale === 'zh' ? 'zh-CN' : 'en';
+        document.title = copy.title;
+        var description = document.querySelector('meta[name="description"]');
+        if (description) description.setAttribute('content', copy.description);
+        var ogTitle = document.querySelector('meta[property="og:title"]');
+        if (ogTitle) ogTitle.setAttribute('content', copy.ogTitle);
+        var ogDescription = document.querySelector('meta[property="og:description"]');
+        if (ogDescription) ogDescription.setAttribute('content', copy.ogDescription);
+      })();
+    </script>
   </head>
   <body>
     <div id="root"></div>
     <noscript>
       <main style="max-width:64rem; margin:3rem auto; font-family:system-ui">
-        <h1>Sweep · 清理之前，先看清楚。</h1>
+        <h1>Sweep · See clearly before you clean. / 清理之前，先看清楚。</h1>
+        <p>An open-source Mac cleaner. Scans are read-only, nothing is selected by default, and items move to Trash only after you confirm.</p>
         <p>开源的 Mac 清理工具。扫描只读，默认不勾选，确认后才移入废纸篓。</p>
-        <p><a href="https://github.com/amlun/sweep/releases/latest">下载 Apple 芯片或 Intel 版</a> · <a href="https://github.com/amlun/sweep">GitHub</a></p>
-        <img src="/images/overview-light.webp" alt="Sweep 概览" style="width:100%">
+        <p><a href="https://github.com/amlun/sweep/releases/latest">Download for Apple silicon or Intel / 下载 Apple 芯片或 Intel 版</a> · <a href="https://github.com/amlun/sweep">GitHub</a></p>
+        <img src="/images/overview-light.webp" alt="Sweep overview / Sweep 概览" style="width:100%">
       </main>
     </noscript>
     <script type="module" src="/src/main.tsx"></script>
