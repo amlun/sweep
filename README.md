@@ -44,7 +44,7 @@ Sweep is an open-source macOS cleanup and space-organization tool written in Go 
 | **Space organization** | Developer tool caches, plus regenerable caches or logs from VS Code, Cursor, CodeBuddy CN, VS Code Insiders, VSCodium, Trae, Trae CN, Windsurf, Kiro, Google Antigravity, Antigravity IDE, GitHub Desktop, Discord, Legcord, Vesktop, Slack, Teams, Obsidian, and DingTalk. Google Antigravity, Antigravity IDE, and GitHub Desktop check only Cache, Code Cache, GPUCache, DawnGraphiteCache, and DawnWebGPUCache. Postman partitions check only Cache and Code Cache. Also checks selected Notion, Figma, Feishu, and Lark cache locations.<br>Xcode products, build artifacts in default and registered project folders, and leftovers matched by bundle ID when ownership is unclear.<br>Old installers in Downloads and Desktop, including limited recursion into subfolders. ZIP files are listed only when contents are complete and confirmed as an app or installer. |
 | **AI & Development** | Data from Codex, Claude Code, Gemini CLI, Cursor, Ollama, and similar tools, separated by purpose: sessions, models, runtimes, and rebuildable artifacts. Items are marked removable or view-only. Verified Codex and Claude Code logs, task output, and file history can be cleaned after the retention window. Items kept only by policy can be selected after a warning. Custom storage locations are supported. |
 | **Space analysis** | Directory list and treemap stay in sync so you can drill into where space went. Folders that already have details are left unchanged. Opening a folder with no saved details analyzes it. “Common large items” measures device backups, simulators, archives, container data, dependency caches, system logs, and old downloads for inspection only—no cleanup from that entry. |
-| **Apps** | Browse apps and related files. Files attributed to the app by bundle ID go to the Trash with it. Shared, protected, and unattributed files are left in place. |
+| **Apps** | Browse apps and related files. Files attributed to the app by bundle ID go to the Trash with it. Shared, protected, and unattributed files are kept. |
 | **Large / old / duplicate files** | Large-file thresholds at 50 / 100 / 500 MB; old files at 90 / 180 / 365 days; duplicates grouped by content. |
 | **Trash** | Review what is in the Trash. Permanent deletion asks for confirmation again. |
 | **Launch items** | LaunchAgents and LaunchDaemons. |
@@ -56,7 +56,7 @@ Sweep is an open-source macOS cleanup and space-organization tool written in Go 
 1. **Scan** — reads file metadata only; does not run cleanup scripts.
 2. **Review** — results stay unchecked by default, with path, size, and reason visible.
 3. **Recheck** — before acting, Sweep rechecks file changes, owning processes, and the protection list.
-4. **Move to Trash** — ordinary cleanup can be restored in Finder. Items Sweep cannot confirm are left in place.
+4. **Move to Trash** — ordinary cleanup can be restored in Finder. Items Sweep cannot confirm are skipped.
 
 Ordinary cleanup goes to the system Trash. Permanent delete is only for the Trash page and needs a second confirmation. Sweep asks for Full Disk Access so it can read protected locations; without it, some areas are skipped and noted in the UI.
 
