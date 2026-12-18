@@ -256,6 +256,27 @@ func TestBuiltinMoleAlignedCacheScopesHaveNarrowRootsAndOwners(t *testing.T) {
 		"app.trae.dawn-graphite-cache":              {"/Users/demo/Library/Application Support/Trae/DawnGraphiteCache", []string{"Trae", "Electron"}},
 		"app.trae.dawn-webgpu-cache":                {"/Users/demo/Library/Application Support/Trae/DawnWebGPUCache", []string{"Trae", "Electron"}},
 		"app.trae.logs":                             {"/Users/demo/Library/Application Support/Trae/logs", []string{"Trae", "Electron"}},
+		"app.windsurf.cache":                        {"/Users/demo/Library/Application Support/Windsurf/Cache", []string{"Windsurf", "Electron"}},
+		"app.windsurf.cached-data":                  {"/Users/demo/Library/Application Support/Windsurf/CachedData", []string{"Windsurf", "Electron"}},
+		"app.windsurf.extension-downloads":          {"/Users/demo/Library/Application Support/Windsurf/CachedExtensionVSIXs", []string{"Windsurf", "Electron"}},
+		"app.windsurf.code-cache":                   {"/Users/demo/Library/Application Support/Windsurf/Code Cache", []string{"Windsurf", "Electron"}},
+		"app.windsurf.gpu-cache":                    {"/Users/demo/Library/Application Support/Windsurf/GPUCache", []string{"Windsurf", "Electron"}},
+		"app.windsurf.dawn-graphite-cache":          {"/Users/demo/Library/Application Support/Windsurf/DawnGraphiteCache", []string{"Windsurf", "Electron"}},
+		"app.windsurf.dawn-webgpu-cache":            {"/Users/demo/Library/Application Support/Windsurf/DawnWebGPUCache", []string{"Windsurf", "Electron"}},
+		"app.windsurf.logs":                         {"/Users/demo/Library/Application Support/Windsurf/logs", []string{"Windsurf", "Electron"}},
+		"app.kiro.cache":                            {"/Users/demo/Library/Application Support/Kiro/Cache", []string{"Kiro", "Electron"}},
+		"app.kiro.cached-data":                      {"/Users/demo/Library/Application Support/Kiro/CachedData", []string{"Kiro", "Electron"}},
+		"app.kiro.extension-downloads":              {"/Users/demo/Library/Application Support/Kiro/CachedExtensionVSIXs", []string{"Kiro", "Electron"}},
+		"app.kiro.code-cache":                       {"/Users/demo/Library/Application Support/Kiro/Code Cache", []string{"Kiro", "Electron"}},
+		"app.kiro.gpu-cache":                        {"/Users/demo/Library/Application Support/Kiro/GPUCache", []string{"Kiro", "Electron"}},
+		"app.kiro.dawn-graphite-cache":              {"/Users/demo/Library/Application Support/Kiro/DawnGraphiteCache", []string{"Kiro", "Electron"}},
+		"app.kiro.dawn-webgpu-cache":                {"/Users/demo/Library/Application Support/Kiro/DawnWebGPUCache", []string{"Kiro", "Electron"}},
+		"app.kiro.logs":                             {"/Users/demo/Library/Application Support/Kiro/logs", []string{"Kiro", "Electron"}},
+		"app.github-desktop.cache":                  {"/Users/demo/Library/Application Support/GitHub Desktop/Cache", []string{"GitHub Desktop", "Electron"}},
+		"app.github-desktop.code-cache":             {"/Users/demo/Library/Application Support/GitHub Desktop/Code Cache", []string{"GitHub Desktop", "Electron"}},
+		"app.github-desktop.gpu-cache":              {"/Users/demo/Library/Application Support/GitHub Desktop/GPUCache", []string{"GitHub Desktop", "Electron"}},
+		"app.github-desktop.dawn-graphite-cache":    {"/Users/demo/Library/Application Support/GitHub Desktop/DawnGraphiteCache", []string{"GitHub Desktop", "Electron"}},
+		"app.github-desktop.dawn-webgpu-cache":      {"/Users/demo/Library/Application Support/GitHub Desktop/DawnWebGPUCache", []string{"GitHub Desktop", "Electron"}},
 	}
 	for _, app := range []struct {
 		name, path string
@@ -359,7 +380,7 @@ func TestRuleResolutionIsImmutableAndBounded(t *testing.T) {
 		t.Fatal(err)
 	}
 	items, err := set.Cleanup("/Users/demo", "deep", 30)
-	if err != nil || len(items) != 114 {
+	if err != nil || len(items) != 135 {
 		t.Fatalf("unexpected cleanup rules: %+v %v", items, err)
 	}
 	roots := map[string]bool{}
@@ -746,6 +767,8 @@ func TestDailyAppsUninstallAssociationsAreExactAndPersonal(t *testing.T) {
 		{"com.todesktop.230313mzl4w4u92", "Cursor"},
 		{"com.tencent.codebuddycn", "CodeBuddy CN"},
 		{"com.google.antigravity", "Antigravity"}, {"com.trae.app", "Trae"},
+		{"com.exafunction.windsurf", "Windsurf"}, {"dev.kiro.desktop", "Kiro"},
+		{"com.github.GitHubClient", "GitHub Desktop"},
 		{"com.anthropic.claudefordesktop", "Claude"},
 		{"com.postmanlabs.mac", "Postman"},
 		{"notion.id", "Notion"}, {"com.figma.Desktop", "Figma"},
@@ -781,6 +804,15 @@ func TestDailyAppsUninstallAssociationsAreExactAndPersonal(t *testing.T) {
 		{"com.google.antigravity", "Antigravity IDE"},
 		{"cn.trae.app", "Trae"},
 		{"com.trae.app", "Trae CN"},
+		{"com.exafunction.windsurf", "Windsurf Next"},
+		{"com.exafunction.windsurf", "Kiro"},
+		{"com.exafunction.windsurf", "GitHub Desktop"},
+		{"dev.kiro.desktop", "Windsurf"},
+		{"dev.kiro.desktop", "GitHub Desktop"},
+		{"com.github.GitHubClient", "Windsurf"},
+		{"com.github.GitHubClient", "Kiro"},
+		{"com.github.GitHubClient", "com.github.GitHubClient.ShipIt"},
+		{"com.github.GitHubClient", "GitHub"},
 	} {
 		items, err := set.Uninstall("/Users/demo", app.id)
 		if err != nil {
@@ -792,7 +824,7 @@ func TestDailyAppsUninstallAssociationsAreExactAndPersonal(t *testing.T) {
 			}
 		}
 	}
-	for _, id := range []string{"com.example.editor", "com.tencent.codebuddy", "com.tencent.codebuddycn.helper", "com.anthropic.claudefordesktop.helper", "com.postmanlabs.mac.helper", "com.alibaba.AliLang.osx", "com.microsoft.teams", "com.bytedance.macos.feishu", "com.larksuite.macos.lark", "com.google.antigravity-ide", "cn.trae.app"} {
+	for _, id := range []string{"com.example.editor", "com.tencent.codebuddy", "com.tencent.codebuddycn.helper", "com.anthropic.claudefordesktop.helper", "com.postmanlabs.mac.helper", "com.alibaba.AliLang.osx", "com.microsoft.teams", "com.bytedance.macos.feishu", "com.larksuite.macos.lark", "com.google.antigravity-ide", "cn.trae.app", "com.exafunction.windsurf.next", "dev.kiro.cli", "com.github.GitHubClient.ShipIt"} {
 		items, err := set.Uninstall("/Users/demo", id)
 		if err != nil {
 			t.Fatal(err)
@@ -801,7 +833,7 @@ func TestDailyAppsUninstallAssociationsAreExactAndPersonal(t *testing.T) {
 			if strings.HasSuffix(item.ID, ".support") && item.ID != "uninstall.support" {
 				t.Fatalf("unexpected named support folder for %s: %+v", id, item)
 			}
-			if strings.HasSuffix(item.Path, "/LarkInternational") || strings.HasSuffix(item.Path, "/LarkShell") || strings.Contains(item.Path, "/iDingTalk") || strings.Contains(item.Path, "/Microsoft/Teams") || strings.Contains(item.Path, "/dd.work.exclusive4aliding") || strings.HasSuffix(item.Path, "/discord") || strings.HasSuffix(item.Path, "/Slack") || strings.HasSuffix(item.Path, "/legcord") || strings.HasSuffix(item.Path, "/vesktop") || strings.HasSuffix(item.Path, "/Code") || strings.HasSuffix(item.Path, "/Code - Insiders") || strings.HasSuffix(item.Path, "/Antigravity") || strings.HasSuffix(item.Path, "/Trae") {
+			if strings.HasSuffix(item.Path, "/LarkInternational") || strings.HasSuffix(item.Path, "/LarkShell") || strings.Contains(item.Path, "/iDingTalk") || strings.Contains(item.Path, "/Microsoft/Teams") || strings.Contains(item.Path, "/dd.work.exclusive4aliding") || strings.HasSuffix(item.Path, "/discord") || strings.HasSuffix(item.Path, "/Slack") || strings.HasSuffix(item.Path, "/legcord") || strings.HasSuffix(item.Path, "/vesktop") || strings.HasSuffix(item.Path, "/Code") || strings.HasSuffix(item.Path, "/Code - Insiders") || strings.HasSuffix(item.Path, "/Antigravity") || strings.HasSuffix(item.Path, "/Trae") || strings.HasSuffix(item.Path, "/Windsurf") || strings.HasSuffix(item.Path, "/Kiro") || strings.HasSuffix(item.Path, "/GitHub Desktop") {
 				t.Fatalf("unrelated app association: %+v", item)
 			}
 		}
@@ -810,7 +842,7 @@ func TestDailyAppsUninstallAssociationsAreExactAndPersonal(t *testing.T) {
 
 func TestDailyAppCacheCapabilitiesCannotBroadenOrWeakenGuards(t *testing.T) {
 	for path, owners := range appSupportCacheOwners {
-		if !strings.HasPrefix(path, "discord/") && !strings.HasPrefix(path, "Slack/") && !strings.HasPrefix(path, "Microsoft/Teams/") && !strings.HasPrefix(path, "iDingTalk/") && !strings.HasPrefix(path, "legcord/") && !strings.HasPrefix(path, "vesktop/") {
+		if !strings.HasPrefix(path, "discord/") && !strings.HasPrefix(path, "Slack/") && !strings.HasPrefix(path, "Microsoft/Teams/") && !strings.HasPrefix(path, "iDingTalk/") && !strings.HasPrefix(path, "legcord/") && !strings.HasPrefix(path, "vesktop/") && !strings.HasPrefix(path, "GitHub Desktop/") {
 			continue
 		}
 		base := rule{ID: "test.cache", Name: "应用缓存", Kind: "cleanup", Modes: []string{"deep"}, Target: target{"app_support_cache", path}, Category: "应用缓存", Reason: "可再生成", Processes: owners, MinAgeDays: 7}
@@ -897,6 +929,84 @@ func TestInsidersAntigravityAndTraeCachesStayOnExactLeaves(t *testing.T) {
 		"Antigravity/Local Storage", "Antigravity/Cookies", "Antigravity/IndexedDB", "Antigravity/Session Storage", "Antigravity/User", "Antigravity/Partitions",
 		"Trae/IndexedDB", "Trae/User", "Code - Insiders/User",
 		"Antigravity", "Trae", "Code - Insiders", "Antigravity IDE/Cache", "Trae CN/Cache",
+	} {
+		if appSupportCacheOwners[path] != nil {
+			t.Fatalf("unexpected application-support cleanup capability: %s", path)
+		}
+		r := rule{ID: "test.cache", Name: "应用缓存", Kind: "cleanup", Modes: []string{"deep"}, Target: target{"app_support_cache", path}, Category: "应用缓存", Reason: "可再生成", Processes: []string{"Electron"}, MinAgeDays: 7}
+		data, err := json.Marshal(pack{SchemaVersion: 1, Version: "test.1", Rules: []rule{r}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := Load(data); err == nil {
+			t.Fatalf("sibling path accepted: %s", path)
+		}
+	}
+}
+
+func TestWindsurfKiroAndGitHubDesktopCachesStayOnExactLeaves(t *testing.T) {
+	if err := validateProcesses([]string{"GitHub Desktop", "Electron"}); err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"GitHub Desktop Helper", "GitHub  Desktop"} {
+		if err := validateProcesses([]string{name}); err == nil {
+			t.Fatalf("unexpected process name accepted: %s", name)
+		}
+	}
+	for path, owners := range map[string][]string{
+		"Windsurf/Cache": {"Windsurf", "Electron"}, "Windsurf/CachedData": {"Windsurf", "Electron"},
+		"Windsurf/CachedExtensionVSIXs": {"Windsurf", "Electron"}, "Windsurf/Code Cache": {"Windsurf", "Electron"},
+		"Windsurf/GPUCache": {"Windsurf", "Electron"}, "Windsurf/DawnGraphiteCache": {"Windsurf", "Electron"},
+		"Windsurf/DawnWebGPUCache": {"Windsurf", "Electron"}, "Windsurf/logs": {"Windsurf", "Electron"},
+		"Kiro/Cache": {"Kiro", "Electron"}, "Kiro/CachedData": {"Kiro", "Electron"},
+		"Kiro/CachedExtensionVSIXs": {"Kiro", "Electron"}, "Kiro/Code Cache": {"Kiro", "Electron"},
+		"Kiro/GPUCache": {"Kiro", "Electron"}, "Kiro/DawnGraphiteCache": {"Kiro", "Electron"},
+		"Kiro/DawnWebGPUCache": {"Kiro", "Electron"}, "Kiro/logs": {"Kiro", "Electron"},
+		"GitHub Desktop/Cache": {"GitHub Desktop", "Electron"}, "GitHub Desktop/Code Cache": {"GitHub Desktop", "Electron"},
+		"GitHub Desktop/GPUCache": {"GitHub Desktop", "Electron"}, "GitHub Desktop/DawnGraphiteCache": {"GitHub Desktop", "Electron"},
+		"GitHub Desktop/DawnWebGPUCache": {"GitHub Desktop", "Electron"},
+	} {
+		if !slices.Equal(appSupportCacheOwners[path], owners) {
+			t.Fatalf("unexpected owners for %s: %v", path, appSupportCacheOwners[path])
+		}
+		for _, owner := range owners {
+			if owner == "GitHub" {
+				t.Fatalf("bare GitHub owner on %s", path)
+			}
+		}
+		r := rule{ID: "test.cache", Name: "应用缓存", Kind: "cleanup", Modes: []string{"deep"}, Target: target{"app_support_cache", path}, Category: "应用缓存", Reason: "可再生成", Processes: owners}
+		if strings.HasPrefix(path, "GitHub Desktop/") {
+			r.MinAgeDays = 7
+		}
+		if appSupportLogPath(path) {
+			r.Category, r.Idle, r.MinAgeDays = "日志文件", true, 7
+		}
+		data, err := json.Marshal(pack{SchemaVersion: 1, Version: "test.1", Rules: []rule{r}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := Load(data); err != nil {
+			t.Fatalf("known leaf rejected: %s: %v", path, err)
+		}
+	}
+	set, err := Builtin()
+	if err != nil {
+		t.Fatal(err)
+	}
+	scopes, err := set.Cleanup("/Users/demo", "deep", 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, scope := range scopes {
+		if strings.Contains(scope.Root, "/GitHub Desktop/") && (scope.MinAgeDays < 7 || !slices.Equal(scope.Processes, []string{"GitHub Desktop", "Electron"})) {
+			t.Fatalf("GitHub Desktop cache lost its age floor or owners: %+v", scope)
+		}
+	}
+	for _, path := range []string{
+		"Windsurf/User", "Windsurf/IndexedDB", "Windsurf", "Windsurf Next/Cache",
+		"Kiro/IndexedDB", "Kiro/User", "Kiro",
+		"GitHub Desktop/Local Storage", "GitHub Desktop/IndexedDB", "GitHub Desktop/logs", "GitHub Desktop",
+		"GitHub Desktop/Session Storage", "GitHub Desktop/Cookies", "GitHub/Cache",
 	} {
 		if appSupportCacheOwners[path] != nil {
 			t.Fatalf("unexpected application-support cleanup capability: %s", path)

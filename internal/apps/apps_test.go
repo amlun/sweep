@@ -370,6 +370,8 @@ func TestNamedSupportFoldersRemainUnselected(t *testing.T) {
 		{"com.todesktop.230313mzl4w4u92", "Cursor"},
 		{"com.tencent.codebuddycn", "CodeBuddy CN"},
 		{"com.google.antigravity", "Antigravity"}, {"com.trae.app", "Trae"},
+		{"com.exafunction.windsurf", "Windsurf"}, {"dev.kiro.desktop", "Kiro"},
+		{"com.github.GitHubClient", "GitHub Desktop"},
 		{"com.anthropic.claudefordesktop", "Claude"},
 		{"com.postmanlabs.mac", "Postman"},
 		{"notion.id", "Notion"}, {"com.figma.Desktop", "Figma"},
@@ -380,7 +382,7 @@ func TestNamedSupportFoldersRemainUnselected(t *testing.T) {
 			entry := fixtureApp(t, root, app.folder, app.id)
 			path := filepath.Join(home, "Library/Application Support", app.folder)
 			writeFixture(t, filepath.Join(path, "settings.json"), "personal")
-			for _, sibling := range []string{"Claude-3p", "CodeBuddyExtension", "Code", "Code - Insiders", "Antigravity", "Antigravity IDE", "Trae", "Trae CN"} {
+			for _, sibling := range []string{"Claude-3p", "CodeBuddyExtension", "Code", "Code - Insiders", "Antigravity", "Antigravity IDE", "Trae", "Trae CN", "Windsurf", "Windsurf Next", "Kiro", "GitHub Desktop"} {
 				if sibling == app.folder {
 					continue
 				}
@@ -408,6 +410,14 @@ func TestNamedSupportFoldersRemainUnselected(t *testing.T) {
 		{"com.google.antigravity-ide", "Antigravity"},
 		{"com.trae.app", "Trae CN"},
 		{"cn.trae.app", "Trae"},
+		{"com.exafunction.windsurf", "Kiro"},
+		{"com.exafunction.windsurf", "GitHub Desktop"},
+		{"com.exafunction.windsurf", "Windsurf Next"},
+		{"dev.kiro.desktop", "Windsurf"},
+		{"dev.kiro.desktop", "GitHub Desktop"},
+		{"com.github.GitHubClient", "Windsurf"},
+		{"com.github.GitHubClient", "Kiro"},
+		{"com.github.GitHubClient", "com.github.GitHubClient.ShipIt"},
 	} {
 		t.Run(app.id+" excludes "+app.absent, func(t *testing.T) {
 			home, root, _ := fixture(t)

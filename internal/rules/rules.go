@@ -167,6 +167,27 @@ var appSupportCacheOwners = map[string][]string{
 	"Trae/DawnGraphiteCache":               {"Trae", "Electron"},
 	"Trae/DawnWebGPUCache":                 {"Trae", "Electron"},
 	"Trae/logs":                            {"Trae", "Electron"},
+	"Windsurf/Cache":                       {"Windsurf", "Electron"},
+	"Windsurf/CachedData":                  {"Windsurf", "Electron"},
+	"Windsurf/CachedExtensionVSIXs":        {"Windsurf", "Electron"},
+	"Windsurf/Code Cache":                  {"Windsurf", "Electron"},
+	"Windsurf/GPUCache":                    {"Windsurf", "Electron"},
+	"Windsurf/DawnGraphiteCache":           {"Windsurf", "Electron"},
+	"Windsurf/DawnWebGPUCache":             {"Windsurf", "Electron"},
+	"Windsurf/logs":                        {"Windsurf", "Electron"},
+	"Kiro/Cache":                           {"Kiro", "Electron"},
+	"Kiro/CachedData":                      {"Kiro", "Electron"},
+	"Kiro/CachedExtensionVSIXs":            {"Kiro", "Electron"},
+	"Kiro/Code Cache":                      {"Kiro", "Electron"},
+	"Kiro/GPUCache":                        {"Kiro", "Electron"},
+	"Kiro/DawnGraphiteCache":               {"Kiro", "Electron"},
+	"Kiro/DawnWebGPUCache":                 {"Kiro", "Electron"},
+	"Kiro/logs":                            {"Kiro", "Electron"},
+	"GitHub Desktop/Cache":                 {"GitHub Desktop", "Electron"},
+	"GitHub Desktop/Code Cache":            {"GitHub Desktop", "Electron"},
+	"GitHub Desktop/GPUCache":              {"GitHub Desktop", "Electron"},
+	"GitHub Desktop/DawnGraphiteCache":     {"GitHub Desktop", "Electron"},
+	"GitHub Desktop/DawnWebGPUCache":       {"GitHub Desktop", "Electron"},
 }
 
 // Rule packages can select a profile root, but cannot supply leaf paths.
@@ -456,7 +477,7 @@ func validateProcesses(names []string) error {
 	seen := make(map[string]bool)
 	for _, name := range names {
 		// Keep arbitrary commands invalid; these are known macOS executable names.
-		knownSpacedName := slices.Contains([]string{"Google Chrome", "Google Chrome Helper", "Microsoft Edge", "Microsoft Edge Helper", "Brave Browser", "Brave Browser Helper", "Microsoft Teams", "Arc Helper", "Vivaldi Helper", "Code - Insiders"}, name)
+		knownSpacedName := slices.Contains([]string{"Google Chrome", "Google Chrome Helper", "Microsoft Edge", "Microsoft Edge Helper", "Brave Browser", "Brave Browser Helper", "Microsoft Teams", "Arc Helper", "Vivaldi Helper", "Code - Insiders", "GitHub Desktop"}, name)
 		if seen[name] || len(name) > 64 || !identifier(name) && !knownSpacedName {
 			return errors.New("owner process must be an executable name")
 		}

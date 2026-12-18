@@ -57,6 +57,27 @@ func TestMoleAlignedCachesAreFoundWithoutScanningEditorState(t *testing.T) {
 		"Library/Application Support/Trae/DawnGraphiteCache/data":                                             "app.trae.dawn-graphite-cache",
 		"Library/Application Support/Trae/DawnWebGPUCache/data":                                               "app.trae.dawn-webgpu-cache",
 		"Library/Application Support/Trae/logs/window/main.log":                                               "app.trae.logs",
+		"Library/Application Support/Windsurf/Cache/Cache_Data/index":                                         "app.windsurf.cache",
+		"Library/Application Support/Windsurf/CachedData/renderer/data.bin":                                   "app.windsurf.cached-data",
+		"Library/Application Support/Windsurf/CachedExtensionVSIXs/editor.vsix":                               "app.windsurf.extension-downloads",
+		"Library/Application Support/Windsurf/Code Cache/js/index":                                            "app.windsurf.code-cache",
+		"Library/Application Support/Windsurf/GPUCache/data":                                                  "app.windsurf.gpu-cache",
+		"Library/Application Support/Windsurf/DawnGraphiteCache/data":                                         "app.windsurf.dawn-graphite-cache",
+		"Library/Application Support/Windsurf/DawnWebGPUCache/data":                                           "app.windsurf.dawn-webgpu-cache",
+		"Library/Application Support/Windsurf/logs/window/main.log":                                           "app.windsurf.logs",
+		"Library/Application Support/Kiro/Cache/Cache_Data/index":                                             "app.kiro.cache",
+		"Library/Application Support/Kiro/CachedData/renderer/data.bin":                                       "app.kiro.cached-data",
+		"Library/Application Support/Kiro/CachedExtensionVSIXs/editor.vsix":                                   "app.kiro.extension-downloads",
+		"Library/Application Support/Kiro/Code Cache/js/index":                                                "app.kiro.code-cache",
+		"Library/Application Support/Kiro/GPUCache/data":                                                      "app.kiro.gpu-cache",
+		"Library/Application Support/Kiro/DawnGraphiteCache/data":                                             "app.kiro.dawn-graphite-cache",
+		"Library/Application Support/Kiro/DawnWebGPUCache/data":                                               "app.kiro.dawn-webgpu-cache",
+		"Library/Application Support/Kiro/logs/window/main.log":                                               "app.kiro.logs",
+		"Library/Application Support/GitHub Desktop/Cache/Cache_Data/index":                                   "app.github-desktop.cache",
+		"Library/Application Support/GitHub Desktop/Code Cache/js/index":                                      "app.github-desktop.code-cache",
+		"Library/Application Support/GitHub Desktop/GPUCache/data":                                            "app.github-desktop.gpu-cache",
+		"Library/Application Support/GitHub Desktop/DawnGraphiteCache/data":                                   "app.github-desktop.dawn-graphite-cache",
+		"Library/Application Support/GitHub Desktop/DawnWebGPUCache/data":                                     "app.github-desktop.dawn-webgpu-cache",
 		"Library/Application Support/Code/WebStorage/Profile 1/Local Storage/leveldb/000001.log":              "durable",
 		"Library/Application Support/Code/WebStorage/Profile 1/IndexedDB/https_example/000001.log":            "durable",
 		"Library/Application Support/Cursor/WebStorage/Default/Local Storage/leveldb/000001.log":              "durable",
@@ -78,6 +99,16 @@ func TestMoleAlignedCachesAreFoundWithoutScanningEditorState(t *testing.T) {
 		"Library/Application Support/Trae/IndexedDB/data":                                                     "durable",
 		"Library/Application Support/Trae/User/settings.json":                                                 "durable",
 		"Library/Application Support/Trae CN/Cache/Cache_Data/index":                                          "durable",
+		"Library/Application Support/Windsurf/User/settings.json":                                             "durable",
+		"Library/Application Support/Windsurf/IndexedDB/data":                                                 "durable",
+		"Library/Application Support/Windsurf Next/Cache/Cache_Data/index":                                    "durable",
+		"Library/Application Support/Kiro/IndexedDB/data":                                                     "durable",
+		"Library/Application Support/Kiro/User/settings.json":                                                 "durable",
+		"Library/Application Support/GitHub Desktop/Local Storage/leveldb/data":                               "durable",
+		"Library/Application Support/GitHub Desktop/IndexedDB/data":                                           "durable",
+		"Library/Application Support/GitHub Desktop/logs/main.log":                                            "durable",
+		"Library/Application Support/GitHub Desktop/Cookies":                                                  "durable",
+		"Library/Application Support/GitHub/Cache/Cache_Data/index":                                           "durable",
 	}
 	for _, app := range []struct{ id, path string }{{"discord", "discord"}, {"slack", "Slack"}, {"teams", "Microsoft/Teams"}} {
 		for _, leaf := range []struct{ id, path string }{{"cache", "Cache/Cache_Data/index"}, {"code-cache", "Code Cache/js/index"}, {"gpucache", "GPUCache/data"}} {
@@ -142,7 +173,7 @@ func TestMoleAlignedCachesAreFoundWithoutScanningEditorState(t *testing.T) {
 				}
 			}
 		}
-		for _, durable := range []string{"/Code/User/", "/Code/workspaceStorage/", "/Cursor/User/", "/Cursor/workspaceStorage/", "/CodeBuddy CN/User/", "/Code - Insiders/User/", "/Antigravity/Local Storage/", "/Antigravity/IndexedDB/", "/Antigravity/Session Storage/", "/Antigravity/User/", "/Antigravity/Partitions/", "/Antigravity IDE/", "/Trae/IndexedDB/", "/Trae/User/", "/Trae CN/", "/WebStorage/LinkedProfile/", "/WebStorage/Profile 1/Local Storage/", "/WebStorage/Profile 1/IndexedDB/", "/WebStorage/Default/Local Storage/"} {
+		for _, durable := range []string{"/Code/User/", "/Code/workspaceStorage/", "/Cursor/User/", "/Cursor/workspaceStorage/", "/CodeBuddy CN/User/", "/Code - Insiders/User/", "/Antigravity/Local Storage/", "/Antigravity/IndexedDB/", "/Antigravity/Session Storage/", "/Antigravity/User/", "/Antigravity/Partitions/", "/Antigravity IDE/", "/Trae/IndexedDB/", "/Trae/User/", "/Trae CN/", "/Windsurf/User/", "/Windsurf/IndexedDB/", "/Windsurf Next/", "/Kiro/IndexedDB/", "/Kiro/User/", "/GitHub Desktop/Local Storage/", "/GitHub Desktop/IndexedDB/", "/GitHub Desktop/logs/", "/GitHub Desktop/Cookies", "/GitHub/Cache/", "/WebStorage/LinkedProfile/", "/WebStorage/Profile 1/Local Storage/", "/WebStorage/Profile 1/IndexedDB/", "/WebStorage/Default/Local Storage/"} {
 			if strings.Contains(entry.Path, durable) {
 				t.Fatalf("durable editor state entered cleanup results: %+v", entry)
 			}
