@@ -248,6 +248,7 @@ func TestProtectSelectedPrunesEntriesAndThresholdChangeMarksStale(t *testing.T) 
 
 	a.page = settingsPage
 	v.Frame()
+	scrollUntilVisible(t, v, "30 天")
 	if err := v.Click("30 天"); err != nil {
 		t.Fatal(err)
 	}

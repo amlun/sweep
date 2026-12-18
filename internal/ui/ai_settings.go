@@ -78,11 +78,13 @@ func (a *app) aiStorageSettings(c *native.Context) {
 func (a *app) setAIStorage(key, path string) {
 	if err := scan.ValidAIStoragePath(path, a.home); err != nil {
 		a.message = err.Error()
+		a.logAIStorage(key, path, err)
 		return
 	}
 	info, err := os.Lstat(path)
 	if err != nil || !info.IsDir() || info.Mode()&os.ModeSymlink != 0 {
 		a.message = "请选择真实存在的工具存储目录"
+		a.logAIStorage(key, path, err)
 		return
 	}
 	if a.config.AIPaths == nil {

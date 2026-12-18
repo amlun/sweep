@@ -32,6 +32,7 @@ func (a *app) syncMonitor() {
 	epoch := a.monitorEpoch
 	a.monitor = system.Status{}
 	a.monitorHistory = monitorTimeline{}
+	a.monitorLogged = ""
 	go system.Watch(ctx, 2*time.Second, system.ReadStatus, func(status system.Status) {
 		a.post(func() {
 			if a.monitorEpoch != epoch || ctx.Err() != nil {
@@ -39,6 +40,7 @@ func (a *app) syncMonitor() {
 			}
 			a.monitor = status
 			a.monitorHistory.add(status)
+			a.noteMonitor(status)
 		})
 	})
 }

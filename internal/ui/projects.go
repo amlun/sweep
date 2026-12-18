@@ -16,6 +16,7 @@ func (a *app) addProjectRoot(path string) {
 	path = filepath.Clean(path)
 	if err := scan.ValidProjectRoot(path, a.home); err != nil {
 		a.message = "不能添加项目目录：" + err.Error()
+		a.logProjectAdd(path, err)
 		return
 	}
 	if slices.Contains(a.config.ProjectRoots, path) {
@@ -23,6 +24,7 @@ func (a *app) addProjectRoot(path string) {
 	}
 	if len(a.config.ProjectRoots) >= settings.MaxProjectRoots {
 		a.message = fmt.Sprintf("最多添加 %d 个项目目录", settings.MaxProjectRoots)
+		a.logProjectAdd(path, nil)
 		return
 	}
 	a.config.ProjectRoots = append(slices.Clone(a.config.ProjectRoots), path)

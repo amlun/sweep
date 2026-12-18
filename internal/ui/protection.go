@@ -24,6 +24,7 @@ func (a *app) protectSelected(d *pageData) {
 	}
 	if len(a.config.ProtectedPaths)+len(toAdd) > 1000 {
 		a.message = "保护清单最多保存 1000 项，请减少选择"
+		a.logProtectionLimit()
 		return
 	}
 	a.config.ProtectedPaths = append(a.config.ProtectedPaths, toAdd...)

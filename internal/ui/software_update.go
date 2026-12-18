@@ -81,6 +81,7 @@ func (a *app) checkSoftwareUpdate() {
 			}
 			s.checking = false
 			s.cancelCheck = nil
+			a.logUpdate("check", "", err)
 			s.checked(candidate, err)
 			if candidate != nil && err == nil && !a.busy && !a.choosingDirectory {
 				a.message = i18n.T("sweep_s_is_available_download_the_update_in_settings", candidate.version)
@@ -158,6 +159,11 @@ func (a *app) installSoftwareUpdate() {
 			a.busy, s.installing = false, false
 			a.cancel = nil
 			a.progress = scan.Progress{}
+			version := ""
+			if candidate != nil {
+				version = candidate.version
+			}
+			a.logUpdate("install", version, err)
 			s.installed(ready, err)
 		})
 	}()
@@ -199,6 +205,7 @@ func (a *app) softwareUpdateSettings(c *native.Context) {
 				if native.Button(c, i18n.T("open_download_page")).FontSize(11).Disabled(a.busy).Clicked() {
 					if err := mygo.Shell.OpenExternal("https://github.com/amlun/sweep/releases/latest"); err != nil {
 						a.message = i18n.T("unable_to_open_the_download_page_try_again_later")
+						a.logOpen("download-page", err)
 					}
 				}
 				break

@@ -32,11 +32,17 @@ func (a *app) refreshStartup() {
 	go func() {
 		defer cancel()
 		index := apps.StartupIconIndex(ctx, home)
-		items := startup.Inspect(ctx, home, paths, index)
+		items, problems := startup.InspectReport(ctx, home, paths, index)
 		a.post(func() {
-			if epoch == a.startupEpoch {
-				a.startupItems = items
+			if epoch != a.startupEpoch {
+				return
 			}
+			a.startupItems = items
+			failed := make([]string, 0, len(problems))
+			for _, problem := range problems {
+				failed = append(failed, problem.Path+"："+problem.Err)
+			}
+			a.logItemErrors("startup.inspect", failed)
 		})
 	}()
 }
@@ -57,6 +63,7 @@ func (a *app) toggleStartup(path string, on bool) {
 		fresh.AppPath = item.AppPath
 		a.post(func() {
 			a.startupPending = false
+			a.logStartupToggle(path, on, err)
 			if epoch != a.startupEpoch {
 				return
 			}
