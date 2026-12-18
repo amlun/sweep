@@ -34,6 +34,7 @@ type uninstallRow struct {
 func (a *app) loadApplicationIndex() {
 	path, err := apps.CachePath()
 	if err != nil {
+		a.logAppsIndex("load", err)
 		return
 	}
 	a.appCachePath = path

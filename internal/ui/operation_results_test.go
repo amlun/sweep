@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/amlun/sweep/internal/apps"
+	"github.com/amlun/sweep/internal/journal"
 	"github.com/amlun/sweep/internal/scan"
 	native "github.com/egoist/mygo/ui"
 )
@@ -77,6 +78,22 @@ func TestOperationReportCopiesAllOutcomesAndHandlesWriteFailure(t *testing.T) {
 	r.copyReport(func(string) error { return errors.New("clipboard unavailable") })
 	if r.feedback != "复制失败：clipboard unavailable" {
 		t.Fatal("clipboard failure was reported as a successful copy")
+	}
+	dir := t.TempDir()
+	logs, err := journal.Open(dir, a.home)
+	if err != nil {
+		t.Fatal(err)
+	}
+	a.logs = logs
+	secret := "token=super-secret-value"
+	r.items[0].detail = secret
+	a.copyOperationReport(func(string) error { return errors.New("clipboard unavailable") })
+	logged := readAppLog(t, dir)
+	if !strings.Contains(logged, "error report.copy") || !strings.Contains(logged, "clipboard unavailable") || !strings.Contains(logged, "page=") {
+		t.Fatalf("copy failure log = %s", logged)
+	}
+	if strings.Contains(logged, "super-secret") || strings.Contains(logged, r.items[0].path) || strings.Contains(logged, r.items[0].name) {
+		t.Fatalf("copy log included the report: %s", logged)
 	}
 	r.page = page(scan.Trash)
 	if report := r.textReport(); !strings.Contains(report, "已永久删除的内容无法恢复") || strings.Contains(report, "可在 Finder 废纸篓中恢复") {

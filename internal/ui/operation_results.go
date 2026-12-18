@@ -8,6 +8,7 @@ import (
 
 	"github.com/amlun/sweep/internal/apps"
 	"github.com/amlun/sweep/internal/i18n"
+	"github.com/amlun/sweep/internal/journal"
 	"github.com/amlun/sweep/internal/scan"
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/transfer"
@@ -218,12 +219,24 @@ func (r *operationReview) textReport() string {
 	return text.String()
 }
 
-func (r *operationReview) copyReport(write func(string) error) {
+func (r *operationReview) copyReport(write func(string) error) error {
 	if err := write(r.textReport()); err != nil {
 		r.feedback = i18n.T("copy_failed") + err.Error()
-		return
+		return err
 	}
 	r.feedback = i18n.T("report_copied_includes_all_d_results", len(r.items))
+	return nil
+}
+
+// copyOperationReport records a clipboard failure. The report body stays out of the log.
+func (a *app) copyOperationReport(write func(string) error) {
+	r := a.operation
+	if r == nil {
+		return
+	}
+	if err := r.copyReport(write); err != nil {
+		a.logError("report.copy", err, journal.F("page", string(r.page)))
+	}
 }
 
 func (a *app) operationResultsView(c *native.Context) {
@@ -233,7 +246,7 @@ func (a *app) operationResultsView(c *native.Context) {
 			native.Text(c, i18n.Text(r.title)).FontSize(24).Bold()
 			native.Spacer(c)
 			if native.Button(c, i18n.T("copy_report")).Height(34).Tooltip(i18n.T("copy_all_operation_results_including_full_paths_and_failure_reas")).Clicked() {
-				r.copyReport(func(text string) error { return mygo.Clipboard.Write(transfer.TextData(text)) })
+				a.copyOperationReport(func(text string) error { return mygo.Clipboard.Write(transfer.TextData(text)) })
 			}
 			if native.Button(c, i18n.T("back_to_list")).Height(34).Clicked() {
 				r.open = false
