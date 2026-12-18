@@ -369,7 +369,9 @@ func TestNamedSupportFoldersRemainUnselected(t *testing.T) {
 		{"com.microsoft.VSCode", "Code"}, {"com.microsoft.VSCodeInsiders", "Code - Insiders"},
 		{"com.todesktop.230313mzl4w4u92", "Cursor"},
 		{"com.tencent.codebuddycn", "CodeBuddy CN"},
-		{"com.google.antigravity", "Antigravity"}, {"com.trae.app", "Trae"},
+		{"com.google.antigravity", "Antigravity"}, {"com.google.antigravity-ide", "Antigravity IDE"},
+		{"com.trae.app", "Trae"}, {"cn.trae.app", "Trae CN"},
+		{"com.vscodium", "VSCodium"},
 		{"com.exafunction.windsurf", "Windsurf"}, {"dev.kiro.desktop", "Kiro"},
 		{"com.github.GitHubClient", "GitHub Desktop"},
 		{"com.anthropic.claudefordesktop", "Claude"},
@@ -382,7 +384,7 @@ func TestNamedSupportFoldersRemainUnselected(t *testing.T) {
 			entry := fixtureApp(t, root, app.folder, app.id)
 			path := filepath.Join(home, "Library/Application Support", app.folder)
 			writeFixture(t, filepath.Join(path, "settings.json"), "personal")
-			for _, sibling := range []string{"Claude-3p", "CodeBuddyExtension", "Code", "Code - Insiders", "Antigravity", "Antigravity IDE", "Trae", "Trae CN", "Windsurf", "Windsurf Next", "Kiro", "GitHub Desktop"} {
+			for _, sibling := range []string{"Claude-3p", "CodeBuddyExtension", "Code", "Code - Insiders", "VSCodium", "Antigravity", "Antigravity IDE", "Trae", "Trae CN", "Windsurf", "Windsurf Next", "Kiro", "GitHub Desktop"} {
 				if sibling == app.folder {
 					continue
 				}
@@ -410,6 +412,9 @@ func TestNamedSupportFoldersRemainUnselected(t *testing.T) {
 		{"com.google.antigravity-ide", "Antigravity"},
 		{"com.trae.app", "Trae CN"},
 		{"cn.trae.app", "Trae"},
+		{"com.microsoft.VSCode", "VSCodium"},
+		{"com.vscodium", "Code"},
+		{"com.example.editor", "VSCodium"},
 		{"com.exafunction.windsurf", "Kiro"},
 		{"com.exafunction.windsurf", "GitHub Desktop"},
 		{"com.exafunction.windsurf", "Windsurf Next"},

@@ -25,6 +25,22 @@ func ageTree(t *testing.T, path string) {
 	}
 }
 
+func TestCleanupRootsDoNotAbsorbSiblingSupportFolders(t *testing.T) {
+	home := "/Users/demo/Library/Application Support"
+	for _, pair := range []struct{ root, sibling string }{
+		{"Trae", "Trae CN"},
+		{"Antigravity", "Antigravity IDE"},
+		{"Code", "VSCodium"},
+		{"Code", "Code - Insiders"},
+	} {
+		root := filepath.Join(home, pair.root)
+		sibling := filepath.Join(home, pair.sibling)
+		if within(root, sibling) || within(sibling, root) || within(root, filepath.Join(sibling, "Cache")) || within(sibling, filepath.Join(root, "Cache")) {
+			t.Fatalf("%s absorbed %s", pair.root, pair.sibling)
+		}
+	}
+}
+
 func TestProtectionUsesPathBoundaries(t *testing.T) {
 	for _, test := range []struct {
 		path, protected string

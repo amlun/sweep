@@ -78,6 +78,24 @@ func TestMoleAlignedCachesAreFoundWithoutScanningEditorState(t *testing.T) {
 		"Library/Application Support/GitHub Desktop/GPUCache/data":                                            "app.github-desktop.gpu-cache",
 		"Library/Application Support/GitHub Desktop/DawnGraphiteCache/data":                                   "app.github-desktop.dawn-graphite-cache",
 		"Library/Application Support/GitHub Desktop/DawnWebGPUCache/data":                                     "app.github-desktop.dawn-webgpu-cache",
+		"Library/Application Support/Trae CN/Cache/Cache_Data/index":                                          "app.trae-cn.cache",
+		"Library/Application Support/Trae CN/CachedData/renderer/data.bin":                                    "app.trae-cn.cached-data",
+		"Library/Application Support/Trae CN/CachedExtensionVSIXs/editor.vsix":                                "app.trae-cn.extension-downloads",
+		"Library/Application Support/Trae CN/Code Cache/js/index":                                             "app.trae-cn.code-cache",
+		"Library/Application Support/Trae CN/GPUCache/data":                                                   "app.trae-cn.gpu-cache",
+		"Library/Application Support/Trae CN/DawnGraphiteCache/data":                                          "app.trae-cn.dawn-graphite-cache",
+		"Library/Application Support/Trae CN/DawnWebGPUCache/data":                                            "app.trae-cn.dawn-webgpu-cache",
+		"Library/Application Support/Trae CN/logs/window/main.log":                                            "app.trae-cn.logs",
+		"Library/Application Support/Antigravity IDE/Cache/Cache_Data/index":                                  "app.antigravity-ide.cache",
+		"Library/Application Support/Antigravity IDE/Code Cache/js/index":                                     "app.antigravity-ide.code-cache",
+		"Library/Application Support/Antigravity IDE/GPUCache/data":                                           "app.antigravity-ide.gpu-cache",
+		"Library/Application Support/Antigravity IDE/DawnGraphiteCache/data":                                  "app.antigravity-ide.dawn-graphite-cache",
+		"Library/Application Support/Antigravity IDE/DawnWebGPUCache/data":                                    "app.antigravity-ide.dawn-webgpu-cache",
+		"Library/Application Support/VSCodium/Cache/Cache_Data/index":                                         "app.vscodium.cache",
+		"Library/Application Support/VSCodium/CachedData/renderer/data.bin":                                   "app.vscodium.cached-data",
+		"Library/Application Support/VSCodium/CachedExtensionVSIXs/editor.vsix":                               "app.vscodium.extension-downloads",
+		"Library/Application Support/VSCodium/WebStorage/Profile 1/CacheStorage/index":                        "app.vscodium.profile-cache-storage",
+		"Library/Application Support/VSCodium/logs/window/exthost.log":                                        "app.vscodium.logs",
 		"Library/Application Support/Code/WebStorage/Profile 1/Local Storage/leveldb/000001.log":              "durable",
 		"Library/Application Support/Code/WebStorage/Profile 1/IndexedDB/https_example/000001.log":            "durable",
 		"Library/Application Support/Cursor/WebStorage/Default/Local Storage/leveldb/000001.log":              "durable",
@@ -95,10 +113,14 @@ func TestMoleAlignedCachesAreFoundWithoutScanningEditorState(t *testing.T) {
 		"Library/Application Support/Antigravity/Cookies":                                                     "durable",
 		"Library/Application Support/Antigravity/User/settings.json":                                          "durable",
 		"Library/Application Support/Antigravity/Partitions/data":                                             "durable",
-		"Library/Application Support/Antigravity IDE/Cache/Cache_Data/index":                                  "durable",
+		"Library/Application Support/Antigravity IDE/Local Storage/leveldb/data":                              "durable",
+		"Library/Application Support/Antigravity IDE/IndexedDB/data":                                          "durable",
+		"Library/Application Support/Antigravity IDE/Session Storage/data":                                    "durable",
+		"Library/Application Support/Antigravity IDE/Cookies":                                                 "durable",
+		"Library/Application Support/Antigravity IDE/User/settings.json":                                      "durable",
+		"Library/Application Support/Antigravity IDE/Partitions/data":                                         "durable",
 		"Library/Application Support/Trae/IndexedDB/data":                                                     "durable",
 		"Library/Application Support/Trae/User/settings.json":                                                 "durable",
-		"Library/Application Support/Trae CN/Cache/Cache_Data/index":                                          "durable",
 		"Library/Application Support/Windsurf/User/settings.json":                                             "durable",
 		"Library/Application Support/Windsurf/IndexedDB/data":                                                 "durable",
 		"Library/Application Support/Windsurf Next/Cache/Cache_Data/index":                                    "durable",
@@ -109,6 +131,12 @@ func TestMoleAlignedCachesAreFoundWithoutScanningEditorState(t *testing.T) {
 		"Library/Application Support/GitHub Desktop/logs/main.log":                                            "durable",
 		"Library/Application Support/GitHub Desktop/Cookies":                                                  "durable",
 		"Library/Application Support/GitHub/Cache/Cache_Data/index":                                           "durable",
+		"Library/Application Support/Trae CN/IndexedDB/data":                                                  "durable",
+		"Library/Application Support/Trae CN/User/settings.json":                                              "durable",
+		"Library/Application Support/VSCodium/User/settings.json":                                             "durable",
+		"Library/Application Support/VSCodium/workspaceStorage/workspace/state.vscdb":                         "durable",
+		"Library/Application Support/VSCodium/WebStorage/Profile 1/Local Storage/leveldb/000001.log":          "durable",
+		"Library/Application Support/VSCodium/WebStorage/Profile 1/IndexedDB/https_example/000001.log":        "durable",
 	}
 	for _, app := range []struct{ id, path string }{{"discord", "discord"}, {"slack", "Slack"}, {"teams", "Microsoft/Teams"}} {
 		for _, leaf := range []struct{ id, path string }{{"cache", "Cache/Cache_Data/index"}, {"code-cache", "Code Cache/js/index"}, {"gpucache", "GPUCache/data"}} {
@@ -173,7 +201,7 @@ func TestMoleAlignedCachesAreFoundWithoutScanningEditorState(t *testing.T) {
 				}
 			}
 		}
-		for _, durable := range []string{"/Code/User/", "/Code/workspaceStorage/", "/Cursor/User/", "/Cursor/workspaceStorage/", "/CodeBuddy CN/User/", "/Code - Insiders/User/", "/Antigravity/Local Storage/", "/Antigravity/IndexedDB/", "/Antigravity/Session Storage/", "/Antigravity/User/", "/Antigravity/Partitions/", "/Antigravity IDE/", "/Trae/IndexedDB/", "/Trae/User/", "/Trae CN/", "/Windsurf/User/", "/Windsurf/IndexedDB/", "/Windsurf Next/", "/Kiro/IndexedDB/", "/Kiro/User/", "/GitHub Desktop/Local Storage/", "/GitHub Desktop/IndexedDB/", "/GitHub Desktop/logs/", "/GitHub Desktop/Cookies", "/GitHub/Cache/", "/WebStorage/LinkedProfile/", "/WebStorage/Profile 1/Local Storage/", "/WebStorage/Profile 1/IndexedDB/", "/WebStorage/Default/Local Storage/"} {
+		for _, durable := range []string{"/Code/User/", "/Code/workspaceStorage/", "/Cursor/User/", "/Cursor/workspaceStorage/", "/CodeBuddy CN/User/", "/Code - Insiders/User/", "/VSCodium/User/", "/VSCodium/workspaceStorage/", "/Antigravity/Local Storage/", "/Antigravity/IndexedDB/", "/Antigravity/Session Storage/", "/Antigravity/User/", "/Antigravity/Partitions/", "/Antigravity IDE/Local Storage/", "/Antigravity IDE/IndexedDB/", "/Antigravity IDE/Session Storage/", "/Antigravity IDE/Cookies", "/Antigravity IDE/User/", "/Antigravity IDE/Partitions/", "/Trae/IndexedDB/", "/Trae/User/", "/Trae CN/IndexedDB/", "/Trae CN/User/", "/Windsurf/User/", "/Windsurf/IndexedDB/", "/Windsurf Next/", "/Kiro/IndexedDB/", "/Kiro/User/", "/GitHub Desktop/Local Storage/", "/GitHub Desktop/IndexedDB/", "/GitHub Desktop/logs/", "/GitHub Desktop/Cookies", "/GitHub/Cache/", "/WebStorage/LinkedProfile/", "/WebStorage/Profile 1/Local Storage/", "/WebStorage/Profile 1/IndexedDB/", "/WebStorage/Default/Local Storage/"} {
 			if strings.Contains(entry.Path, durable) {
 				t.Fatalf("durable editor state entered cleanup results: %+v", entry)
 			}

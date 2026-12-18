@@ -277,6 +277,24 @@ func TestBuiltinMoleAlignedCacheScopesHaveNarrowRootsAndOwners(t *testing.T) {
 		"app.github-desktop.gpu-cache":              {"/Users/demo/Library/Application Support/GitHub Desktop/GPUCache", []string{"GitHub Desktop", "Electron"}},
 		"app.github-desktop.dawn-graphite-cache":    {"/Users/demo/Library/Application Support/GitHub Desktop/DawnGraphiteCache", []string{"GitHub Desktop", "Electron"}},
 		"app.github-desktop.dawn-webgpu-cache":      {"/Users/demo/Library/Application Support/GitHub Desktop/DawnWebGPUCache", []string{"GitHub Desktop", "Electron"}},
+		"app.trae-cn.cache":                         {"/Users/demo/Library/Application Support/Trae CN/Cache", []string{"Trae CN", "Electron"}},
+		"app.trae-cn.cached-data":                   {"/Users/demo/Library/Application Support/Trae CN/CachedData", []string{"Trae CN", "Electron"}},
+		"app.trae-cn.extension-downloads":           {"/Users/demo/Library/Application Support/Trae CN/CachedExtensionVSIXs", []string{"Trae CN", "Electron"}},
+		"app.trae-cn.code-cache":                    {"/Users/demo/Library/Application Support/Trae CN/Code Cache", []string{"Trae CN", "Electron"}},
+		"app.trae-cn.gpu-cache":                     {"/Users/demo/Library/Application Support/Trae CN/GPUCache", []string{"Trae CN", "Electron"}},
+		"app.trae-cn.dawn-graphite-cache":           {"/Users/demo/Library/Application Support/Trae CN/DawnGraphiteCache", []string{"Trae CN", "Electron"}},
+		"app.trae-cn.dawn-webgpu-cache":             {"/Users/demo/Library/Application Support/Trae CN/DawnWebGPUCache", []string{"Trae CN", "Electron"}},
+		"app.trae-cn.logs":                          {"/Users/demo/Library/Application Support/Trae CN/logs", []string{"Trae CN", "Electron"}},
+		"app.antigravity-ide.cache":                 {"/Users/demo/Library/Application Support/Antigravity IDE/Cache", []string{"Antigravity IDE", "Electron"}},
+		"app.antigravity-ide.code-cache":            {"/Users/demo/Library/Application Support/Antigravity IDE/Code Cache", []string{"Antigravity IDE", "Electron"}},
+		"app.antigravity-ide.gpu-cache":             {"/Users/demo/Library/Application Support/Antigravity IDE/GPUCache", []string{"Antigravity IDE", "Electron"}},
+		"app.antigravity-ide.dawn-graphite-cache":   {"/Users/demo/Library/Application Support/Antigravity IDE/DawnGraphiteCache", []string{"Antigravity IDE", "Electron"}},
+		"app.antigravity-ide.dawn-webgpu-cache":     {"/Users/demo/Library/Application Support/Antigravity IDE/DawnWebGPUCache", []string{"Antigravity IDE", "Electron"}},
+		"app.vscodium.cache":                        {"/Users/demo/Library/Application Support/VSCodium/Cache", []string{"VSCodium", "Electron"}},
+		"app.vscodium.cached-data":                  {"/Users/demo/Library/Application Support/VSCodium/CachedData", []string{"VSCodium", "Electron"}},
+		"app.vscodium.extension-downloads":          {"/Users/demo/Library/Application Support/VSCodium/CachedExtensionVSIXs", []string{"VSCodium", "Electron"}},
+		"app.vscodium.profile-cache-storage":        {"/Users/demo/Library/Application Support/VSCodium/WebStorage", []string{"VSCodium", "Electron"}},
+		"app.vscodium.logs":                         {"/Users/demo/Library/Application Support/VSCodium/logs", []string{"VSCodium", "Electron"}},
 	}
 	for _, app := range []struct {
 		name, path string
@@ -380,7 +398,7 @@ func TestRuleResolutionIsImmutableAndBounded(t *testing.T) {
 		t.Fatal(err)
 	}
 	items, err := set.Cleanup("/Users/demo", "deep", 30)
-	if err != nil || len(items) != 135 {
+	if err != nil || len(items) != 153 {
 		t.Fatalf("unexpected cleanup rules: %+v %v", items, err)
 	}
 	roots := map[string]bool{}
@@ -766,7 +784,9 @@ func TestDailyAppsUninstallAssociationsAreExactAndPersonal(t *testing.T) {
 		{"com.microsoft.VSCode", "Code"}, {"com.microsoft.VSCodeInsiders", "Code - Insiders"},
 		{"com.todesktop.230313mzl4w4u92", "Cursor"},
 		{"com.tencent.codebuddycn", "CodeBuddy CN"},
-		{"com.google.antigravity", "Antigravity"}, {"com.trae.app", "Trae"},
+		{"com.google.antigravity", "Antigravity"}, {"com.google.antigravity-ide", "Antigravity IDE"},
+		{"com.trae.app", "Trae"}, {"cn.trae.app", "Trae CN"},
+		{"com.vscodium", "VSCodium"},
 		{"com.exafunction.windsurf", "Windsurf"}, {"dev.kiro.desktop", "Kiro"},
 		{"com.github.GitHubClient", "GitHub Desktop"},
 		{"com.anthropic.claudefordesktop", "Claude"},
@@ -804,6 +824,9 @@ func TestDailyAppsUninstallAssociationsAreExactAndPersonal(t *testing.T) {
 		{"com.google.antigravity", "Antigravity IDE"},
 		{"cn.trae.app", "Trae"},
 		{"com.trae.app", "Trae CN"},
+		{"com.microsoft.VSCode", "VSCodium"},
+		{"com.vscodium", "Code"},
+		{"com.example.editor", "VSCodium"},
 		{"com.exafunction.windsurf", "Windsurf Next"},
 		{"com.exafunction.windsurf", "Kiro"},
 		{"com.exafunction.windsurf", "GitHub Desktop"},
@@ -824,7 +847,7 @@ func TestDailyAppsUninstallAssociationsAreExactAndPersonal(t *testing.T) {
 			}
 		}
 	}
-	for _, id := range []string{"com.example.editor", "com.tencent.codebuddy", "com.tencent.codebuddycn.helper", "com.anthropic.claudefordesktop.helper", "com.postmanlabs.mac.helper", "com.alibaba.AliLang.osx", "com.microsoft.teams", "com.bytedance.macos.feishu", "com.larksuite.macos.lark", "com.google.antigravity-ide", "cn.trae.app", "com.exafunction.windsurf.next", "dev.kiro.cli", "com.github.GitHubClient.ShipIt"} {
+	for _, id := range []string{"com.example.editor", "com.tencent.codebuddy", "com.tencent.codebuddycn.helper", "com.anthropic.claudefordesktop.helper", "com.postmanlabs.mac.helper", "com.alibaba.AliLang.osx", "com.microsoft.teams", "com.bytedance.macos.feishu", "com.larksuite.macos.lark", "com.exafunction.windsurf.next", "dev.kiro.cli", "com.github.GitHubClient.ShipIt"} {
 		items, err := set.Uninstall("/Users/demo", id)
 		if err != nil {
 			t.Fatal(err)
@@ -833,7 +856,7 @@ func TestDailyAppsUninstallAssociationsAreExactAndPersonal(t *testing.T) {
 			if strings.HasSuffix(item.ID, ".support") && item.ID != "uninstall.support" {
 				t.Fatalf("unexpected named support folder for %s: %+v", id, item)
 			}
-			if strings.HasSuffix(item.Path, "/LarkInternational") || strings.HasSuffix(item.Path, "/LarkShell") || strings.Contains(item.Path, "/iDingTalk") || strings.Contains(item.Path, "/Microsoft/Teams") || strings.Contains(item.Path, "/dd.work.exclusive4aliding") || strings.HasSuffix(item.Path, "/discord") || strings.HasSuffix(item.Path, "/Slack") || strings.HasSuffix(item.Path, "/legcord") || strings.HasSuffix(item.Path, "/vesktop") || strings.HasSuffix(item.Path, "/Code") || strings.HasSuffix(item.Path, "/Code - Insiders") || strings.HasSuffix(item.Path, "/Antigravity") || strings.HasSuffix(item.Path, "/Trae") || strings.HasSuffix(item.Path, "/Windsurf") || strings.HasSuffix(item.Path, "/Kiro") || strings.HasSuffix(item.Path, "/GitHub Desktop") {
+			if strings.HasSuffix(item.Path, "/LarkInternational") || strings.HasSuffix(item.Path, "/LarkShell") || strings.Contains(item.Path, "/iDingTalk") || strings.Contains(item.Path, "/Microsoft/Teams") || strings.Contains(item.Path, "/dd.work.exclusive4aliding") || strings.HasSuffix(item.Path, "/discord") || strings.HasSuffix(item.Path, "/Slack") || strings.HasSuffix(item.Path, "/legcord") || strings.HasSuffix(item.Path, "/vesktop") || strings.HasSuffix(item.Path, "/Code") || strings.HasSuffix(item.Path, "/Code - Insiders") || strings.HasSuffix(item.Path, "/VSCodium") || strings.HasSuffix(item.Path, "/Antigravity") || strings.HasSuffix(item.Path, "/Antigravity IDE") || strings.HasSuffix(item.Path, "/Trae") || strings.HasSuffix(item.Path, "/Trae CN") || strings.HasSuffix(item.Path, "/Windsurf") || strings.HasSuffix(item.Path, "/Kiro") || strings.HasSuffix(item.Path, "/GitHub Desktop") {
 				t.Fatalf("unrelated app association: %+v", item)
 			}
 		}
@@ -897,6 +920,13 @@ func TestInsidersAntigravityAndTraeCachesStayOnExactLeaves(t *testing.T) {
 		"Trae/Cache": {"Trae", "Electron"}, "Trae/CachedData": {"Trae", "Electron"}, "Trae/CachedExtensionVSIXs": {"Trae", "Electron"},
 		"Trae/Code Cache": {"Trae", "Electron"}, "Trae/GPUCache": {"Trae", "Electron"},
 		"Trae/DawnGraphiteCache": {"Trae", "Electron"}, "Trae/DawnWebGPUCache": {"Trae", "Electron"}, "Trae/logs": {"Trae", "Electron"},
+		"Trae CN/Cache": {"Trae CN", "Electron"}, "Trae CN/CachedData": {"Trae CN", "Electron"}, "Trae CN/CachedExtensionVSIXs": {"Trae CN", "Electron"},
+		"Trae CN/Code Cache": {"Trae CN", "Electron"}, "Trae CN/GPUCache": {"Trae CN", "Electron"},
+		"Trae CN/DawnGraphiteCache": {"Trae CN", "Electron"}, "Trae CN/DawnWebGPUCache": {"Trae CN", "Electron"}, "Trae CN/logs": {"Trae CN", "Electron"},
+		"Antigravity IDE/Cache": {"Antigravity IDE", "Electron"}, "Antigravity IDE/Code Cache": {"Antigravity IDE", "Electron"},
+		"Antigravity IDE/GPUCache": {"Antigravity IDE", "Electron"}, "Antigravity IDE/DawnGraphiteCache": {"Antigravity IDE", "Electron"}, "Antigravity IDE/DawnWebGPUCache": {"Antigravity IDE", "Electron"},
+		"VSCodium/Cache": {"VSCodium", "Electron"}, "VSCodium/CachedData": {"VSCodium", "Electron"},
+		"VSCodium/CachedExtensionVSIXs": {"VSCodium", "Electron"}, "VSCodium/logs": {"VSCodium", "Electron"},
 	} {
 		if !slices.Equal(appSupportCacheOwners[path], owners) {
 			t.Fatalf("unexpected owners for %s: %v", path, appSupportCacheOwners[path])
@@ -917,18 +947,27 @@ func TestInsidersAntigravityAndTraeCachesStayOnExactLeaves(t *testing.T) {
 	if !slices.Equal(layout.owners, []string{"Code - Insiders", "Electron"}) || !slices.Equal(layout.leaves, []string{"CacheStorage"}) || layout.whole {
 		t.Fatalf("unexpected Insiders profile layout: %+v", layout)
 	}
-	profile := rule{ID: "test.profile", Name: "配置缓存", Kind: "cleanup", Modes: []string{"deep"}, Target: target{"app_support_cache", "Code - Insiders/WebStorage"}, Category: "应用缓存", Reason: "仅整理配置内缓存", Processes: []string{"Code - Insiders", "Electron"}, ProfileCache: true}
-	data, err := json.Marshal(pack{SchemaVersion: 1, Version: "test.1", Rules: []rule{profile}})
-	if err != nil {
-		t.Fatal(err)
+	vscodium := profileLayouts["VSCodium/WebStorage"]
+	if !slices.Equal(vscodium.owners, []string{"VSCodium", "Electron"}) || !slices.Equal(vscodium.leaves, []string{"CacheStorage"}) || vscodium.whole {
+		t.Fatalf("unexpected VSCodium profile layout: %+v", vscodium)
 	}
-	if _, err := Load(data); err != nil {
-		t.Fatalf("Insiders profile cache rejected: %v", err)
+	for _, profile := range []rule{
+		{ID: "test.profile", Name: "配置缓存", Kind: "cleanup", Modes: []string{"deep"}, Target: target{"app_support_cache", "Code - Insiders/WebStorage"}, Category: "应用缓存", Reason: "仅整理配置内缓存", Processes: []string{"Code - Insiders", "Electron"}, ProfileCache: true},
+		{ID: "test.profile", Name: "配置缓存", Kind: "cleanup", Modes: []string{"deep"}, Target: target{"app_support_cache", "VSCodium/WebStorage"}, Category: "应用缓存", Reason: "仅整理配置内缓存", Processes: []string{"VSCodium", "Electron"}, ProfileCache: true},
+	} {
+		data, err := json.Marshal(pack{SchemaVersion: 1, Version: "test.1", Rules: []rule{profile}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := Load(data); err != nil {
+			t.Fatalf("profile cache rejected: %s: %v", profile.Target.Path, err)
+		}
 	}
 	for _, path := range []string{
 		"Antigravity/Local Storage", "Antigravity/Cookies", "Antigravity/IndexedDB", "Antigravity/Session Storage", "Antigravity/User", "Antigravity/Partitions",
-		"Trae/IndexedDB", "Trae/User", "Code - Insiders/User",
-		"Antigravity", "Trae", "Code - Insiders", "Antigravity IDE/Cache", "Trae CN/Cache",
+		"Antigravity IDE/Local Storage", "Antigravity IDE/Cookies", "Antigravity IDE/IndexedDB", "Antigravity IDE/Session Storage", "Antigravity IDE/User", "Antigravity IDE/Partitions",
+		"Trae/IndexedDB", "Trae/User", "Trae CN/IndexedDB", "Trae CN/User", "Code - Insiders/User", "VSCodium/User", "VSCodium/IndexedDB",
+		"Antigravity", "Antigravity IDE", "Trae", "Trae CN", "Code - Insiders", "VSCodium", "VSCodium/WebStorage",
 	} {
 		if appSupportCacheOwners[path] != nil {
 			t.Fatalf("unexpected application-support cleanup capability: %s", path)
@@ -1018,6 +1057,58 @@ func TestWindsurfKiroAndGitHubDesktopCachesStayOnExactLeaves(t *testing.T) {
 		}
 		if _, err := Load(data); err == nil {
 			t.Fatalf("sibling path accepted: %s", path)
+		}
+	}
+}
+
+func TestEditorSupportPathsUseWholeComponents(t *testing.T) {
+	var paths []string
+	for path := range appSupportCacheOwners {
+		paths = append(paths, path)
+		if strings.Contains(path, "//") || strings.HasPrefix(path, "/") || strings.HasSuffix(path, "/") {
+			t.Fatalf("unclean support path: %s", path)
+		}
+	}
+	for path := range profileLayouts {
+		paths = append(paths, path)
+	}
+	for _, pair := range []struct{ short, long string }{
+		{"Trae", "Trae CN"},
+		{"Antigravity", "Antigravity IDE"},
+		{"Code", "VSCodium"},
+		{"Code", "Code - Insiders"},
+	} {
+		shortPaths, longPaths := 0, 0
+		for _, path := range paths {
+			root := strings.Split(path, "/")[0]
+			switch root {
+			case pair.short:
+				shortPaths++
+				if strings.HasPrefix(path, pair.long) {
+					t.Fatalf("%s path entered %s scope: %s", pair.long, pair.short, path)
+				}
+			case pair.long:
+				longPaths++
+				if strings.HasPrefix(path, pair.short+"/") {
+					t.Fatalf("%s path entered %s scope: %s", pair.short, pair.long, path)
+				}
+			}
+		}
+		if shortPaths == 0 || longPaths == 0 {
+			t.Fatalf("missing exact scopes for %s and %s", pair.short, pair.long)
+		}
+	}
+}
+
+func TestKnownSpacedEditorNamesStayExact(t *testing.T) {
+	for _, name := range []string{"Trae CN", "Antigravity IDE", "GitHub Desktop"} {
+		if err := validateProcesses([]string{name, "Electron"}); err != nil {
+			t.Fatalf("%s rejected: %v", name, err)
+		}
+	}
+	for _, name := range []string{"Trae CN Helper", "Antigravity IDE Extra", "Not An Editor"} {
+		if err := validateProcesses([]string{name}); err == nil {
+			t.Fatalf("unknown spaced process accepted: %s", name)
 		}
 	}
 }
