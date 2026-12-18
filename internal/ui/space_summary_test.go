@@ -4,7 +4,9 @@ import (
 	"strings"
 	"testing"
 	"time"
+	"unicode"
 
+	"github.com/amlun/sweep/internal/i18n"
 	"github.com/amlun/sweep/internal/scan"
 )
 
@@ -50,6 +52,87 @@ func TestSpaceBucketsUseOnlyFilteredIndices(t *testing.T) {
 	if kinds, ages := spaceBuckets(entries, nil, now); len(kinds) != 0 || len(ages) != 0 {
 		t.Fatal("empty search results fell back to the whole snapshot")
 	}
+}
+
+func TestEnglishComposedSummaries(t *testing.T) {
+	prev := i18n.Current()
+	t.Cleanup(func() { i18n.Set(prev) })
+	now := time.Date(2026, 12, 12, 9, 41, 0, 0, time.UTC)
+	entries := []scan.Entry{
+		{Name: "Movies", Directory: true, Size: 62_300_000_000, State: scan.Complete, Modified: now.Add(-48 * time.Hour)},
+		{Name: "photo.jpg", Size: 42_100_000_000, State: scan.Complete, Modified: now.AddDate(0, -6, 0)},
+		{Name: "clip.mp4", Size: 1_500_000_000, State: scan.Complete, Modified: now},
+		{Name: "song.mp3", Size: 800_000_000, State: scan.Complete, Modified: now.AddDate(0, -2, 0)},
+		{Name: "tool.dmg", Size: 280_000_000, State: scan.Complete, Modified: now.AddDate(-2, 0, 0)},
+		{Name: "notes.txt", Size: 12_600_000_000, State: scan.Complete, Modified: now.AddDate(-2, 0, 0)},
+		{Name: "misc", Size: 3_000_000_000, State: scan.Complete, Modified: now.Add(-time.Hour)},
+	}
+	visible := []int{0, 1, 2, 3, 4, 5, 6}
+	kinds, ages := spaceBuckets(entries, visible, now)
+	insight := joinBuckets(kinds, len(kinds)) + "  ·  " + joinBuckets(ages, len(ages))
+	folders := &pageData{}
+	folders.result.Entries = []scan.Entry{{Name: "Movies", Directory: true, Size: 204_000_000_000, State: scan.Complete, Modified: now}}
+	folders.visible = []int{0}
+	folders.result.AllocatedKnown = true
+	folders.result.Allocated = 204_000_000_000
+	headline, folderInsight := folders.spaceText(now)
+
+	i18n.Set(i18n.Chinese)
+	for _, raw := range []string{insight, headline, folderInsight} {
+		if got := i18n.Text(raw); got != raw {
+			t.Fatalf("Chinese summary changed: %q -> %q", raw, got)
+		}
+	}
+	if !strings.Contains(folderInsight, "文件夹") || strings.Contains(folderInsight, "Folders") {
+		t.Fatalf("folder summary = %q", folderInsight)
+	}
+
+	i18n.Set(i18n.English)
+	for _, raw := range []string{insight, headline, folderInsight} {
+		got := i18n.Text(raw)
+		if containsHan(got) {
+			t.Fatalf("English summary still has Chinese: %q -> %q", raw, got)
+		}
+	}
+	en := i18n.Text(insight)
+	for _, word := range []string{"Folders", "Images", "Videos", "Audio", "Installers", "Documents", "Other", "Within 30 days", "Within a year", "Over a year"} {
+		if !strings.Contains(en, word) {
+			t.Fatalf("missing %q in %q", word, en)
+		}
+	}
+	if got := i18n.Text(folderInsight); !strings.Contains(got, "Folders") {
+		t.Fatalf("folder summary = %q", got)
+	}
+	for _, kind := range []scan.AIKind{scan.AIWorkspace, scan.AIArtifact, scan.AISession, scan.AIModel, scan.AICache, scan.AILog, scan.AIRuntime, scan.AIOutput, ""} {
+		raw := "Codex · " + aiKindLabel(kind)
+		if got := i18n.Text(raw); containsHan(got) {
+			t.Fatalf("AI subtitle %q -> %q", raw, got)
+		}
+		i18n.Set(i18n.Chinese)
+		if got := i18n.Text(raw); got != raw {
+			t.Fatalf("Chinese AI subtitle changed: %q -> %q", raw, got)
+		}
+		i18n.Set(i18n.English)
+	}
+	for _, raw := range []string{"Playwright · 运行环境", "Playwright · 浏览器运行环境"} {
+		if got := i18n.Text(raw); containsHan(got) {
+			t.Fatalf("%q -> %q", raw, got)
+		}
+		i18n.Set(i18n.Chinese)
+		if got := i18n.Text(raw); got != raw {
+			t.Fatalf("Chinese %q -> %q", raw, got)
+		}
+		i18n.Set(i18n.English)
+	}
+}
+
+func containsHan(s string) bool {
+	for _, r := range s {
+		if unicode.Is(unicode.Han, r) {
+			return true
+		}
+	}
+	return false
 }
 
 func TestCleanupOutcomeGroupsSkipReasons(t *testing.T) {
