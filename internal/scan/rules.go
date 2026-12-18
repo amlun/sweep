@@ -33,7 +33,7 @@ type cleanupPolicy struct {
 func withRule(e Entry, p *cleanupPolicy) Entry {
 	if p != nil {
 		e.RuleID, e.RuleName, e.RuleVersion = p.scope.ID, p.scope.Name, p.version
-		e.Note = p.scope.Reason + "；请关闭相关应用后清理"
+		e.Note = p.scope.Reason + "；请先退出相关应用"
 		e.policy = p
 	}
 	return e
@@ -126,6 +126,9 @@ func scanRuleScopes(ctx context.Context, o Options, r *Result, tick func(int64),
 					if err := scanBrowserProfiles(ctx, scope, options, r, tick, func(e Entry) error {
 						e.Removable = false
 						e.Note = note
+						if e.info != nil && knownRunningHold(note) && !containsProtectedDescendant(e.Path, options.policy.protected) {
+							e.PolicyHold = note
+						}
 						return add(e)
 					}); err != nil {
 						return err
@@ -139,6 +142,7 @@ func scanRuleScopes(ctx context.Context, o Options, r *Result, tick func(int64),
 				}
 				entry := withRule(Entry{Path: scope.Root, Root: scope.Root, Name: info.Name(), Category: scope.Category, Directory: info.IsDir(), Size: info.Size()}, options.policy)
 				entry.Note = note
+				entry = withHoldSnapshot(ctx, scope.Root, scope.Root, entry, options.policy, tick)
 				if err := add(entry); err != nil {
 					return err
 				}
@@ -222,6 +226,7 @@ func scanRuleScopes(ctx context.Context, o Options, r *Result, tick func(int64),
 			} else if hold && !containsProtectedDescendant(path, options.ProtectedPaths) {
 				entry := withRule(Entry{Path: path, Root: scope.Root, Name: de.Name(), Category: scope.Category, Directory: de.IsDir()}, options.policy)
 				entry.Note = note
+				entry = withHoldSnapshot(ctx, scope.Root, path, entry, options.policy, tick)
 				return add(entry)
 			}
 			return deepCandidate(ctx, scope.Root, path, scope.Category, depth, options, r, tick, add)
@@ -301,12 +306,15 @@ func (p *cleanupPolicy) validate(ctx context.Context, e Entry, snap treeSnapshot
 			}
 			running, known, probeErr := probe(ctx, p.processes)
 			err = probeErr
-			if err == nil && (!known || running) {
-				err = errors.New("属主进程正在运行或无法确认，已保留")
+			label := strings.Join(p.processes, "、")
+			if err == nil && !known {
+				err = errors.New("无法确认 " + label + " 是否在运行，已保留")
+			} else if err == nil && running {
+				err = PolicyHold(label + " 正在运行，已保留")
 			}
 			c.owners[key] = err
 		}
-		if err != nil {
+		if err != nil && !acceptHold(e, err) {
 			return err
 		}
 	}
@@ -328,7 +336,7 @@ func (p *cleanupPolicy) validate(ctx context.Context, e Entry, snap treeSnapshot
 			}
 			if hold, note, err := holdBundle(ctx, c.bundles, name); err != nil {
 				return err
-			} else if hold {
+			} else if hold && !acceptHold(e, PolicyHold(note)) {
 				return errors.New(note)
 			}
 		}
@@ -342,10 +350,16 @@ func (p *cleanupPolicy) validate(ctx context.Context, e Entry, snap treeSnapshot
 			return errors.New("文件仍在使用或无法确认，已保留")
 		}
 	}
-	if IsProtected(e.Path, p.protected) {
+	if IsProtected(e.Path, p.protected) || e.Override && containsProtectedDescendant(e.Path, p.protected) {
 		return errors.New("条目已受保护")
 	}
-	if e.Root != p.scope.Root || e.RuleID != p.scope.ID || e.RuleVersion != p.version || !p.cutoff.IsZero() && snap.newest.After(p.cutoff) || p.exact != "" && e.Path != p.exact {
+	if e.Root != p.scope.Root || e.RuleID != p.scope.ID || e.RuleVersion != p.version || p.exact != "" && e.Path != p.exact {
+		return errors.New("条目不再符合清理规则，请重新扫描")
+	}
+	if !p.cutoff.IsZero() && snap.newest.After(p.cutoff) && !acceptHold(e, PolicyHold(retentionHoldText)) {
+		if strings.Contains(e.PolicyHold, retentionHoldText) {
+			return PolicyHold(retentionHoldText)
+		}
 		return errors.New("条目不再符合清理规则，请重新扫描")
 	}
 	if len(p.scope.Extensions) > 0 && (e.Directory || !p.scope.Installers && filepath.Dir(e.Path) != p.scope.Root || !slices.Contains(p.scope.Extensions, strings.ToLower(filepath.Ext(e.Path)))) {

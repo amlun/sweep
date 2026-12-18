@@ -193,7 +193,7 @@ func TestCleanupGroupingHandlesCustomCategoriesAndReadOnlyEntries(t *testing.T) 
 	d.filter()
 	d.prepareCleanup()
 	for _, group := range d.cleanup.groups {
-		d.selectCleanupGroup(group, true)
+		a.selectCleanupGroup(d, group, true)
 	}
 	d.prepareCleanup()
 	if d.selected[6] || d.count != 7 || d.bytes != 1_418_000_030 || d.cleanup.candidateBytes != d.bytes {

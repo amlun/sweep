@@ -17,6 +17,7 @@ type cleanupGroup struct {
 	indices              []int
 	bytes, selectedBytes int64
 	removable, selected  int
+	selectable           int
 }
 
 type cleanupRow struct {
@@ -34,7 +35,7 @@ type cleanupReview struct {
 	searchCollapsed map[string]bool
 	candidateBytes  int64
 	candidates      int
-	kept            int // listed only to explain why they stay, never selectable
+	kept            int // hard safety holds stay listed; policy holds can be confirmed
 	hiddenSelected  int
 }
 
@@ -86,6 +87,9 @@ func (d *pageData) prepareCleanup() {
 		if e.Removable {
 			group.removable++
 			group.bytes += e.Size
+		}
+		if e.Removable || e.PolicyKept() || e.ConfirmedHold() {
+			group.selectable++
 		}
 	}
 	order := []string{"应用缓存", "日志文件", "开发缓存", "构建产物", "安装包"}
@@ -151,13 +155,28 @@ func keptLabel(label string, kept int) string {
 	return label
 }
 
-func (d *pageData) selectCleanupGroup(group cleanupGroup, on bool) {
+func (a *app) selectCleanupGroup(d *pageData, group cleanupGroup, on bool) {
+	if !on {
+		for _, i := range group.indices {
+			d.selected[i] = false
+			if i < len(d.result.Entries) {
+				d.result.Entries[i].Override = false
+			}
+		}
+		d.recount()
+		return
+	}
+	var held []int
 	for _, i := range group.indices {
-		if d.result.Entries[i].Removable {
-			d.selected[i] = on
+		e := d.result.Entries[i]
+		if e.Removable {
+			d.selected[i] = true
+		} else if e.PolicyKept() {
+			held = append(held, i)
 		}
 	}
 	d.recount()
+	a.askRetention(d, held)
 }
 
 func (a *app) cleanupToolbar(c *native.Context, d *pageData) {
@@ -215,14 +234,14 @@ func (a *app) cleanupGroupHeader(c *native.Context, d *pageData, group cleanupGr
 	state := native.CheckOff
 	if group.selected > 0 {
 		state = native.CheckMixed
-		if group.selected == group.removable {
+		if group.selectable > 0 && group.selected == group.selectable {
 			state = native.CheckOn
 		}
 	}
 	open := d.cleanupOpen(group.category)
 	native.Row(c).Key("cleanup-group-"+group.category).FillWidth().MinHeight(70).Padding(8, 12).Gap(12).AlignItems(native.Center).BorderWidth(0, 0, 1, 0).BorderColor(p.border).Transition(colorTransition).Children(func() {
-		if native.CheckboxState(c.Key("group-select-"+group.category), &state, "").Label(i18n.Text("选择分类 " + group.category)).Disabled(a.busy || d.needsRescan() || group.removable == 0).Changed() {
-			d.selectCleanupGroup(group, state == native.CheckOn)
+		if native.CheckboxState(c.Key("group-select-"+group.category), &state, "").Label(i18n.Text("选择分类 " + group.category)).Disabled(a.busy || d.needsRescan() || a.retention != nil || group.selectable == 0).Changed() {
+			a.selectCleanupGroup(d, group, state == native.CheckOn)
 		}
 		symbol := "folder"
 		switch group.category {
@@ -295,8 +314,9 @@ func (a *app) cleanupGroupHeader(c *native.Context, d *pageData, group cleanupGr
 func (a *app) cleanupEntry(c *native.Context, d *pageData, i int) {
 	e, p := d.result.Entries[i], a.palette
 	native.Row(c).Key("cleanup-entry-"+e.Path).FillWidth().MinHeight(66).Padding(10, 12, 10, 28).Gap(12).AlignItems(native.Center).BorderWidth(0, 0, 1, 0).BorderColor(p.border).Transition(colorTransition).Children(func() {
-		if e.Removable {
-			if native.Checkbox(c.Key("select-"+e.Path), &d.selected[i], "").Label(i18n.Text("选择 " + e.Name)).Disabled(a.busy || d.needsRescan()).Changed() {
+		if e.Removable || e.PolicyKept() || e.ConfirmedHold() {
+			if native.Checkbox(c.Key("select-"+e.Path), &d.selected[i], "").Label(i18n.Text("选择 " + e.Name)).Disabled(a.busy || d.needsRescan() || a.retention != nil).Changed() {
+				a.notePolicySelection(d, i)
 				d.recount()
 			}
 		}
@@ -314,11 +334,13 @@ func (a *app) cleanupEntry(c *native.Context, d *pageData, i int) {
 		}
 		// Kept entries are not measured as trees; their reason replaces the size.
 		secondary, size := displayPath(e.Path, a.home), system.Bytes(e.Size)
-		if !e.Removable {
+		if !e.Removable && e.PolicyHold == "" {
 			size = "已保留"
 			if e.Note != "" {
 				secondary = e.Note
 			}
+		} else if e.PolicyHold != "" {
+			secondary = e.Note
 		}
 		native.Column(c).Grow(1).MinWidth(0).Gap(4).Children(func() {
 			native.Text(c, i18n.Text(e.Name)).FillWidth().FontSize(13).MaxLines(1).Tooltip(i18n.Text(detail))

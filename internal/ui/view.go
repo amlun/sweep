@@ -48,6 +48,7 @@ func (a *app) view(c *native.Context) {
 		})
 	})
 	a.confirmationView(c)
+	a.retentionView(c)
 }
 
 func (a *app) sidebar(c *native.Context) {

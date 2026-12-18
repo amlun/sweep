@@ -188,43 +188,56 @@ func (s *aiSessionScan) session(tool, toolRoot, root, projectRoot, path string) 
 		cutoff: s.o.Now.AddDate(0, 0, -max(90, s.o.CacheDays)), protected: append([]string(nil), s.o.ProtectedPaths...), process: s.o.Process, openFile: s.o.OpenFile}
 	e := Entry{Path: path, Root: root, Name: "会话 " + meta.ID, Category: "会话历史", Size: info.Size(), Modified: info.ModTime(), State: Complete,
 		AI: &AIInfo{Tool: tool, Project: project, Kind: AISession, IncludedIn: parent, SessionID: meta.ID,
-			Impact: "移入废纸篓后，该本地会话无法继续；可在 Finder 恢复文件", Evidence: "已验证会话元数据、会话标识和所属目录"}}
+			Impact: "移入废纸篓后无法继续该会话，可在 Finder 恢复", Evidence: "已验证会话元数据、会话标识和所属目录"}}
 	e.Allocated, e.AllocatedKnown = fileAllocation(info)
-	if tool == "Codex" {
-		e.Note = "会话可能关联 Codex 索引与其他 rollout，保留并由 Codex 管理"
+	if err := policy.safety(s.ctx); err != nil {
+		e.Note = err.Error()
 		return s.add(e)
 	}
-	hold := policy.evidence(s.ctx)
-	if hold == nil {
-		var ok bool
-		hold, ok = s.processes[tool]
-		if !ok {
-			hold = policy.owner(s.ctx)
-			s.processes[tool] = hold
+	if err := policy.busy(s.ctx, s.openFiles); err != nil {
+		e.Note = err.Error()
+		return s.add(e)
+	}
+	var reasons []string
+	if err := policy.policyHolds(s.ctx); err != nil {
+		if reason, ok := holdReason(err); ok {
+			reasons = append(reasons, reason)
+		} else {
+			e.Note = err.Error()
+			return s.add(e)
 		}
 	}
-	if hold == nil {
-		hold = policy.busy(s.ctx, s.openFiles)
+	ownerErr, ok := s.processes[tool]
+	if !ok {
+		ownerErr = policy.owner(s.ctx)
+		s.processes[tool] = ownerErr
 	}
-	if hold != nil {
-		e.Note = hold.Error()
-		return s.add(e)
+	if ownerErr != nil {
+		if reason, ok := holdReason(ownerErr); ok {
+			reasons = append(reasons, reason)
+		} else {
+			e.Note = ownerErr.Error()
+			return s.add(e)
+		}
 	}
 	// Use the ordinary deletion snapshot only after semantic ownership checks.
 	captured, err := Capture(s.ctx, root, path, e.Category)
-	if err != nil {
+	if err != nil || !unchanged(info, captured.info) {
 		e.Note = "会话在准备期间变化，已保留"
 		return s.add(e)
 	}
-	if !unchanged(info, captured.info) {
-		e.Note = "会话在准备期间变化，已保留"
-		return s.add(e)
-	}
-	captured.AI, captured.Note, captured.State = e.AI, "已超过会话保留期限 · 将移除本地历史", Complete
-	captured.Name = e.Name
+	captured.AI, captured.Name = e.AI, e.Name
 	captured.Allocated, captured.AllocatedKnown = e.Allocated, e.AllocatedKnown
 	captured.AI.Action = AIActionSession
 	captured.aiPolicy = policy
+	captured.State = Complete
+	if len(reasons) > 0 {
+		captured.Removable = false
+		captured.PolicyHold = strings.Join(reasons, "\n")
+		captured.Note = captured.PolicyHold
+		return s.add(captured)
+	}
+	captured.Note = "已超过会话保留期限 · 将移除本地历史"
 	return s.add(captured)
 }
 
@@ -232,40 +245,74 @@ func (p *aiSessionPolicy) validate(ctx context.Context, e Entry) error {
 	if e.Path != p.path || e.Root != p.root || e.AI == nil || e.AI.SessionID != p.meta.ID || e.AI.Action != AIActionSession {
 		return errors.New("会话归属已变化，请重新扫描")
 	}
-	if err := p.evidence(ctx); err != nil {
-		return err
-	}
-	if err := p.owner(ctx); err != nil {
-		return err
-	}
-	return p.busy(ctx, nil)
-}
-
-func (p *aiSessionPolicy) evidence(ctx context.Context) error {
-	if IsProtected(p.path, p.protected) {
-		return errors.New("会话已受保护")
-	}
-	meta, info, err := readAISession(ctx, p.tool, p.path)
-	if err != nil || meta.ID != p.meta.ID || meta.Project != p.meta.Project || meta.Digest != p.meta.Digest {
-		return errors.New("会话内容或归属已变化，请重新扫描")
-	}
-	if info.ModTime().After(p.cutoff) || meta.Updated.After(p.cutoff) {
-		return errors.New("会话仍在保留期限内，已保留")
-	}
-	if p.tool == "Claude Code" {
-		if !claudeSessionProjectMatches(p.projectRoot, meta.Project) {
-			return errors.New("会话项目目录编码尚未验证，已保留")
-		}
-		if err := p.claudeTodos(ctx); err != nil {
+	h := holdScan{entry: e}
+	for _, err := range []error{p.safety(ctx), p.policyHolds(ctx), p.owner(ctx), p.busy(ctx, nil)} {
+		if err := h.keep(err); err != nil {
 			return err
 		}
 	}
-	for _, path := range p.sidecars() {
-		if _, err := os.Lstat(path); !errors.Is(err, os.ErrNotExist) {
-			return errors.New("会话有关联快照、子代理或索引，保留并由原工具管理")
+	return h.err()
+}
+
+func (p *aiSessionPolicy) safety(ctx context.Context) error {
+	if IsProtected(p.path, p.protected) {
+		return errors.New("会话已受保护")
+	}
+	meta, _, err := readAISession(ctx, p.tool, p.path)
+	if err != nil || meta.ID != p.meta.ID || meta.Project != p.meta.Project || meta.Digest != p.meta.Digest {
+		return errors.New("会话内容或归属已变化，请重新扫描")
+	}
+	if p.tool == "Claude Code" && !claudeSessionProjectMatches(p.projectRoot, meta.Project) {
+		return errors.New("会话项目目录编码尚未验证，已保留")
+	}
+	if p.tool == "Claude Code" {
+		if err := p.claudeTodos(ctx); err != nil {
+			if _, ok := holdReason(err); !ok {
+				return err
+			}
 		}
 	}
 	return nil
+}
+
+func (p *aiSessionPolicy) policyHolds(ctx context.Context) error {
+	meta, info, err := readAISession(ctx, p.tool, p.path)
+	if err != nil || meta.ID != p.meta.ID || meta.Digest != p.meta.Digest {
+		return errors.New("会话内容或归属已变化，请重新扫描")
+	}
+	var reasons []string
+	if info.ModTime().After(p.cutoff) || meta.Updated.After(p.cutoff) {
+		reasons = append(reasons, "会话仍在保留期限内，已保留")
+	}
+	if p.tool == "Claude Code" {
+		if err := p.claudeTodos(ctx); err != nil {
+			if reason, ok := holdReason(err); ok {
+				reasons = append(reasons, reason)
+			} else {
+				return err
+			}
+		}
+	}
+	if p.tool == "Codex" {
+		if err := p.codexLinkage(ctx); err != nil {
+			if reason, ok := holdReason(err); ok {
+				reasons = append(reasons, reason)
+			} else {
+				return err
+			}
+		}
+	} else {
+		for _, path := range p.sidecars() {
+			if _, err := os.Lstat(path); !errors.Is(err, os.ErrNotExist) {
+				reasons = append(reasons, "会话有关联快照、子代理或索引，保留并由原工具管理")
+				break
+			}
+		}
+	}
+	if len(reasons) == 0 {
+		return nil
+	}
+	return PolicyHold(strings.Join(reasons, "\n"))
 }
 
 // The SDK uses ASCII alphanumerics and '-' for short project paths. Long
@@ -302,7 +349,7 @@ func (p *aiSessionPolicy) claudeTodos(ctx context.Context) error {
 		name := strings.ToLower(de.Name())
 		id := strings.ToLower(p.meta.ID)
 		if name == id+".json" || strings.HasPrefix(name, id+"-agent-") && strings.HasSuffix(name, ".json") {
-			return errors.New("会话有关联待办，保留并由 Claude Code 管理")
+			return PolicyHold("会话有关联待办，保留并由 Claude Code 管理")
 		}
 		return nil
 	})
@@ -331,15 +378,120 @@ func (p *aiSessionPolicy) owner(ctx context.Context) error {
 		probe = defaultProcess
 	}
 	names := []string{"claude", "Claude"}
-	if p.tool == "Gemini CLI" {
+	switch p.tool {
+	case "Gemini CLI":
 		names = []string{"gemini"}
+	case "Codex":
+		names = []string{"codex"}
 	}
 	running, known, err := probe(ctx, names)
 	if err != nil || !known {
 		return errors.New("无法确认会话工具运行状态，已保留")
 	}
 	if running {
-		return errors.New("会话工具正在运行，已保留")
+		return PolicyHold("会话工具正在运行，已保留")
+	}
+	return nil
+}
+
+// codexLinkage keeps a session read-only when a state database or session index
+// may still point at it. A fully read index that does not mention the id, with
+// no state database, is independent and can follow the normal session rules.
+func (p *aiSessionPolicy) codexLinkage(ctx context.Context) error {
+	const reason = "会话可能关联 Codex 索引与其他 rollout，保留并由 Codex 管理"
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	if securePath(p.toolRoot) != nil {
+		return PolicyHold(reason)
+	}
+	uncertain := false
+	index := ""
+	nodes := 0
+	stop := errors.New("codex linkage stop")
+	var walk func(string, int) error
+	walk = func(dir string, depth int) error {
+		if depth > 2 {
+			return nil
+		}
+		return eachDir(ctx, dir, func(de os.DirEntry) error {
+			nodes++
+			if nodes > 2000 {
+				uncertain = true
+				return stop
+			}
+			name := de.Name()
+			if depth == 0 && (name == "sessions" || name == "archived_sessions" || name == "shell_snapshots" || name == "tmp" || name == "log" || name == "worktrees" || name == "skills" || name == "plugins") {
+				return nil
+			}
+			if de.Type()&os.ModeSymlink != 0 {
+				uncertain = true
+				return stop
+			}
+			lower := strings.ToLower(name)
+			if strings.HasSuffix(lower, ".sqlite") || strings.HasSuffix(lower, ".sqlite3") || strings.HasSuffix(lower, ".db") {
+				uncertain = true
+				return stop
+			}
+			if depth == 0 && name == "session_index.jsonl" {
+				index = filepath.Join(dir, name)
+			}
+			if de.IsDir() {
+				return walk(filepath.Join(dir, name), depth+1)
+			}
+			return nil
+		})
+	}
+	if err := walk(p.toolRoot, 0); err != nil && !errors.Is(err, stop) && ctx.Err() == nil {
+		return PolicyHold(reason)
+	}
+	if ctx.Err() != nil {
+		return ctx.Err()
+	}
+	if uncertain {
+		return PolicyHold(reason)
+	}
+	if index == "" {
+		return nil
+	}
+	return codexIndexReferences(ctx, index, p.meta.ID, reason)
+}
+
+func codexIndexReferences(ctx context.Context, path, id, reason string) error {
+	if err := securePath(path); err != nil {
+		return PolicyHold(reason)
+	}
+	info, err := os.Lstat(path)
+	if err != nil || !info.Mode().IsRegular() || info.Size() > maxAISessionBytes {
+		return PolicyHold(reason)
+	}
+	f, err := os.Open(path)
+	if err != nil {
+		return PolicyHold(reason)
+	}
+	defer f.Close()
+	data, err := io.ReadAll(io.LimitReader(f, maxAISessionBytes+1))
+	if err != nil || len(data) > maxAISessionBytes {
+		return PolicyHold(reason)
+	}
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	for _, line := range bytes.Split(data, []byte("\n")) {
+		line = bytes.TrimSpace(line)
+		if len(line) == 0 {
+			continue
+		}
+		var row struct {
+			ID        string `json:"id"`
+			SessionID string `json:"sessionId"`
+		}
+		if err := json.Unmarshal(line, &row); err != nil {
+			return PolicyHold(reason)
+		}
+		if row.ID == id || row.SessionID == id {
+			return PolicyHold(reason)
+		}
 	}
 	return nil
 }

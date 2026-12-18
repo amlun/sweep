@@ -112,8 +112,8 @@ func TestPrepareExactRelatedFilesAndPersonalDefaults(t *testing.T) {
 		t.Fatalf("unexpected plan: %+v", plan)
 	}
 	for _, target := range plan.Groups[0].Targets {
-		if target.Selected == target.Personal {
-			t.Fatalf("incorrect default selection: %+v", target)
+		if !target.Selected {
+			t.Fatalf("attributed leftover was not selected: %+v", target)
 		}
 	}
 	if err := scan.Revalidate(context.Background(), plan.Groups[0].Application); err != nil {
@@ -221,9 +221,8 @@ func TestExecuteHonorsSelectionAndRevalidatesRelatedFiles(t *testing.T) {
 	}
 	writeFixture(t, cache, "changed after preview")
 	for i := range plan.Groups[0].Targets {
-		if filepath.Ext(plan.Groups[0].Targets[i].Entry.Path) == ".plist" {
-			plan.Groups[0].Targets[i].Selected = true
-		}
+		path := plan.Groups[0].Targets[i].Entry.Path
+		plan.Groups[0].Targets[i].Selected = i == 0 || strings.Contains(path, string(filepath.Separator)+"Caches"+string(filepath.Separator)) || filepath.Ext(path) == ".plist"
 	}
 	var moved []string
 	out := Execute(context.Background(), plan, func(path string) error { moved = append(moved, path); return nil }, func(string) (bool, error) { return false, nil })
@@ -364,7 +363,7 @@ func TestLoadIndexAndMetadataRejectNonRegularFIFO(t *testing.T) {
 	}
 }
 
-func TestNamedSupportFoldersRemainUnselected(t *testing.T) {
+func TestNamedSupportFoldersAreSelectedWithTheApp(t *testing.T) {
 	for _, app := range []struct{ id, folder string }{
 		{"com.microsoft.VSCode", "Code"}, {"com.microsoft.VSCodeInsiders", "Code - Insiders"},
 		{"com.todesktop.230313mzl4w4u92", "Cursor"},
@@ -398,11 +397,11 @@ func TestNamedSupportFoldersRemainUnselected(t *testing.T) {
 				t.Fatalf("expected only the app and its support folder: %+v", plan)
 			}
 			for _, target := range plan.Groups[0].Targets {
-				if target.Entry.Path == path && target.Personal && !target.Selected {
+				if target.Entry.Path == path && target.Personal && target.Selected {
 					return
 				}
 			}
-			t.Fatalf("missing unselected personal folder %s: %+v", path, plan)
+			t.Fatalf("missing selected support folder %s: %+v", path, plan)
 		})
 	}
 	for _, app := range []struct{ id, absent string }{

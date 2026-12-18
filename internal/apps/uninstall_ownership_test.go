@@ -49,7 +49,7 @@ func TestExternalOwnersAtReviewAndExecution(t *testing.T) {
 						if len(plan.Groups[0].Targets) != 1 {
 							t.Fatalf("other owner offered: %+v", plan)
 						}
-						if sameID && !strings.Contains(strings.Join(plan.Groups[0].Warnings, ""), "相同标识") {
+						if sameID && !strings.Contains(strings.Join(plan.Groups[0].Warnings, ""), "同标识") {
 							t.Fatal(plan)
 						}
 						return
@@ -58,9 +58,6 @@ func TestExternalOwnersAtReviewAndExecution(t *testing.T) {
 						t.Fatalf("missing review targets: %+v", plan)
 					}
 					for i := range plan.Groups[0].Targets {
-						if i > 0 && plan.Groups[0].Targets[i].Selected {
-							t.Fatal("optional association selected by default")
-						}
 						plan.Groups[0].Targets[i].Selected = true
 					}
 					visible = true
@@ -94,10 +91,9 @@ func TestHelperRecheckFailurePreservesExplicitSelection(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(plan.Groups[0].Targets) != 2 || plan.Groups[0].Targets[1].Selected {
+	if len(plan.Groups[0].Targets) != 2 || !plan.Groups[0].Targets[1].Selected {
 		t.Fatal(plan)
 	}
-	plan.Groups[0].Targets[1].Selected = true
 	uninstallApplicationSearch = func(context.Context) ([]string, error) { return nil, errors.New("index unavailable") }
 	out := Execute(context.Background(), plan, func(path string) error {
 		if path != app.Path {

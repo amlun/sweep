@@ -181,9 +181,11 @@ func (a *app) openSpace(path string) {
 		a.message = ""
 		return
 	}
-	// Missing details are an explicit action, never a hidden recursive scan.
+	// No retained snapshot or cache: analyze this directory instead of waiting
+	// for another click. Existing details above return without a new scan.
 	d.scanned, d.spaceDetailsMissing = true, true
-	a.message = "此目录未保留明细，可将其作为新的分析起点"
+	a.message = ""
+	a.start(page(scan.Space))
 }
 
 func (a *app) spaceShortcuts(c *native.Context) {

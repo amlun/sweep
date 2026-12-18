@@ -113,11 +113,11 @@ func prepareWithRules(ctx context.Context, home string, selected []scan.Entry, r
 		}
 		group := Group{Application: app, BundleID: m.ID, Targets: []Target{{Entry: app, Selected: true}}}
 		if metaErr != nil {
-			group.Warnings = append(group.Warnings, "无法读取应用标识，仅处理应用本体")
+			group.Warnings = append(group.Warnings, "读不到应用标识，只卸载本体")
 		} else if ownershipErr != nil {
-			group.Warnings = append(group.Warnings, "无法完整确认应用归属，保留关联文件："+ownershipErr.Error())
+			group.Warnings = append(group.Warnings, "无法确认唯一副本，关联文件保留："+ownershipErr.Error())
 		} else if len(owners[strings.ToLower(m.ID)]) != 1 || owners[strings.ToLower(m.ID)][0] != app.Path {
-			group.Warnings = append(group.Warnings, "发现相同标识的其他应用，保留关联文件")
+			group.Warnings = append(group.Warnings, "还有同标识应用，关联文件保留")
 		} else {
 			related, err := set.Uninstall(home, m.ID)
 			if err != nil {
@@ -126,9 +126,11 @@ func prepareWithRules(ctx context.Context, home string, selected []scan.Entry, r
 			agents := userLaunchAgents(ctx, home, m.ID, owners)
 			related = append(related, agents...)
 			related = append(related, userPersonalAssociations(ctx, home, m.ID, owners)...)
+			related = append(related, userBundleResiduals(ctx, home, m.ID, owners)...)
 			if len(agents) > 0 {
-				group.Warnings = append(group.Warnings, "用户启动项仅移入废纸篓，已加载的服务可能继续运行至退出登录或重启")
+				group.Warnings = append(group.Warnings, "启动项移入废纸篓后，需注销或重启才停止")
 			}
+			seen := map[string]struct{}{app.Path: {}}
 			for _, rule := range related {
 				if _, err := os.Lstat(rule.Path); errors.Is(err, os.ErrNotExist) {
 					continue
@@ -154,18 +156,25 @@ func prepareWithRules(ctx context.Context, home string, selected []scan.Entry, r
 				if userProtected {
 					target.Category += " · 已保护"
 				}
-				group.Targets = append(group.Targets, Target{Entry: target, Selected: !rule.Personal && !userProtected && (rule.ID != "uninstall.launch-agent" || strings.EqualFold(filepath.Base(rule.Path), m.ID+".plist")), Personal: rule.Personal, Protected: userProtected})
+				if _, dup := seen[target.Path]; dup {
+					continue
+				}
+				seen[target.Path] = struct{}{}
+				// Attributed leftovers are selected with the app. Protected paths stay off.
+				group.Targets = append(group.Targets, Target{Entry: target, Selected: !userProtected, Personal: rule.Personal, Protected: userProtected})
 			}
 		}
 		if cask := homebrewCask(ctx, app.Path); cask != "" {
-			group.Warnings = append(group.Warnings, "检测到 Homebrew cask："+cask+"；移入废纸篓不会更新 Homebrew 安装记录，请自行管理该 cask")
+			group.Warnings = append(group.Warnings, "Homebrew cask："+cask+"，不改安装记录")
 		}
-		// System-wide services require a vendor-specific workflow. Never remove
-		// them or execute an untrusted uninstaller automatically.
+		// System-wide services stay in place. Mention them; do not remove them.
 		for _, dir := range []string{"/Library/LaunchAgents", "/Library/LaunchDaemons"} {
 			if systemHelperExists(ctx, dir, m.ID) {
-				group.Warnings = append(group.Warnings, "检测到系统级启动配置，请同时使用厂商卸载器")
+				group.Warnings = append(group.Warnings, "还有系统级启动项，需厂商卸载器")
 			}
+		}
+		if privilegedHelperExists(ctx, m.ID) {
+			group.Warnings = append(group.Warnings, "还有系统级辅助工具，需厂商卸载器")
 		}
 		plan.Groups = append(plan.Groups, group)
 	}
@@ -346,6 +355,10 @@ func Execute(ctx context.Context, plan Plan, trash func(string) error, running f
 			}
 			if target.Entry.RuleID == "uninstall.launch-agent" && launchAgentHasOtherOwner(filepath.Base(target.Entry.Path), group.BundleID, owners) {
 				out.Failed = append(out.Failed, target.Entry.Path+"：启动项归属已变化，已保留")
+				continue
+			}
+			if target.Entry.RuleID == "uninstall.bundle-residual" && associationHasOtherOwner(residualStem(filepath.Base(target.Entry.Path)), group.BundleID, owners) {
+				out.Failed = append(out.Failed, target.Entry.Path+"：关联数据归属已变化，已保留")
 				continue
 			}
 			if err := ctx.Err(); err != nil {

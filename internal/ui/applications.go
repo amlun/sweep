@@ -231,12 +231,6 @@ func (a *app) uninstallView(c *native.Context) {
 				native.Text(c, displayPath(target.Entry.Path, a.home)).FillWidth().FontSize(11).TextColor(p.muted).MaxLines(1).TruncateMiddle().Tooltip(i18n.Text(detail))
 				if target.Protected {
 					native.Text(c, i18n.T("protected_kept_this_time")).FillWidth().FontSize(11).TextColor(p.muted)
-				} else if target.Personal {
-					label := "个人数据，默认保留"
-					if target.Selected {
-						label = "个人数据，已明确选择移除"
-					}
-					native.Text(c, i18n.Text(label)).FillWidth().FontSize(11).TextColor(p.muted)
 				} else if target.Entry.Note != "" {
 					native.Text(c, i18n.Text(target.Entry.Note)).FillWidth().FontSize(11).TextColor(p.muted).MaxLines(2).Tooltip(i18n.Text(detail))
 				}

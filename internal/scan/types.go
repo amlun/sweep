@@ -77,16 +77,20 @@ type Entry struct {
 	AllocatedKnown                   bool
 	Modified                         time.Time
 	Removable                        bool
-	Directory                        bool
-	State                            ScanState // populated by read-only space measurements
-	Keep                             *Entry    // retained original of a duplicate group
-	info                             os.FileInfo
-	fingerprint                      [32]byte
-	digest                           [32]byte
-	hashed                           bool
-	trash                            bool // only live Trash scans authorize permanent deletion
-	policy                           *cleanupPolicy
-	aiPolicy                         aiEntryPolicy
+	// PolicyHold is a conservative retention reason. The entry keeps a removal
+	// snapshot but stays unselected until the user sets Override.
+	PolicyHold  string
+	Override    bool
+	Directory   bool
+	State       ScanState // populated by read-only space measurements
+	Keep        *Entry    // retained original of a duplicate group
+	info        os.FileInfo
+	fingerprint [32]byte
+	digest      [32]byte
+	hashed      bool
+	trash       bool // only live Trash scans authorize permanent deletion
+	policy      *cleanupPolicy
+	aiPolicy    aiEntryPolicy
 }
 
 // ScanState distinguishes measured zero bytes from incomplete or missing data.
