@@ -13,7 +13,10 @@ import (
 
 func TestPolicyHoldAsksBeforeSelection(t *testing.T) {
 	a, d := cleanupFixture()
-	dir := t.TempDir()
+	dir, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
 	path := filepath.Join(dir, "kept.bin")
 	if err := os.WriteFile(path, []byte("old"), 0o600); err != nil {
 		t.Fatal(err)
