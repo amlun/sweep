@@ -43,8 +43,9 @@ func (a *app) resultList(c *native.Context, d *pageData) {
 		i := d.visible[row]
 		e := d.result.Entries[i]
 		native.Row(c).Key("result-row-"+e.Path).FillWidth().MinHeight(68).Padding(11, 14).Gap(12).AlignItems(native.Center).BorderWidth(0, 0, 1, 0).BorderColor(p.border).Transition(colorTransition).Children(func() {
-			if e.Removable {
-				if native.Checkbox(c.Key("select-"+e.Path), &d.selected[i], "").Label(i18n.Text("选择 " + e.Name)).Disabled(a.busy || d.needsRescan()).Changed() {
+			if e.Removable || e.PolicyKept() || e.ConfirmedHold() {
+				if native.Checkbox(c.Key("select-"+e.Path), &d.selected[i], "").Label(i18n.Text("选择 " + e.Name)).Disabled(a.busy || d.needsRescan() || a.retention != nil).Changed() {
+					a.notePolicySelection(d, i)
 					d.recount()
 				}
 			}
@@ -112,16 +113,24 @@ func (a *app) resultFooter(c *native.Context, d *pageData) {
 					a.protectSelected(d)
 				}
 			}
-			if native.Button(c, i18n.T("select_all")).Tooltip(i18n.T("select_current_filter_results")).FontSize(12).Disabled(a.busy || d.needsRescan() || d.selectable == 0).Clicked() {
+			if native.Button(c, i18n.T("select_all")).Tooltip(i18n.T("select_current_filter_results")).FontSize(12).Disabled(a.busy || d.needsRescan() || a.retention != nil || d.selectable == 0).Clicked() {
+				var held []int
 				for _, i := range d.visible {
-					if d.result.Entries[i].Removable {
+					e := d.result.Entries[i]
+					if e.Removable {
 						d.selected[i] = true
+					} else if e.PolicyKept() {
+						held = append(held, i)
 					}
 				}
 				d.recount()
+				a.askRetention(d, held)
 			}
 			if native.Button(c, i18n.T("clear_selection")).FontSize(11).Disabled(a.busy || d.count == 0).Clicked() {
 				clear(d.selected)
+				for i := range d.result.Entries {
+					d.result.Entries[i].Override = false
+				}
 				d.recount()
 			}
 		}

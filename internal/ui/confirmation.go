@@ -44,7 +44,7 @@ func uninstallConfirmation(plan apps.Plan) confirmationOptions {
 	}
 	return confirmationOptions{Items: uninstallOperationTargets(plan), GroupNames: names, MessageOptions: mygo.MessageOptions{
 		Title: "确认卸载", Message: fmt.Sprintf("卸载 %d 个应用及勾选的关联文件？", len(plan.Groups)),
-		Detail:  "请先退出这些应用。所有选中项将移入废纸篓，可在 Finder 中恢复。需要厂商卸载器的服务、驱动和共享数据不会自动移除。",
+		Detail:  "选中项移入废纸篓，可在 Finder 恢复。请先退出应用。",
 		Buttons: []string{"取消", "卸载"}, DefaultButton: 0, CancelButton: 0, DestructiveButtons: []int{1},
 	}}
 }

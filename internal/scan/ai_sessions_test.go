@@ -64,12 +64,6 @@ func TestAISessionsNormalWorkflowAndDeletion(t *testing.T) {
 		if e.AI.IncludedIn == "" || e.AI.Evidence == "" || strings.Contains(e.Name+e.AI.Project+e.Note, "SECRET") {
 			t.Fatalf("session labels exposed contents or lacked provenance: %+v", e)
 		}
-		if e.Path == codex {
-			if e.Removable || !strings.Contains(e.Note, "索引") {
-				t.Fatalf("Codex indexed rollout was offered for removal: %+v", e)
-			}
-			continue
-		}
 		if !e.Removable || e.AI.Action != AIActionSession || e.aiPolicy == nil {
 			t.Fatalf("idle standalone session was not manageable: %+v", e)
 		}
@@ -79,10 +73,114 @@ func TestAISessionsNormalWorkflowAndDeletion(t *testing.T) {
 			t.Fatalf("session could not be recycled: %+v", report)
 		}
 	}
-	for _, path := range []string{claude, gemini} {
+	for _, path := range []string{claude, gemini, codex} {
 		if _, err := os.Lstat(path); !os.IsNotExist(err) {
 			t.Fatalf("session source still present: %s err=%v", path, err)
 		}
+	}
+}
+
+func TestCodexLinkedSessionsNeedConfirmation(t *testing.T) {
+	for _, scenario := range []string{"index", "database", "changed"} {
+		t.Run(scenario, func(t *testing.T) {
+			home := testDir(t)
+			path := sessionFixture(t, home, "Codex", "codex-session")
+			switch scenario {
+			case "index", "changed":
+				writeFile(t, filepath.Join(home, ".codex/session_index.jsonl"), "{\"id\":\"codex-session\"}\n")
+			case "database":
+				writeFile(t, filepath.Join(home, ".codex/state.sqlite"), "sqlite")
+			}
+			rows := sessionRows(Run(context.Background(), sessionOptions(home), nil))
+			if len(rows) != 1 || rows[0].Removable || !rows[0].PolicyKept() || !strings.Contains(rows[0].PolicyHold, "索引") {
+				t.Fatalf("linked Codex session was not a policy hold: %+v", rows)
+			}
+			report := Recycle(context.Background(), rows, func(string) error { t.Fatal("unconfirmed session recycled"); return nil })
+			if report.Moved != 0 {
+				t.Fatalf("unconfirmed session moved: %+v", report)
+			}
+			if scenario == "changed" {
+				rows[0].Override = true
+				data, err := os.ReadFile(path)
+				if err != nil {
+					t.Fatal(err)
+				}
+				writeFile(t, path, strings.ReplaceAll(string(data), "project-a", "project-b"))
+				report = Recycle(context.Background(), rows, func(string) error { t.Fatal("changed session recycled"); return nil })
+				if report.Moved != 0 || len(report.Failed) != 1 {
+					t.Fatalf("changed session was not rejected: %+v", report)
+				}
+				if _, err := os.Lstat(path); err != nil {
+					t.Fatal(err)
+				}
+				return
+			}
+			rows[0].Override = true
+			trash := filepath.Join(testDir(t), filepath.Base(path))
+			report = Recycle(context.Background(), rows, func(candidate string) error { return os.Rename(candidate, trash) })
+			if report.Moved != 1 {
+				t.Fatalf("confirmed session was not recycled: %+v", report)
+			}
+			if _, err := os.Lstat(path); !os.IsNotExist(err) {
+				t.Fatalf("confirmed session still present: %v", err)
+			}
+		})
+	}
+}
+
+func TestCodexCacheSessionIndexNeedsConfirmation(t *testing.T) {
+	const id = "codex-session"
+	referenced := "{\"id\":\"" + id + "\"}\n"
+	other := "{\"id\":\"other-session\"}\n"
+	for _, scenario := range []struct {
+		name  string
+		root  string
+		cache string
+		hold  bool
+	}{
+		{name: "cache-only", cache: referenced, hold: true},
+		{name: "root-misses-cache-hits", root: other, cache: "{\"sessionId\":\"" + id + "\"}\n", hold: true},
+		{name: "cache-only-miss", cache: other, hold: false},
+		{name: "neither-references", root: other, cache: other, hold: false},
+		{name: "cache-unreadable", root: other, cache: "{not-json}\n", hold: true},
+		{name: "cache-too-large", root: other, cache: strings.Repeat("x", maxAISessionBytes+1), hold: true},
+	} {
+		t.Run(scenario.name, func(t *testing.T) {
+			home := testDir(t)
+			path := sessionFixture(t, home, "Codex", id)
+			if scenario.root != "" {
+				writeFile(t, filepath.Join(home, ".codex/session_index.jsonl"), scenario.root)
+			}
+			if scenario.cache != "" {
+				writeFile(t, filepath.Join(home, ".codex/cache/session_index.jsonl"), scenario.cache)
+			}
+			rows := sessionRows(Run(context.Background(), sessionOptions(home), nil))
+			if len(rows) != 1 {
+				t.Fatalf("session row: %+v", rows)
+			}
+			if !scenario.hold {
+				if !rows[0].Removable || rows[0].PolicyKept() {
+					t.Fatalf("unreferenced session stayed held: %+v", rows[0])
+				}
+				return
+			}
+			if rows[0].Removable || !rows[0].PolicyKept() || !strings.Contains(rows[0].PolicyHold, "索引") {
+				t.Fatalf("cache index did not hold the session: %+v", rows[0])
+			}
+			report := Recycle(context.Background(), rows, func(string) error { t.Fatal("unconfirmed session recycled"); return nil })
+			if report.Moved != 0 {
+				t.Fatalf("unconfirmed session moved: %+v", report)
+			}
+			if scenario.name != "cache-only" {
+				return
+			}
+			rows[0].Override = true
+			trash := filepath.Join(testDir(t), filepath.Base(path))
+			report = Recycle(context.Background(), rows, func(candidate string) error { return os.Rename(candidate, trash) })
+			if report.Moved != 1 {
+				t.Fatalf("confirmed cache-indexed session was not recycled: %+v", report)
+			}
+		})
 	}
 }
 

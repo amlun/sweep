@@ -182,6 +182,15 @@ func TestRunningApplicationCacheIsKept(t *testing.T) {
 	if report.Moved != 0 {
 		t.Fatal(report)
 	}
+	editor.Override = true
+	if !editor.ConfirmedHold() {
+		t.Fatal("known running cache was not a confirmed policy hold")
+	}
+	removed := false
+	report = Recycle(context.Background(), []Entry{*editor}, func(string) error { removed = true; return nil })
+	if !removed || report.Moved != 1 {
+		t.Fatalf("confirmed running cache was not recycled: %+v", report)
+	}
 	unknown := func(context.Context) (map[string]struct{}, bool, error) { return nil, false, nil }
 	r = Run(context.Background(), Options{Mode: Smart, Home: home, RunningBundles: unknown}, nil)
 	for _, e := range r.Entries {

@@ -81,22 +81,22 @@ func scanAIInventory(ctx context.Context, o Options, paths map[string]string, r 
 	ctx = withAIMeasureBudget(ctx)
 	cursorSupport := filepath.Join(o.Home, "Library/Application Support/Cursor")
 	targets := []aiInventoryTarget{
-		{"Codex", paths["codex"], "sessions", "会话记录", AISession, "包含会话历史，移除后无法继续这些本地会话", "Codex sessions 会话目录"},
-		{"Codex", paths["codex"], "archived_sessions", "已归档会话", AISession, "包含已归档的会话历史", "Codex archived_sessions 目录"},
-		{"Codex", paths["codex"], "log", "运行日志", AILog, "包含排查问题所需的运行日志", "Codex log 目录"},
-		{"Codex", paths["codex"], "tmp", "临时输出", AIOutput, "可能包含运行中任务的临时输出", "Codex tmp 目录"},
-		{"Claude Code", paths["claude"], "debug", "调试日志", AILog, "包含排查问题所需的调试日志", "Claude Code debug 目录"},
-		{"Claude Code", paths["claude"], "file-history", "文件历史快照", AIOutput, "包含代码文件的历史快照，可能用于恢复修改", "Claude Code file-history 目录"},
-		{"Cursor", cursorSupport, "Cache", "应用缓存", AICache, "清理后应用需要重新生成缓存", "Cursor Application Support/Cache 目录"},
-		{"Cursor", cursorSupport, "Code Cache", "代码缓存", AICache, "清理后应用需要重新生成代码缓存", "Cursor Application Support/Code Cache 目录"},
-		{"Cursor", cursorSupport, "CachedData", "运行缓存", AICache, "清理后应用需要重新生成运行缓存", "Cursor Application Support/CachedData 目录"},
-		{"Cursor", cursorSupport, "GPUCache", "图形缓存", AICache, "清理后应用需要重新生成图形缓存", "Cursor Application Support/GPUCache 目录"},
-		{"Cursor", cursorSupport, "CachedExtensionVSIXs", "扩展下载缓存", AICache, "清理后安装扩展可能需要重新下载", "Cursor Application Support/CachedExtensionVSIXs 目录"},
-		{"Cursor", cursorSupport, "logs", "运行日志", AILog, "包含排查问题所需的运行日志", "Cursor Application Support/logs 目录"},
-		{"Hugging Face", paths["huggingface"], "", "模型与数据缓存", AIModel, "模型版本可能共享数据块，需要按引用关系审阅", "Hugging Face Hub 缓存根目录"},
-		{"Ollama", paths["ollama"], "", "本地模型", AIModel, "包含已下载的模型，移除后可能需要重新下载", "Ollama models 根目录"},
-		{"LM Studio", paths["lmstudio"], "", "本地模型", AIModel, "包含已下载的模型，移除后可能需要重新下载", "LM Studio models 根目录"},
-		{"Playwright", paths["playwright"], "", "浏览器运行环境", AIRuntime, "项目可能依赖指定浏览器版本，移除后需要重新安装", "Playwright 浏览器安装目录"},
+		{"Codex", paths["codex"], "sessions", "会话记录", AISession, "移除后无法继续这些本地会话", "Codex sessions 会话目录"},
+		{"Codex", paths["codex"], "archived_sessions", "已归档会话", AISession, "已归档会话，移除后无法继续", "Codex archived_sessions 目录"},
+		{"Codex", paths["codex"], "log", "运行日志", AILog, "运行日志，不影响会话", "Codex log 目录"},
+		{"Codex", paths["codex"], "tmp", "临时输出", AIOutput, "任务临时输出。使用中的会留下。", "Codex tmp 目录"},
+		{"Claude Code", paths["claude"], "debug", "调试日志", AILog, "调试日志，不影响会话", "Claude Code debug 目录"},
+		{"Claude Code", paths["claude"], "file-history", "文件历史快照", AIOutput, "文件历史。移除后无法恢复这些修改。", "Claude Code file-history 目录"},
+		{"Cursor", cursorSupport, "Cache", "应用缓存", AICache, "清理后会重新生成", "Cursor Application Support/Cache 目录"},
+		{"Cursor", cursorSupport, "Code Cache", "代码缓存", AICache, "清理后会重新生成", "Cursor Application Support/Code Cache 目录"},
+		{"Cursor", cursorSupport, "CachedData", "运行缓存", AICache, "清理后会重新生成", "Cursor Application Support/CachedData 目录"},
+		{"Cursor", cursorSupport, "GPUCache", "图形缓存", AICache, "清理后会重新生成", "Cursor Application Support/GPUCache 目录"},
+		{"Cursor", cursorSupport, "CachedExtensionVSIXs", "扩展下载缓存", AICache, "扩展需重新下载", "Cursor Application Support/CachedExtensionVSIXs 目录"},
+		{"Cursor", cursorSupport, "logs", "运行日志", AILog, "运行日志，不影响会话", "Cursor Application Support/logs 目录"},
+		{"Hugging Face", paths["huggingface"], "", "模型与数据缓存", AIModel, "版本可能共享数据块，按引用审阅", "Hugging Face Hub 缓存根目录"},
+		{"Ollama", paths["ollama"], "", "本地模型", AIModel, "已下载的模型，移除后需重新下载", "Ollama models 根目录"},
+		{"LM Studio", paths["lmstudio"], "", "本地模型", AIModel, "已下载的模型，移除后需重新下载", "LM Studio models 根目录"},
+		{"Playwright", paths["playwright"], "", "浏览器运行环境", AIRuntime, "项目可能依赖这个浏览器版本，移除后需重新安装", "Playwright 浏览器安装目录"},
 	}
 	for _, target := range targets {
 		if err := ctx.Err(); err != nil {
@@ -155,7 +155,7 @@ func scanAIProjectData(ctx context.Context, o Options, tool, root, evidence stri
 			return nil
 		}
 		entry := Entry{Root: root, Path: filepath.Join(root, de.Name()), Name: de.Name(), Category: "会话历史",
-			AI: &AIInfo{Tool: tool, Project: de.Name(), Kind: AISession, Impact: "包含项目会话与工具输出，移除后可能无法恢复或继续任务", Evidence: evidence}}
+			AI: &AIInfo{Tool: tool, Project: de.Name(), Kind: AISession, Impact: "项目会话与工具输出，移除后无法继续", Evidence: evidence}}
 		return addAIInventoryEntry(ctx, entry, o, r, tick, add)
 	})
 	if err != nil && !errors.Is(err, errLimit) && !errors.Is(err, errAIMeasureBudget) && ctx.Err() == nil {

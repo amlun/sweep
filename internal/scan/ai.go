@@ -56,6 +56,9 @@ type AIAction string
 const (
 	AIActionSession AIAction = "session"
 	AIActionModel   AIAction = "model"
+	// AIActionCleanup is an individually reviewed log or task output.
+	// It is not included in rebuildable batch selection.
+	AIActionCleanup AIAction = "cleanup"
 )
 
 type aiEntryPolicy interface {
@@ -146,6 +149,12 @@ func scanAI(ctx context.Context, o Options, r *Result, tick func(int64), add fun
 		return err
 	}
 	if err := scanAISnapshots(ctx, o, paths, r, tick, add); err != nil {
+		if errors.Is(err, errAIMeasureBudget) {
+			return nil
+		}
+		return err
+	}
+	if err := scanAIAgentJunk(ctx, o, paths, r, tick, add); err != nil {
 		if errors.Is(err, errAIMeasureBudget) {
 			return nil
 		}

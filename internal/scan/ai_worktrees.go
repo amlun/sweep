@@ -447,7 +447,7 @@ func aiWorktreeStatus(ctx context.Context, identity *aiWorktreeIdentity) string 
 	} else {
 		parts = append(parts, "分支 "+aiWorktreeLabel(strings.TrimSpace(string(output))))
 	}
-	parts = append(parts, "未检查文件修改状态（避免执行仓库过滤器）")
+	parts = append(parts, "未检查文件修改状态，以免运行仓库过滤器")
 	if _, err := os.Lstat(filepath.Join(identity.gitDir, "locked")); err == nil {
 		parts = append(parts, "Git 已锁定")
 	} else if !errors.Is(err, os.ErrNotExist) {

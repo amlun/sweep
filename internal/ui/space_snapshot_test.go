@@ -287,19 +287,36 @@ func TestExplicitAnalysisKeepsPreviousRootUntilTheNewScanSucceeds(t *testing.T) 
 	}
 }
 
-func TestSpaceMissingDetailsRequireExplicitAnalysis(t *testing.T) {
+func TestSpaceMissingDetailsStartAnalysis(t *testing.T) {
 	a := newApp("/Users/demo")
 	a.page = page(scan.Space)
 	d := a.pages[a.page]
 	d.scanned = true
-	a.openSpace(filepath.Join(a.home, "missing"))
-	view := native.NewTester(a.view, 960, 680)
-	if a.busy || !view.HasText("未保留目录明细") || !view.HasText("分析此目录") {
-		t.Fatal("missing retained details trigger a hidden scan")
+	a.openSpace("/Users/elsewhere")
+	if a.busy || a.pages[a.page].scope != a.home {
+		t.Fatal("snapshot navigation escaped its root")
+	}
+	cached := filepath.Join(a.home, "kept")
+	a.spaceCache[cached] = spaceMeasurement{result: scan.Result{Entries: []scan.Entry{{Name: "cached-file", Path: filepath.Join(cached, "cached-file"), Size: 3}}}, at: time.Now()}
+	a.openSpace(cached)
+	if a.busy || !a.pages[a.page].cached || a.pages[a.page].spaceDetailsMissing || len(a.pages[a.page].result.Entries) != 1 {
+		t.Fatal("cached directory started another scan")
+	}
+	a.pages[a.page] = d
+	child := filepath.Join(a.home, "missing")
+	a.openSpace(child)
+	t.Cleanup(func() {
+		if a.cancel != nil {
+			a.cancel()
+		}
+	})
+	page := a.pages[a.page]
+	if !a.busy || page.scope != child || page.scopeRoot != a.home || !page.spaceDetailsMissing {
+		t.Fatalf("missing directory details did not start analysis: busy=%v scope=%s root=%s missing=%v", a.busy, page.scope, page.scopeRoot, page.spaceDetailsMissing)
 	}
 	a.openSpace("/Users/elsewhere")
-	if a.pages[a.page].scope != filepath.Join(a.home, "missing") {
-		t.Fatal("snapshot navigation escaped its root")
+	if a.pages[a.page].scope != child {
+		t.Fatal("analysis navigation escaped its root")
 	}
 }
 

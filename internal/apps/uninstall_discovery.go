@@ -31,7 +31,7 @@ func userLaunchAgents(ctx context.Context, home, id string, owners map[string][]
 		if err != nil || !fi.Mode().IsRegular() {
 			continue
 		}
-		out = append(out, rules.Related{ID: "uninstall.launch-agent", Name: "用户启动项", Category: "启动项", Reason: "按完整 Bundle ID 或点分隔的辅助项名称匹配；移入废纸篓不会卸载正在运行的服务", Root: root, Path: path})
+		out = append(out, rules.Related{ID: "uninstall.launch-agent", Name: "用户启动项", Category: "启动项", Reason: "对应该应用的启动项", Root: root, Path: path})
 	}
 	return out
 }
@@ -64,7 +64,7 @@ func userPersonalAssociations(ctx context.Context, home, id string, owners map[s
 			if err != nil || fi.Mode()&os.ModeSymlink != 0 || (byHost && !fi.Mode().IsRegular()) || (!byHost && !fi.IsDir()) {
 				continue
 			}
-			out = append(out, rules.Related{ID: "uninstall.derived-personal", Name: "应用关联数据", Category: "关联数据 · 可能含个人数据", Reason: "按完整 Bundle ID 的点分隔后缀匹配，可能包含个人配置和文档", Root: root, Path: path, Personal: true})
+			out = append(out, rules.Related{ID: "uninstall.derived-personal", Name: "应用关联数据", Category: "关联数据", Reason: "对应该应用的数据", Root: root, Path: path, Personal: true})
 		}
 	}
 	return out
@@ -75,6 +75,101 @@ func associationHasOtherOwner(stem, id string, owners map[string][]string) bool 
 	for other := range owners {
 		other = strings.ToLower(other)
 		if other != id && len(other) > len(id) && (stem == other || strings.HasPrefix(stem, other+".")) {
+			return true
+		}
+	}
+	return false
+}
+
+// User-library leftovers named by the bundle identifier. Paths are fixed
+// locations; names are matched exactly, never by the app's display name.
+func userBundleResiduals(ctx context.Context, home, id string, owners map[string][]string) []rules.Related {
+	if !bundleResidualID(id) {
+		return nil
+	}
+	type item struct {
+		rel, category string
+		personal      bool
+	}
+	items := []item{
+		{"Caches/" + id + ".ShipIt", "更新缓存", false},
+		{"Caches/com.apple.nsurlsessiond/Downloads/" + id, "下载缓存", false},
+		{"Caches/com.crashlytics.data/" + id, "崩溃报告", false},
+		{"Caches/com.plausiblelabs.crashreporter.data/" + id, "崩溃报告", false},
+		{"Application Support/com.bugsnag.Bugsnag/" + id, "崩溃报告", false},
+		{"Application Support/CrashReporter/" + id, "崩溃报告", false},
+		{"Autosave Information/" + id, "自动保存", true},
+		{"SyncedPreferences/" + id + ".plist", "同步偏好", true},
+		{"Input Methods/" + id + ".app", "输入法", false},
+		{"Internet Plug-Ins/" + id + ".plugin", "浏览器插件", false},
+		{"PreferencePanes/" + id + ".prefPane", "偏好设置面板", false},
+		{"QuickLook/" + id + ".qlgenerator", "快速查看", false},
+		{"Services/" + id + ".workflow", "服务", false},
+		{"Spotlight/" + id + ".mdimporter", "聚焦插件", false},
+		{"Screen Savers/" + id + ".saver", "屏幕保护", false},
+		{"Frameworks/" + id + ".framework", "框架", false},
+		{"ColorPickers/" + id + ".colorPicker", "取色器", false},
+		{"Contextual Menu Items/" + id + ".plugin", "右键菜单", false},
+		{"Mail/Bundles/" + id + ".mailbundle", "邮件插件", false},
+		{"Audio/Plug-Ins/Components/" + id + ".component", "音频插件", false},
+		{"Audio/Plug-Ins/VST/" + id + ".vst", "音频插件", false},
+		{"Audio/Plug-Ins/VST3/" + id + ".vst3", "音频插件", false},
+		{"Audio/Plug-Ins/Digidesign/" + id + ".dpm", "音频插件", false},
+	}
+	var out []rules.Related
+	for _, item := range items {
+		if ctx.Err() != nil {
+			break
+		}
+		if associationHasOtherOwner(residualStem(filepath.Base(item.rel)), id, owners) {
+			continue
+		}
+		path := filepath.Join(home, "Library", item.rel)
+		fi, err := os.Lstat(path)
+		if err != nil || fi.Mode()&os.ModeSymlink != 0 || (!fi.IsDir() && !fi.Mode().IsRegular()) {
+			continue
+		}
+		out = append(out, rules.Related{ID: "uninstall.bundle-residual", Name: item.category, Category: item.category, Reason: "按 Bundle ID 匹配", Root: filepath.Dir(path), Path: path, Personal: item.personal})
+	}
+	return out
+}
+
+func bundleResidualID(id string) bool {
+	if len(id) < 3 || len(id) > 240 || !strings.Contains(id, ".") || strings.Contains(id, "..") {
+		return false
+	}
+	for _, r := range id {
+		if !(r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || r >= '0' && r <= '9' || r == '.' || r == '-' || r == '_') {
+			return false
+		}
+	}
+	return true
+}
+
+func residualStem(name string) string {
+	lower := strings.ToLower(name)
+	for _, ext := range []string{".binarycookies", ".savedstate", ".qlgenerator", ".mailbundle", ".colorpicker", ".prefpane", ".component", ".framework", ".workflow", ".mdimporter", ".plugin", ".plist", ".vst3", ".app", ".saver", ".vst", ".dpm"} {
+		if strings.HasSuffix(lower, ext) && len(name) > len(ext) {
+			return name[:len(name)-len(ext)]
+		}
+	}
+	return name
+}
+
+func privilegedHelperExists(ctx context.Context, id string) bool {
+	if !bundleResidualID(id) {
+		return false
+	}
+	root := "/Library/PrivilegedHelperTools"
+	for _, name := range boundedNames(root, 2000) {
+		if ctx.Err() != nil {
+			return false
+		}
+		stem := residualStem(name)
+		if !strings.EqualFold(stem, id) && !strings.HasPrefix(strings.ToLower(stem), strings.ToLower(id)+".") {
+			continue
+		}
+		if fi, err := os.Lstat(filepath.Join(root, name)); err == nil && fi.Mode().IsRegular() && fi.Mode()&os.ModeSymlink == 0 {
 			return true
 		}
 	}

@@ -54,12 +54,27 @@ func TestAIScannedSessionCanBeReviewedSelectedAndRecycled(t *testing.T) {
 	if err := v.Click("可清理"); err != nil {
 		t.Fatal(err)
 	}
-	if len(d.visible) != 1 || d.count != 0 || d.ai.recycleCount != 1 {
+	if len(d.visible) != 2 || d.count != 0 || d.ai.recycleCount != 2 {
 		t.Fatalf("scanned candidates were hidden or preselected: visible=%v count=%d candidates=%d", d.visible, d.count, d.ai.recycleCount)
 	}
-	i := d.visible[0]
-	if d.result.Entries[i].AI.SessionID != "old-session" {
-		t.Fatal("recent session was offered for cleanup")
+	i := -1
+	for _, index := range d.visible {
+		e := d.result.Entries[index]
+		if e.AI == nil {
+			continue
+		}
+		if e.AI.SessionID == "old-session" {
+			i = index
+			if !e.Removable {
+				t.Fatal("old session was not directly removable")
+			}
+		}
+		if e.AI.SessionID == "recent-session" && !e.PolicyKept() {
+			t.Fatal("recent session was not kept for confirmation")
+		}
+	}
+	if i < 0 {
+		t.Fatal("old session was not offered")
 	}
 	parent := d.result.Entries[d.ai.listEntries[0]]
 	if err := v.Click("打开 " + parent.Name); err != nil {

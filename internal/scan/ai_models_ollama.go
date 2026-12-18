@@ -52,7 +52,7 @@ func (s *aiModelScan) ollama(root string) error {
 			e := Entry{Root: root, Path: path, Name: model, Category: "本地模型", Size: info.Size(), Modified: info.ModTime(), State: Complete,
 				AI: &AIInfo{Tool: "Ollama", Project: filepath.ToSlash(filepath.Dir(relative)), ModelID: model, Kind: AIModel, IncludedIn: root,
 					References: &AIModelReferences{Shared: true},
-					Impact:     "模型数据块可能由多个版本共享，请在 Ollama 中管理模型", Evidence: "Ollama manifest 模型名称与 config/layer 引用"}}
+					Impact:     "数据块可能被多个版本共享，请在 Ollama 中管理", Evidence: "Ollama manifest 模型名称与 config/layer 引用"}}
 			e.Allocated, e.AllocatedKnown = fileAllocation(info)
 			if s.parsed > maxAIModelParseBytes-(1<<20) {
 				e.Note = "模型清单解析已达字节上限"
@@ -142,9 +142,9 @@ func (s *aiModelScan) ollama(root string) error {
 			slices.Sort(e.AI.References.Names)
 			e.AI.Evidence = fmt.Sprintf("已解析 %d 个唯一 config/layer 引用，已确认引用数据 %d 字节；条目容量仅为 manifest 文件", referencedLayers, referenced)
 			if !e.AI.References.Complete {
-				e.Note = "引用图不完整或含新格式 manifest，保留并由 Ollama 管理"
+				e.Note = "引用图不完整或含新格式 manifest，由 Ollama 管理"
 			} else {
-				e.Note = "共享数据块保留，请在 Ollama 中管理模型"
+				e.Note = "共享数据块留下，请在 Ollama 中管理"
 			}
 			if s.ctx.Err() != nil {
 				return false, s.ctx.Err()

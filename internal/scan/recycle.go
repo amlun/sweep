@@ -88,7 +88,7 @@ func newRecycleChecks() *recycleChecks {
 }
 
 func validate(ctx context.Context, e Entry, c *recycleChecks) error {
-	if !e.Removable || !within(e.Root, e.Path) {
+	if !removalAuthorized(e) || !within(e.Root, e.Path) {
 		return errors.New("not an approved candidate")
 	}
 	if err := securePath(e.Path); err != nil {
@@ -109,12 +109,12 @@ func validate(ctx context.Context, e Entry, c *recycleChecks) error {
 		return errors.New("内容已变化，请重新扫描")
 	}
 	if e.aiPolicy != nil {
-		if err := e.aiPolicy.validate(ctx, e); err != nil {
+		if err := e.aiPolicy.validate(ctx, e); err != nil && !acceptHold(e, err) {
 			return err
 		}
 	}
 	if e.policy != nil {
-		if err := e.policy.validate(ctx, e, snap, c); err != nil {
+		if err := e.policy.validate(ctx, e, snap, c); err != nil && !acceptHold(e, err) {
 			return err
 		}
 	} else if e.RuleID != "" {

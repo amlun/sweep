@@ -181,7 +181,7 @@ func TestSoftwareStatusLanguages(t *testing.T) {
 func TestRecycleConfirmationLanguages(t *testing.T) {
 	previous := i18n.Current()
 	t.Cleanup(func() { i18n.Set(previous) })
-	entries := []scan.Entry{{Path: "/model.gguf", Size: 2048, AI: &scan.AIInfo{Tool: "LM Studio", Action: scan.AIActionModel, Impact: "移除该 GGUF 模型文件；再次使用需要重新下载或导入"}}}
+	entries := []scan.Entry{{Path: "/model.gguf", Size: 2048, AI: &scan.AIInfo{Tool: "LM Studio", Action: scan.AIActionModel, Impact: "移除该 GGUF 模型文件。再次使用需要重新下载或导入。"}}}
 	for _, lang := range []i18n.Lang{i18n.English, i18n.Chinese} {
 		i18n.Set(lang)
 		got := recycleConfirmation(entries)

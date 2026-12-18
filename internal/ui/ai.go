@@ -74,12 +74,13 @@ func aiKindLabel(kind scan.AIKind) string {
 }
 
 func aiCanRecycle(e scan.Entry) bool {
-	if !e.Removable || e.AI == nil {
+	if e.AI == nil || (!e.Removable && !e.PolicyKept() && !e.ConfirmedHold()) {
 		return false
 	}
 	return e.AI.Kind == scan.AIArtifact ||
 		e.AI.Kind == scan.AISession && e.AI.Action == scan.AIActionSession ||
-		e.AI.Kind == scan.AIModel && e.AI.Action == scan.AIActionModel
+		e.AI.Kind == scan.AIModel && e.AI.Action == scan.AIActionModel ||
+		e.AI.Action == scan.AIActionCleanup && (e.AI.Kind == scan.AILog || e.AI.Kind == scan.AIOutput)
 }
 
 func aiRebuildable(e scan.Entry) bool {
@@ -88,10 +89,17 @@ func aiRebuildable(e scan.Entry) bool {
 
 func aiSelectionLabel(e scan.Entry) string {
 	label := "选择产物 "
-	if e.AI != nil && e.AI.Kind == scan.AISession {
-		label = "选择会话 "
-	} else if e.AI != nil && e.AI.Kind == scan.AIModel {
-		label = "选择模型 "
+	if e.AI != nil {
+		switch e.AI.Kind {
+		case scan.AISession:
+			label = "选择会话 "
+		case scan.AIModel:
+			label = "选择模型 "
+		case scan.AILog:
+			label = "选择日志 "
+		case scan.AIOutput:
+			label = "选择临时数据 "
+		}
 	}
 	return label + e.Name
 }
@@ -310,7 +318,7 @@ func (a *app) aiView(c *native.Context) {
 			a.scanActivity(c)
 			return
 		}
-		a.emptyState(c, "整理 AI 工具与项目空间", "盘点工作目录与运行环境，分别审阅可重建产物、旧会话与本地模型")
+		a.emptyState(c, "整理 AI 工具与项目空间", "查看工作目录和运行环境，审阅可重建产物、旧会话和本地模型")
 		a.workflowNotice(c, d)
 		return
 	}
@@ -504,7 +512,8 @@ func (a *app) aiCheckbox(c *native.Context, d *pageData, index int) bool {
 		native.Box(c).Width(16).Shrink(0)
 		return false
 	}
-	if native.Checkbox(c.Key("ai-select-"+aiEntryKey(e)), &d.selected[index], "").Label(i18n.Text(aiSelectionLabel(e))).Disabled(a.busy || d.needsRescan() || a.configProblem != "").Changed() {
+	if native.Checkbox(c.Key("ai-select-"+aiEntryKey(e)), &d.selected[index], "").Label(i18n.Text(aiSelectionLabel(e))).Disabled(a.busy || d.needsRescan() || a.configProblem != "" || a.retention != nil).Changed() {
+		a.notePolicySelection(d, index)
 		d.recount()
 		if d.ai.folderPath != "" {
 			d.ai.restoreFocus = true
@@ -634,7 +643,7 @@ func (a *app) aiEntryInfo(c *native.Context, e scan.Entry) {
 			if refs.Shared {
 				a.aiDetailField(c, "共享数据", "共享数据保留；引用大小已计入上级，不计入可回收容量")
 			}
-			a.aiDetailField(c, "使用情况", "仅核对本地工具引用，外部项目使用情况未检查")
+			a.aiDetailField(c, "使用情况", "只核对了本地工具引用，未检查外部项目")
 		}
 		if !e.Modified.IsZero() {
 			a.aiDetailField(c, "最后修改", e.Modified.Local().Format("2006-01-02 15:04"))
@@ -833,6 +842,9 @@ func (a *app) aiFooter(c *native.Context, d *pageData) {
 		if native.Button(c, i18n.T("clear_selection")).FontSize(11).Tooltip(i18n.T("clear_selection_in_the_current_list_keep_selections_in_other_fol")).Disabled(a.busy || d.count == d.ai.scopeHiddenSelected).Clicked() {
 			for _, i := range d.aiScope() {
 				d.selected[i] = false
+				if i < len(d.result.Entries) {
+					d.result.Entries[i].Override = false
+				}
 			}
 			d.recount()
 		}

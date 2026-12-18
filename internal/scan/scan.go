@@ -182,6 +182,7 @@ func scanChildren(ctx context.Context, root, category string, readOnly bool, o O
 		} else if hold {
 			entry := withRule(Entry{Path: path, Root: root, Name: de.Name(), Category: category, Directory: de.IsDir()}, o.policy)
 			entry.Note = note
+			entry = withHoldSnapshot(ctx, root, path, entry, o.policy, tick)
 			return add(entry)
 		}
 		fi, err := os.Lstat(path)
@@ -217,7 +218,7 @@ func scanChildren(ctx context.Context, root, category string, readOnly bool, o O
 		}
 		e := Entry{Path: path, Root: root, Name: de.Name(), Category: category, Size: snap.size, Modified: fi.ModTime(), Removable: !readOnly, Directory: fi.IsDir(), info: fi, fingerprint: snap.fingerprint}
 		if o.Mode == Smart {
-			e.Note = "近期无修改 · 请关闭相关应用后清理"
+			e.Note = "近期无修改 · 请先退出相关应用"
 		}
 		return add(withRule(e, o.policy))
 	})

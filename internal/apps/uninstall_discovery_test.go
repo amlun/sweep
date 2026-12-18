@@ -54,8 +54,7 @@ func TestPrepareUserAssociationsHaveExactOwnershipAndDefaults(t *testing.T) {
 		if found != want {
 			t.Fatalf("%s: found=%v want=%v", relative, found, want)
 		}
-		wantSelected := !personal && relative == "LaunchAgents/"+app.BundleID+".plist"
-		if found && (target.Personal != personal || target.Selected != wantSelected) {
+		if found && (target.Personal != personal || !target.Selected) {
 			t.Fatalf("incorrect defaults: %+v", target)
 		}
 	}
@@ -271,7 +270,7 @@ func TestByHostAndLibraryCookiesArePersonalFiles(t *testing.T) {
 	}
 	for path, want := range paths {
 		target, ok := found[filepath.Join(home, "Library", path)]
-		if ok != want || ok && (!target.Personal || target.Selected) {
+		if ok != want || ok && (!target.Personal || !target.Selected) {
 			t.Fatalf("%s: %+v %v", path, target, ok)
 		}
 	}
@@ -312,6 +311,54 @@ func TestDerivedPersonalAssociationsExcludeOtherOwnersAtReviewAndExecution(t *te
 		if out.Moved != 1 || len(out.Failed) != 3 {
 			t.Fatal(out)
 		}
+	}
+}
+
+func TestBundleResidualsUseIdentifierNotDisplayName(t *testing.T) {
+	home, root, app := fixture(t)
+	id := app.BundleID
+	want := []string{
+		"Caches/" + id + ".ShipIt",
+		"Caches/com.crashlytics.data/" + id + "/report",
+		"Autosave Information/" + id + "/note",
+		"Input Methods/" + id + ".app/Contents/Info.plist",
+		"SyncedPreferences/" + id + ".plist",
+	}
+	for _, rel := range want {
+		writeFixture(t, filepath.Join(home, "Library", rel), "left")
+	}
+	writeFixture(t, filepath.Join(home, "Library/Caches/Editor/data"), "name")
+	if err := os.MkdirAll(filepath.Join(home, "Library/QuickLook"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink("elsewhere", filepath.Join(home, "Library/QuickLook", id+".qlgenerator")); err != nil {
+		t.Fatal(err)
+	}
+	plan, err := prepare(context.Background(), home, []scan.Entry{app}, []string{root})
+	if err != nil {
+		t.Fatal(err)
+	}
+	found := map[string]Target{}
+	for _, target := range plan.Groups[0].Targets[1:] {
+		found[target.Entry.Path] = target
+	}
+	for _, rel := range []string{
+		"Caches/" + id + ".ShipIt",
+		"Caches/com.crashlytics.data/" + id,
+		"Autosave Information/" + id,
+		"Input Methods/" + id + ".app",
+		"SyncedPreferences/" + id + ".plist",
+	} {
+		target, ok := found[filepath.Join(home, "Library", rel)]
+		if !ok || !target.Selected || target.Entry.RuleID != "uninstall.bundle-residual" {
+			t.Fatalf("missing residual %s: %+v", rel, target)
+		}
+	}
+	if _, ok := found[filepath.Join(home, "Library/Caches/Editor")]; ok {
+		t.Fatal("display-name cache was attributed")
+	}
+	if _, ok := found[filepath.Join(home, "Library/QuickLook", id+".qlgenerator")]; ok {
+		t.Fatal("symlink residual was attributed")
 	}
 }
 

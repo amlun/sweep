@@ -51,7 +51,7 @@ func (a *app) pruneProtectedEntries() {
 }
 
 func (a *app) protectionSettings(c *native.Context) {
-	a.preferenceSectionHeader(c, "protection", "保护清单", "保护路径及其子项会被保留，也会阻止上级目录整体回收")
+	a.preferenceSectionHeader(c, "protection", "保护清单", "保护路径及其子项会留下，所在上级目录也不会整项回收")
 	p := a.palette
 	if len(a.config.ProtectedPaths) == 0 {
 		a.settingsGroup(c, native.Row(c).Height(56).Gap(10).AlignItems(native.Center), func() {

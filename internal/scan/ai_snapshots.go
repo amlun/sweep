@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"strings"
 	"sync"
 	"time"
 )
@@ -66,9 +67,12 @@ func scanAISnapshots(ctx context.Context, o Options, paths map[string]string, r 
 			e := Entry{Path: p.path, Root: root, Name: de.Name(), Category: "Agent 临时数据", Size: info.Size(), Modified: info.ModTime(), State: Complete,
 				AI: &AIInfo{Tool: p.tool, Kind: AIArtifact, Evidence: "已验证 " + p.tool + " shell snapshot 文件名与文件头", Impact: "下次运行命令时由 " + p.tool + " 重新生成"}}
 			e.Allocated, e.AllocatedKnown = fileAllocation(info)
-			if err := p.check(ctx, info, owner, files); err != nil {
-				e.Note = err.Error()
-				return add(e)
+			hold := p.check(ctx, info, owner, files)
+			if hold != nil {
+				if _, ok := holdReason(hold); !ok {
+					e.Note = hold.Error()
+					return add(e)
+				}
 			}
 			captured, err := Capture(ctx, root, p.path, e.Category)
 			if err != nil || !unchanged(info, captured.info) || hasMultipleLinks(captured.info) {
@@ -77,6 +81,12 @@ func scanAISnapshots(ctx context.Context, o Options, paths map[string]string, r 
 			}
 			captured.AI, captured.aiPolicy, captured.State = e.AI, &p, Complete
 			captured.Allocated, captured.AllocatedKnown = e.Allocated, e.AllocatedKnown
+			if hold != nil {
+				reason, _ := holdReason(hold)
+				captured.Removable = false
+				captured.PolicyHold = reason
+				captured.Note = reason
+			}
 			return add(captured)
 		})
 		if err != nil {
@@ -117,11 +127,11 @@ func (p *aiSnapshotPolicy) readHeader() (os.FileInfo, error) {
 
 func (p *aiSnapshotPolicy) owner(ctx context.Context) error {
 	hold, note, err := processHold(ctx, Options{Process: p.process}, p.owners)
-	if err != nil {
+	if err != nil || hold && strings.Contains(note, "无法确认") {
 		return errors.New("无法确认工具运行状态，已保留")
 	}
 	if hold {
-		return errors.New(note)
+		return PolicyHold(note)
 	}
 	return nil
 }
@@ -132,16 +142,25 @@ func (p *aiSnapshotPolicy) check(ctx context.Context, info os.FileInfo, owner fu
 		return errors.New("命令行快照已受保护")
 	case hasMultipleLinks(info) || identity(info) == "":
 		return errors.New("无法确认命令行快照为独立文件，已保留")
-	case !info.ModTime().Before(p.cutoff):
-		return errors.New("命令行快照仍在保留期限内，已保留")
+	}
+	var reasons []string
+	if !info.ModTime().Before(p.cutoff) {
+		reasons = append(reasons, "命令行快照仍在保留期限内，已保留")
 	}
 	if err := owner(); err != nil {
-		return err
+		if reason, ok := holdReason(err); ok {
+			reasons = append(reasons, reason)
+		} else {
+			return err
+		}
 	}
 	if busy, err := fileBusy(ctx, &cleanupPolicy{openFile: p.openFile}, files, p.path); err != nil || busy {
 		return errors.New("命令行快照正在使用或占用状态未知，已保留")
 	}
-	return nil
+	if len(reasons) == 0 {
+		return nil
+	}
+	return PolicyHold(strings.Join(reasons, "\n"))
 }
 
 func (p *aiSnapshotPolicy) validate(ctx context.Context, e Entry) error {
@@ -152,7 +171,8 @@ func (p *aiSnapshotPolicy) validate(ctx context.Context, e Entry) error {
 	if err != nil || !unchanged(e.info, info) {
 		return errors.New("命令行快照已变化，请重新扫描")
 	}
-	if err := p.check(ctx, info, func() error { return p.owner(ctx) }, nil); err != nil {
+	h := holdScan{entry: e}
+	if err := h.keep(p.check(ctx, info, func() error { return p.owner(ctx) }, nil)); err != nil {
 		return err
 	}
 	// The process and open-file probes can outlast a replacement or link change.
@@ -160,5 +180,5 @@ func (p *aiSnapshotPolicy) validate(ctx context.Context, e Entry) error {
 	if err != nil || !unchanged(e.info, current) || hasMultipleLinks(current) {
 		return errors.New("命令行快照已变化，请重新扫描")
 	}
-	return nil
+	return h.err()
 }

@@ -32,9 +32,9 @@ func (a *app) workflow(c *native.Context) {
 			if a.page == page(scan.Smart) || a.page == page(scan.Deep) {
 				title = "暂无可清理项目"
 				if a.page == page(scan.Smart) {
-					detail = fmt.Sprintf("未发现可清理的常用缓存与日志；最近 %d 天内修改的内容会保留", a.config.CacheDays)
+					detail = fmt.Sprintf("没有可清理的常用缓存和日志。最近 %d 天修改的会留下。", a.config.CacheDays)
 				} else {
-					detail = fmt.Sprintf("未发现符合条件的缓存、项目产物或安装包；最近 %d 天内修改的缓存与日志会保留", a.config.CacheDays)
+					detail = fmt.Sprintf("没有符合条件的缓存、项目产物或安装包。最近 %d 天修改的缓存和日志会留下。", a.config.CacheDays)
 				}
 			}
 			if a.page == page(scan.Trash) {
@@ -43,7 +43,7 @@ func (a *app) workflow(c *native.Context) {
 					title, detail = "部分内容无法读取", "macOS 可能限制废纸篓访问，请查看错误详情"
 				}
 				if d.result.PermissionDenied {
-					title, detail = "需要废纸篓访问权限", "在系统设置的“完全磁盘访问权限”中添加并开启 Sweep，退出后重新打开应用"
+					title, detail = "需要废纸篓访问权限", "在系统设置的“完全磁盘访问权限”中开启 Sweep，退出后重新打开"
 				}
 			}
 			if d.result.Canceled {
@@ -90,7 +90,7 @@ func (a *app) workflowHeader(c *native.Context, d *pageData) {
 					break
 				}
 			}
-			label := fmt.Sprintf("常用缓存与日志 · 保留最近 %d 天内修改的内容", a.config.CacheDays)
+			label := fmt.Sprintf("常用缓存与日志 · 最近 %d 天修改的会留下", a.config.CacheDays)
 			switch a.page {
 			case page(scan.Deep):
 				label = fmt.Sprintf("缓存与日志保留最近 %d 天 · 开发缓存、默认与登记项目、应用残留、旧安装包", a.config.CacheDays)

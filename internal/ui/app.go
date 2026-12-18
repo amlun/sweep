@@ -92,6 +92,7 @@ type app struct {
 	busy              bool
 	choosingDirectory bool
 	confirmation      *confirmationPanel
+	retention         *retentionPrompt
 	// recycleItems is an execution boundary for synthetic confirmation tests.
 	recycleItems func(context.Context, []scan.Entry) scan.RecycleReport
 	// directoryDialog is nil in the app; tests can hold the native picker open.
@@ -423,7 +424,7 @@ func (d *pageData) filter() {
 			continue
 		}
 		d.visible = append(d.visible, i)
-		if e.Removable {
+		if e.Removable || e.PolicyKept() || e.ConfirmedHold() {
 			d.selectable++
 		}
 		if i < len(d.selected) && d.selected[i] {

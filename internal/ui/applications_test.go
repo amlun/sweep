@@ -64,8 +64,8 @@ func TestApplicationCacheAndUninstallReview(t *testing.T) {
 			}}}}, rows: []uninstallRow{{group: 0, heading: true}, {group: 0, target: 0}, {group: 0, target: 1}, {group: 0, target: 2}}}
 			v.Frame()
 			assertStableName()
-			if r, ok := v.Find("个人数据，默认保留"); !ok || r.W <= 0 || r.H <= 0 || r.Y+r.H > 680 {
-				t.Fatal("personal-data retention reason is not visible")
+			if r, ok := v.Find("支持文件 · 可能含个人数据"); !ok || r.W <= 0 || r.H <= 0 || r.Y+r.H > 680 {
+				t.Fatal("related support file is not visible")
 			}
 			if a.uninstall.plan.Groups[0].Targets[2].Selected {
 				t.Fatal("personal data was selected by default")
