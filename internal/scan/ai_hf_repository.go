@@ -130,7 +130,7 @@ func readHFRepositoryEvidence(ctx context.Context, root, repo string, info os.Fi
 		}
 		if fi.Mode().IsRegular() {
 			if len(out.paths) >= 4094 {
-				return false, errors.New("模型缓存文件过多，保留并由原工具管理")
+				return false, errors.New("缓存文件过多，由原工具管理")
 			}
 			out.paths = append(out.paths, path)
 			if hasMultipleLinks(fi) {
@@ -257,7 +257,7 @@ func (s *aiModelScan) hfWholeRepository(root string, rootInfo os.FileInfo, repo 
 	e := Entry{Root: root, Path: repo, Name: model + " · 全部缓存版本", Category: "本地模型", Directory: true, Size: evidence.size, Modified: evidence.info.ModTime(), State: Complete,
 		AI: &AIInfo{Tool: "Hugging Face", Project: model, ModelID: model + "@cache", Kind: AIModel, IncludedIn: root,
 			References: &AIModelReferences{Names: slices.Clone(evidence.revisions), ConfirmedBytes: evidence.blobBytes, Complete: true, WholeRepository: true},
-			Impact:     "移除该模型的全部本地缓存版本及权重；再次使用需要重新下载", Evidence: "完整缓存目录；无本地 refs 与其他缓存仓库引用"}}
+			Impact:     "移除该模型的全部本地缓存版本和权重。再次使用需要重新下载。", Evidence: "完整缓存目录；无本地 refs 与其他缓存仓库引用"}}
 	policy := s.policy("Hugging Face", root, rootInfo, repo, e.AI.ModelID)
 	policy.repo, policy.digest, policy.wholeHF = repo, evidence.digest, true
 	policy.paths = append(slices.Clone(evidence.paths), filepath.Join(root, ".locks", filepath.Base(repo)))

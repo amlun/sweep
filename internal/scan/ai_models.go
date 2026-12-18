@@ -150,7 +150,7 @@ func (s *aiModelScan) hfSnapshots(root string, rootInfo os.FileInfo, repo, snaps
 		e := Entry{Root: root, Path: path, Name: model + " / " + de.Name()[:12], Category: "本地模型", Directory: true, Modified: info.ModTime(), State: Complete,
 			AI: &AIInfo{Tool: "Hugging Face", Project: model, ModelID: model + "@" + de.Name(), Kind: AIModel, IncludedIn: root,
 				References: &AIModelReferences{Shared: true},
-				Impact:     "移除该版本的本地快照入口；再次使用需要重新解析版本", Evidence: "Hugging Face models 仓库与 snapshot revision"}}
+				Impact:     "移除该版本的本地快照入口。再次使用需要重新解析版本。", Evidence: "Hugging Face models 仓库与 snapshot revision"}}
 		measured, measureErr := measureAIEntry(s.ctx, e, s.o, s.r, func(int64) {})
 		e = measured
 		if s.ctx.Err() != nil {
@@ -221,7 +221,7 @@ func (s *aiModelScan) lmStudio(root string) error {
 		model := filepath.ToSlash(filepath.Dir(relative))
 		e := Entry{Root: root, Path: path, Name: filepath.Base(path), Category: "本地模型", Modified: info.ModTime(), Size: info.Size(), State: Complete,
 			AI: &AIInfo{Tool: "LM Studio", Project: model, ModelID: filepath.ToSlash(relative), Kind: AIModel, IncludedIn: root,
-				Impact: "移除该 GGUF 模型文件；再次使用需要重新下载或导入", Evidence: "LM Studio publisher/model/file.gguf 目录结构"}}
+				Impact: "移除该 GGUF 模型文件。再次使用需要重新下载或导入。", Evidence: "LM Studio publisher/model/file.gguf 目录结构"}}
 		e.Allocated, e.AllocatedKnown = fileAllocation(info)
 		policy := s.policy("LM Studio", root, rootInfo, path, e.AI.ModelID)
 		policy.paths = []string{path, filepath.Dir(path)}
@@ -231,7 +231,7 @@ func (s *aiModelScan) lmStudio(root string) error {
 		} else if hasMultipleLinks(info) {
 			hold = errors.New("模型文件共享或无法确认，已保留")
 		} else if ggufShardName.MatchString(filepath.Base(path)) || strings.HasPrefix(strings.ToLower(filepath.Base(path)), "mmproj-") || strings.HasPrefix(strings.ToLower(filepath.Base(path)), "mtp-") {
-			hold = errors.New("模型为分片或伴随模块，保留并由 LM Studio 管理")
+			hold = errors.New("分片或带有伴随模块，由 LM Studio 管理")
 		} else if s.parsed > maxAIModelParseBytes-maxGGUFHeaderBytes {
 			hold = errors.New("模型格式检查已达字节上限，已保留")
 			s.r.Truncated = true
@@ -423,7 +423,7 @@ func (p *aiModelPolicy) hfEvidence(ctx context.Context, r *Result, review *AIMod
 func (p *aiModelPolicy) lmEvidence(ctx context.Context, r *Result) error {
 	name := strings.ToLower(filepath.Base(p.path))
 	if ggufShardName.MatchString(name) || strings.HasPrefix(name, "mmproj-") || strings.HasPrefix(name, "mtp-") {
-		return errors.New("模型为分片或伴随模块，保留并由 LM Studio 管理")
+		return errors.New("分片或带有伴随模块，由 LM Studio 管理")
 	}
 	info, err := os.Lstat(p.path)
 	if err != nil || hasMultipleLinks(info) {
@@ -447,7 +447,7 @@ func (p *aiModelPolicy) lmEvidence(ctx context.Context, r *Result) error {
 
 func (layout lmModelLayout) reason(path string) string {
 	if layout.linked {
-		return "模型目录存在链接引用，保留并由 LM Studio 管理"
+		return "目录里有链接，由 LM Studio 管理"
 	}
 	return layout.issues[filepath.Dir(path)]
 }
@@ -461,7 +461,7 @@ func readLMModelLayout(ctx context.Context, root string, r *Result) (lmModelLayo
 		}
 		name := strings.ToLower(info.Name())
 		if name == "model.yaml" || name == "model.yml" || name == "model.json" {
-			layout.issues[filepath.Dir(path)] = "模型有关联配置，保留并由 LM Studio 管理"
+			layout.issues[filepath.Dir(path)] = "有关联配置，由 LM Studio 管理"
 		}
 		if strings.HasSuffix(name, ".part") || strings.HasSuffix(name, ".partial") || strings.HasSuffix(name, ".download") || strings.HasSuffix(name, ".incomplete") {
 			layout.issues[filepath.Dir(path)] = "模型目录存在未完成下载，已保留"
@@ -581,7 +581,7 @@ func readHFSnapshot(ctx context.Context, root, repo, path string, r *Result) (hf
 			summary.newest = targetInfo.ModTime()
 		}
 		if len(summary.paths) >= 4094 {
-			return false, errors.New("模型快照引用过多，保留并由原工具管理")
+			return false, errors.New("快照引用过多，由原工具管理")
 		}
 		summary.paths = append(summary.paths, child)
 		if !seen[target] {

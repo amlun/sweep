@@ -266,7 +266,7 @@ func TestTrashResultsIdentifyPartialDeletionAndUnstartedItems(t *testing.T) {
 	entries := []scan.Entry{{Path: a.home + "/.Trash/first", Name: "first"}, {Path: a.home + "/.Trash/partial", Name: "partial"}, {Path: a.home + "/.Trash/unstarted", Name: "unstarted"}}
 	a.operation = newOperationReview(a.page, "废纸篓清理结果", "已删除", operationTargets(entries), []string{entries[0].Path}, []string{"partial：permission denied"}, true)
 	v := native.NewTester(a.view, 960, 680)
-	if !v.HasText("已删除 1 项 · 失败 1 项 · 未处理 1 项") || !v.HasText("已永久删除的内容无法恢复，未完成的目录可能已删除部分子项") {
+	if !v.HasText("已删除 1 项 · 失败 1 项 · 未处理 1 项") || !v.HasText("已永久删除的内容无法恢复。未完成的目录可能已经删掉部分子项。") {
 		t.Fatal("trash outcomes hide partial or irreversible deletion")
 	}
 	if _, ok := v.Access("在 Finder 中显示 " + entries[1].Path); !ok {

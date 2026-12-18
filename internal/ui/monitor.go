@@ -58,7 +58,7 @@ func (a *app) monitorView(c *native.Context) {
 			label = "已暂停"
 		}
 		stateColor := p.green
-		stateDetail := "每 2 秒采样。离开此页、隐藏或最小化窗口后立即停止。"
+		stateDetail := "每 2 秒采样。离开此页、隐藏或最小化后立即停止。"
 		if len(s.Errors) > 0 {
 			stateColor = p.amber
 			stateDetail += fmt.Sprintf("\n%d 项指标暂不可用，请查看对应项目的提示。", len(s.Errors))

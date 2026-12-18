@@ -128,7 +128,7 @@ func prepareWithRules(ctx context.Context, home string, selected []scan.Entry, r
 			related = append(related, userPersonalAssociations(ctx, home, m.ID, owners)...)
 			related = append(related, userBundleResiduals(ctx, home, m.ID, owners)...)
 			if len(agents) > 0 {
-				group.Warnings = append(group.Warnings, "启动项移入废纸篓后，需注销或重启才停止")
+				group.Warnings = append(group.Warnings, "启动项移入废纸篓后，注销或重启才会停止")
 			}
 			seen := map[string]struct{}{app.Path: {}}
 			for _, rule := range related {
@@ -170,11 +170,11 @@ func prepareWithRules(ctx context.Context, home string, selected []scan.Entry, r
 		// System-wide services stay in place. Mention them; do not remove them.
 		for _, dir := range []string{"/Library/LaunchAgents", "/Library/LaunchDaemons"} {
 			if systemHelperExists(ctx, dir, m.ID) {
-				group.Warnings = append(group.Warnings, "还有系统级启动项，需厂商卸载器")
+				group.Warnings = append(group.Warnings, "还有系统级启动项，需要厂商卸载器")
 			}
 		}
 		if privilegedHelperExists(ctx, m.ID) {
-			group.Warnings = append(group.Warnings, "还有系统级辅助工具，需厂商卸载器")
+			group.Warnings = append(group.Warnings, "还有系统级辅助工具，需要厂商卸载器")
 		}
 		plan.Groups = append(plan.Groups, group)
 	}

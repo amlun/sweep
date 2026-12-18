@@ -57,10 +57,10 @@ func TestSmartAndDeepCleanupUseDistinctNativeIcons(t *testing.T) {
 func TestCleanupPageDescriptionsSetDifferentExpectations(t *testing.T) {
 	smart := initialDescription(page(scan.Smart))
 	deep := initialDescription(page(scan.Deep))
-	if !strings.Contains(smart, "常用应用缓存") || !strings.Contains(smart, "按设置保留") {
+	if !strings.Contains(smart, "常用应用缓存") || !strings.Contains(smart, "按设置留下") {
 		t.Fatalf("daily cleanup description does not explain its scope and retention: %q", smart)
 	}
-	for _, detail := range []string{"开发工具缓存", "默认与登记项目产物", "应用残留", "安装包"} {
+	for _, detail := range []string{"开发工具缓存", "默认和登记项目的产物", "应用残留", "安装包"} {
 		if !strings.Contains(deep, detail) {
 			t.Fatalf("space review description is missing %q: %q", detail, deep)
 		}

@@ -318,7 +318,7 @@ func (a *app) aiView(c *native.Context) {
 			a.scanActivity(c)
 			return
 		}
-		a.emptyState(c, "整理 AI 工具与项目空间", "盘点工作目录与运行环境，分别审阅可重建产物、旧会话与本地模型")
+		a.emptyState(c, "整理 AI 工具与项目空间", "查看工作目录和运行环境，审阅可重建产物、旧会话和本地模型")
 		a.workflowNotice(c, d)
 		return
 	}
@@ -643,7 +643,7 @@ func (a *app) aiEntryInfo(c *native.Context, e scan.Entry) {
 			if refs.Shared {
 				a.aiDetailField(c, "共享数据", "共享数据保留；引用大小已计入上级，不计入可回收容量")
 			}
-			a.aiDetailField(c, "使用情况", "仅核对本地工具引用，外部项目使用情况未检查")
+			a.aiDetailField(c, "使用情况", "只核对了本地工具引用，未检查外部项目")
 		}
 		if !e.Modified.IsZero() {
 			a.aiDetailField(c, "最后修改", e.Modified.Local().Format("2006-01-02 15:04"))

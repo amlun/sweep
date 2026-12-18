@@ -372,7 +372,7 @@ func TestMonitorChartsRemainStaticAndIdentifiableInHighContrast(t *testing.T) {
 			}
 		}
 		node, _ := v.Access("网络吞吐趋势")
-		if !strings.Contains(node.Description, "接收为实线，发送为虚线") {
+		if !strings.Contains(node.Description, "接收是实线，发送是虚线") {
 			t.Fatal("network directions require color to distinguish")
 		}
 		v.Advance(time.Second)

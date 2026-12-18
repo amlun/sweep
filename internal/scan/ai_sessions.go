@@ -304,7 +304,7 @@ func (p *aiSessionPolicy) policyHolds(ctx context.Context) error {
 	} else {
 		for _, path := range p.sidecars() {
 			if _, err := os.Lstat(path); !errors.Is(err, os.ErrNotExist) {
-				reasons = append(reasons, "会话有关联快照、子代理或索引，保留并由原工具管理")
+				reasons = append(reasons, "有关联快照、子代理或索引，由原工具管理")
 				break
 			}
 		}
@@ -349,7 +349,7 @@ func (p *aiSessionPolicy) claudeTodos(ctx context.Context) error {
 		name := strings.ToLower(de.Name())
 		id := strings.ToLower(p.meta.ID)
 		if name == id+".json" || strings.HasPrefix(name, id+"-agent-") && strings.HasSuffix(name, ".json") {
-			return PolicyHold("会话有关联待办，保留并由 Claude Code 管理")
+			return PolicyHold("有关联待办，由 Claude Code 管理")
 		}
 		return nil
 	})
@@ -394,11 +394,12 @@ func (p *aiSessionPolicy) owner(ctx context.Context) error {
 	return nil
 }
 
-// codexLinkage keeps a session read-only when a state database or session index
-// may still point at it. A fully read index that does not mention the id, with
-// no state database, is independent and can follow the normal session rules.
+// codexLinkage keeps a session on a policy hold when a state database or either
+// session index may still point at it. Sweep reads session_index.jsonl at the
+// Codex root and in cache/. A session with no state database, and no reference
+// from either fully read index, follows the normal session rules.
 func (p *aiSessionPolicy) codexLinkage(ctx context.Context) error {
-	const reason = "会话可能关联 Codex 索引与其他 rollout，保留并由 Codex 管理"
+	const reason = "可能被 Codex 索引或其他 rollout 引用"
 	if err := ctx.Err(); err != nil {
 		return err
 	}
@@ -406,7 +407,7 @@ func (p *aiSessionPolicy) codexLinkage(ctx context.Context) error {
 		return PolicyHold(reason)
 	}
 	uncertain := false
-	index := ""
+	var indexes []string
 	nodes := 0
 	stop := errors.New("codex linkage stop")
 	var walk func(string, int) error
@@ -433,8 +434,8 @@ func (p *aiSessionPolicy) codexLinkage(ctx context.Context) error {
 				uncertain = true
 				return stop
 			}
-			if depth == 0 && name == "session_index.jsonl" {
-				index = filepath.Join(dir, name)
+			if name == "session_index.jsonl" && !de.IsDir() && (depth == 0 || depth == 1 && filepath.Base(dir) == "cache") {
+				indexes = append(indexes, filepath.Join(dir, name))
 			}
 			if de.IsDir() {
 				return walk(filepath.Join(dir, name), depth+1)
@@ -451,10 +452,12 @@ func (p *aiSessionPolicy) codexLinkage(ctx context.Context) error {
 	if uncertain {
 		return PolicyHold(reason)
 	}
-	if index == "" {
-		return nil
+	for _, index := range indexes {
+		if err := codexIndexReferences(ctx, index, p.meta.ID, reason); err != nil {
+			return err
+		}
 	}
-	return codexIndexReferences(ctx, index, p.meta.ID, reason)
+	return nil
 }
 
 func codexIndexReferences(ctx context.Context, path, id, reason string) error {

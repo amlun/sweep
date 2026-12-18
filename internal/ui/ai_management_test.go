@@ -118,7 +118,7 @@ func TestRecycleConfirmationExplainsOnlySelectedManagementConsequences(t *testin
 			if options.DefaultButton != 0 || options.CancelButton != 0 || options.Buttons[0] != "取消" || len(options.DestructiveButtons) != 1 || options.DestructiveButtons[0] != 1 {
 				t.Fatal("management confirmation changed safe defaults")
 			}
-			if strings.Contains(options.Detail, "本地历史将无法继续使用") != test.session || strings.Contains(options.Detail, "重新下载或重建工具索引") != test.model {
+			if strings.Contains(options.Detail, "移入废纸篓后无法继续") != test.session || strings.Contains(options.Detail, "再次使用需重新下载或重建索引") != test.model {
 				t.Fatalf("consequences do not match selected data: %s", options.Detail)
 			}
 			for i, entry := range entries {
