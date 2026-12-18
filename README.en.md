@@ -86,6 +86,10 @@ go test ./...
 
 macOS-specific GUI behavior needs a Mac. On Linux/CI, package tests and non-GUI logic still run; the native window itself does not.
 
+## Acknowledgements
+
+Thanks to the [LINUX DO](https://linux.do) community.
+
 ## License
 
 [MIT](./LICENSE)

@@ -252,6 +252,8 @@ CGO_ENABLED=0 go test ./internal/scan -run '^$' -bench '^BenchmarkBulkPrototype$
 
 [Mole](https://github.com/tw93/Mole) 提供了磁盘分析、深度清理、卸载与状态监控的功能参考。
 
+感谢 [LINUX DO](https://linux.do) 社区。
+
 ## License
 
 [MIT](LICENSE)
