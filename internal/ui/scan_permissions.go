@@ -20,6 +20,7 @@ func (a *app) scanPermissionNotice(c *native.Context, d *pageData) {
 		if native.Button(c, i18n.T("open_permission_settings")).FontSize(12).Disabled(a.busy).Tooltip(i18n.Text(guidance)).Clicked() {
 			if err := mygo.Shell.OpenExternal(fullDiskAccessURL); err != nil {
 				a.message = "无法打开系统设置：" + err.Error()
+				a.logOpen("full-disk-access", err)
 			}
 		}
 	})

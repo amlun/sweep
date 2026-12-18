@@ -14,6 +14,7 @@ import (
 
 	"github.com/amlun/sweep/internal/apps"
 	"github.com/amlun/sweep/internal/i18n"
+	"github.com/amlun/sweep/internal/journal"
 	"github.com/amlun/sweep/internal/rules"
 	"github.com/amlun/sweep/internal/scan"
 	"github.com/amlun/sweep/internal/settings"
@@ -96,12 +97,15 @@ type app struct {
 	// recycleItems is an execution boundary for synthetic confirmation tests.
 	recycleItems func(context.Context, []scan.Entry) scan.RecycleReport
 	// directoryDialog is nil in the app; tests can hold the native picker open.
-	directoryDialog  func(mygo.OpenDialogOptions, func([]string, error))
+	directoryDialog func(mygo.OpenDialogOptions, func([]string, error))
+	// saveDialog is nil in the app; tests can hold the feedback export panel open.
+	saveDialog       func(mygo.SaveDialogOptions, func(string, error))
 	cancel           context.CancelFunc
 	progress         scan.Progress
 	message          string
 	disk             system.Disk
 	diskError        string
+	diskLogged       string
 	palette          palette
 	theme            *native.Theme
 	themeDark        bool
@@ -132,6 +136,9 @@ type app struct {
 	monitorStop      context.CancelFunc
 	monitorEpoch     uint64
 	monitorVisible   bool
+	monitorLogged    string
+	logs             *journal.Logger
+	version          string
 	protectedList    native.ListState
 	projectList      native.ListState
 	settingsJump     string
@@ -167,8 +174,11 @@ func Run() error {
 		return err
 	}
 	a := newApp(home)
+	a.openLogs()
+	a.version = mygo.App.Version()
 	a.configPath, err = settings.Path()
 	if err != nil {
+		a.logError("settings.path", err)
 		return err
 	}
 	a.config, err = settings.Load(a.configPath)
@@ -178,6 +188,7 @@ func Run() error {
 	mygo.App.SetLanguages(appLanguages()...)
 	mygo.App.SetName("Sweep")
 	i18n.SyncFromLocale(mygo.App.Locale())
+	a.noteStartup()
 	mygo.Theme.SetSource(mygo.ThemeSource(a.config.Appearance))
 	if !mygo.App.RequestSingleInstanceLock() {
 		return nil
@@ -252,6 +263,12 @@ func (a *app) refreshDisk() {
 			a.diskError = ""
 			if err != nil {
 				a.diskError = err.Error()
+				if a.diskError != a.diskLogged {
+					a.diskLogged = a.diskError
+					a.logError("disk.info", err)
+				}
+			} else {
+				a.diskLogged = ""
 			}
 		})
 	}()
@@ -306,6 +323,7 @@ func (a *app) start(p page) {
 		}
 		o.Scope = scope // Refresh one consistent root; commit it only after success.
 	}
+	a.logScanStart(p, o.Scope)
 	go func() {
 		defer cancel()
 		result := scan.Run(ctx, o, func(progress scan.Progress) { a.post(func() { a.progress = progress }) })
@@ -320,6 +338,10 @@ func (a *app) start(p page) {
 			}
 		}
 		a.post(func() {
+			a.logScan(p, o.Scope, result)
+			if cacheErr != nil {
+				a.logAppsIndex("save", cacheErr)
+			}
 			if p == page(scan.Space) && a.acceptSpaceResult(data, result, at) {
 				a.busy = false
 				a.cancel = nil
@@ -369,6 +391,7 @@ func (a *app) chooseDirectory(options mygo.OpenDialogOptions, chosen func(string
 		a.choosingDirectory = false
 		if err != nil {
 			a.message = "无法选择目录：" + err.Error()
+			a.logError("directory.choose", err)
 			return
 		}
 		if len(paths) > 0 {
@@ -491,8 +514,10 @@ func (a *app) recycle() {
 		a.message = "所选路径已受保护"
 		return
 	}
+	page := a.page
 	options := recycleConfirmation(entries)
 	a.openConfirmation(options, "等待清理确认", func(ctx context.Context) {
+		a.logRecycleStart(page, entries)
 		a.post(func() { a.progress = scan.Progress{Phase: "移入废纸篓"} })
 		recycle := a.recycleItems
 		if recycle == nil {
@@ -524,6 +549,7 @@ func (a *app) recycled(d *pageData, report scan.RecycleReport) {
 }
 
 func (a *app) recycledSelection(d *pageData, report scan.RecycleReport, reviewed []scan.Entry) {
+	a.logRecycle(a.page, report)
 	a.operation = newOperationReview(a.page, "清理结果", "已回收", operationTargets(reviewed), report.Removed, report.Failed, report.Canceled)
 	d.dropEntries(report.Removed)
 	for id, data := range a.pages {
@@ -665,6 +691,7 @@ func (a *app) saveConfig() {
 			a.busy = false
 			if err != nil {
 				a.message = "保存失败：" + err.Error()
+				a.logError("settings.save", err)
 			} else {
 				a.message = "偏好已保存"
 			}

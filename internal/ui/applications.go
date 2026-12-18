@@ -46,6 +46,7 @@ func (a *app) loadApplicationIndex() {
 				if !errors.Is(err, os.ErrNotExist) {
 					a.appChanged = true
 				}
+				a.logAppsIndex("load", err)
 				return
 			}
 			d := a.pages[page(scan.Applications)]
@@ -168,8 +169,10 @@ func (a *app) prepareUninstall() {
 			a.cancel = nil
 			if err != nil {
 				a.message = "无法准备卸载：" + err.Error()
+				a.logError("uninstall.prepare", err)
 				return
 			}
+			a.logUninstallNotes(plan)
 			state := &uninstallState{plan: plan}
 			for gi, g := range plan.Groups {
 				state.rows = append(state.rows, uninstallRow{group: gi, heading: true})
@@ -267,6 +270,7 @@ func (a *app) confirmUninstall() {
 	plan := snapshotUninstallPlan(a.uninstall.plan)
 	options := uninstallConfirmation(plan)
 	a.openConfirmation(options, "等待卸载确认", func(ctx context.Context) {
+		a.logUninstallStart(len(plan.Groups))
 		a.post(func() { a.progress = scan.Progress{Phase: "正在卸载应用"} })
 		var movedPaths []string
 		outcome := apps.Execute(ctx, plan, func(path string) error {
@@ -280,6 +284,7 @@ func (a *app) confirmUninstall() {
 		})
 		// Commit the index from the worker before enabling refresh or another uninstall.
 		a.post(func() {
+			a.logUninstall(outcome)
 			d := a.pages[page(scan.Applications)]
 			d.dropEntries(outcome.RemovedApps)
 			clear(d.selected)
@@ -307,6 +312,7 @@ func (a *app) confirmUninstall() {
 					a.operation = newOperationReview(page(scan.Applications), "卸载结果", "已回收", uninstallOperationTargets(plan), movedPaths, outcome.Failed, outcome.Canceled)
 					if saveErr != nil {
 						a.message += " · 缓存保存失败"
+						a.logAppsIndex("save", saveErr)
 					}
 					a.refreshDisk()
 				})

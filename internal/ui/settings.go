@@ -104,6 +104,7 @@ func (a *app) preferenceSections(c *native.Context) {
 					a.busy = false
 					if err != nil {
 						a.configProblem = err.Error()
+						a.logError("settings.reload", err)
 						return
 					}
 					a.config = config
@@ -133,6 +134,7 @@ func (a *app) preferenceSections(c *native.Context) {
 			})
 		})
 		a.softwareUpdateSettings(c)
+		a.feedbackSettings(c)
 	})
 	a.preferenceSectionHeader(c, "scan", "扫描条件", "修改条件后，已有结果需要重新扫描")
 	a.settingsGroup(c, native.Column(c).Disabled(a.busy || a.configProblem != ""), func() {

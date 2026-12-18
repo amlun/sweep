@@ -27,6 +27,7 @@
 | `internal/apps/` | 应用发现、元数据、持久展示缓存、运行状态与卸载计划 |
 | `internal/rules/` | 内置声明式规则、路径能力约束、签名更新和回滚 |
 | `internal/settings/` | 私有 JSON 配置、保护路径、项目目录和 AI 存储位置 |
+| `internal/journal/` | 本机操作日志、脱敏、轮转，以及反馈 zip 打包 |
 | `internal/system/` | macOS 只读指标采集、解析、采样差分、磁盘信息 |
 | `internal/brand/`、`scripts/icon/`、`resources/icon.png` | 共享矢量标志与生成的应用图标 |
 | `scripts/rules/`、`scripts/measure-idle.py` | 规则签名工具及真实应用资源占用测量 |
@@ -34,6 +35,7 @@
 ## 当前功能状态
 
 - 导航包含概览、日常清理、空间整理、AI 与开发、应用管理、空间分析、大型文件、陈旧文件、重复文件、废纸篓、启动项目、状态监控和设置。
+- 本机日志写在 macOS 的 `~/Library/Logs/Sweep`（当前文件和一份轮转备份）。记录启动、扫描、清理、回收、卸载、废纸篓、启动项、规则与应用更新、监控采样失败和设置错误。不记录文件内容、令牌或密钥；家目录前缀折叠为 `~`。设置的通用分区可导出反馈 zip（日志加上版本、系统、架构、界面语言），由用户选择保存位置，不自动上传。
 - 日常清理检查常用应用缓存、日志和 Xcode 构建缓存，默认保留最近 7 天内修改的内容；空间整理还检查开发工具缓存、VS Code/Cursor/CodeBuddy CN/VS Code Insiders/VSCodium/Trae/Trae CN/Windsurf/Kiro/Google Antigravity/Antigravity IDE/GitHub Desktop、Discord/Legcord/Vesktop/Slack/Teams/Obsidian/钉钉的可再生成缓存或日志（Antigravity、Antigravity IDE 与 GitHub Desktop 仅 Cache、Code Cache、GPUCache、DawnGraphiteCache、DawnWebGPUCache，Obsidian 仅 Cache/Code Cache，Teams 含 Application Cache，Vesktop 仅 sessionData 下的 Cache/Code Cache）、Xcode Products、默认常见项目目录与登记项目中的可重建产物及已验证 Agent linked worktree 内产物，以及下载和桌面中的旧安装包（限深递归，ZIP 需验证为完整应用或安装包）。
 - Postman 分区仅检查 Cache 和 Code Cache，Notion 分区仅检查 Cache、Code Cache 和 Service Worker/CacheStorage，Figma 仅检查 `DesktopProfile/v<数字>` 下的五种缓存，飞书和 Lark 仅检查 aha 与 iron 对应配置中的 Service Worker/CacheStorage。仅整目录回收，至少保留 7 天，复核进程和文件占用，不进入沙盒。
 - Homebrew 下载缓存继续由原缓存规则覆盖，brew 运行或状态不明时保留。
@@ -99,7 +101,7 @@
 - 侧栏选中指示条、导航图标悬停放大、概览图标徽章上浮和箭头位移同样是有限键控动画；扫描雷达脉冲仅在扫描进行时通过 Painter 以 30fps 重绘，不重建视图。
 - 默认窗口 `1120×760`，最小 `960×680`，侧栏宽度 `192`。验证两个尺寸及浅色/深色。
 - 使用 `style.go` 中的 palette、`wash` 和现有语义色，支持跟随系统、减少透明度、高对比度及减少动态效果。图标优先复用原生矢量符号，列表保持虚拟化和稳定 key。
-- 设置页保留单页滚动，顶部提供通用、扫描条件、存储目录、保护清单和清理规则的分区定位；定位只触发一次原生 `ScrollIntoView` 并将焦点移至对应分区，Tab 从目标分区继续；分区标题不加入普通 Tab 停靠序列，不能持续锁住滚动或焦点。扫描条件按用途解释，目录设置明确不移动原文件；保护清单为空时保留入口说明，非空时使用高度有界的原生虚拟列表。
+- 设置页保留单页滚动，顶部提供通用、扫描条件、存储目录、保护清单和清理规则的分区定位；定位只触发一次原生 `ScrollIntoView` 并将焦点移至对应分区，Tab 从目标分区继续；分区标题不加入普通 Tab 停靠序列，不能持续锁住滚动或焦点。扫描条件按用途解释，目录设置明确不移动原文件；保护清单为空时保留入口说明，非空时使用高度有界的原生虚拟列表。通用分区在软件更新下方提供导出反馈。
 - 视觉上与概览一致：页头复用 `heading` 并在右侧放状态胶囊；分区导航为 `soft` 底的胶囊分段（图标 + 文字）；分区标题带 28px `iconBadge`，分区内容放在一张 `panel` 分组卡片内，行之间用 `settingsDivider` 细线分隔，不再给每行单独描边。
 - mygo 使用原生窗口材质 `VibrancyGlass`，现有画布、侧栏和卡片用半透明表面透出系统材质，文本与控件保持不透明；减少透明度和高对比度下回退实色，不添加逐卡片或逐行模糊。headless 检查布局与实色回退；桌面材质和系统对话框在真实 macOS 窗口验收。
 - 状态监控仅在页面可见且未暂停时每 2 秒采样；离页、隐藏、最小化和退出及时停止，恢复时通过现有生命周期重建。禁止为了新图表新增常驻采样器。

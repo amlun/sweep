@@ -15,11 +15,13 @@ func (a *app) loadRuleStore() {
 	url, keys, err := rules.Channel()
 	if err != nil {
 		a.ruleProblem = err.Error()
+		a.logError("rules.load", err)
 		return
 	}
 	path, err := rules.StorePath()
 	if err != nil {
 		a.ruleProblem = err.Error()
+		a.logError("rules.load", err)
 		return
 	}
 	a.ruleURL = url
@@ -35,6 +37,7 @@ func (a *app) loadRuleStore() {
 			}
 			if err != nil {
 				a.ruleProblem = err.Error()
+				a.logError("rules.load", err)
 			}
 		})
 	}()
@@ -135,6 +138,7 @@ func (a *app) checkRuleUpdate(importFile bool) {
 					a.message = i18n.T("no_newer_rules_to_install")
 					return
 				}
+				a.logError("rules.update", err)
 				a.message = i18n.T("rule_update_failed") + err.Error()
 				return
 			}
@@ -160,6 +164,7 @@ func (a *app) applyRuleUpdate(rollback bool) {
 		a.post(func() {
 			a.busy = false
 			if err != nil {
+				a.logError("rules.switch", err)
 				a.message = i18n.T("rule_switch_failed") + err.Error()
 				return
 			}

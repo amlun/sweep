@@ -156,6 +156,7 @@ func (a *app) resultFooter(c *native.Context, d *pageData) {
 			if a.page == page(scan.Startup) && native.Button(c, i18n.T("manage_login_items")).Clicked() {
 				if err := mygo.Shell.OpenExternal("x-apple.systempreferences:com.apple.LoginItems-Settings.extension"); err != nil {
 					a.message = err.Error()
+					a.logOpen("login-items", err)
 				}
 			}
 		} else {

@@ -23,6 +23,13 @@ type Item struct {
 	Label, AppPath          string
 	Known, Enabled, Mutable bool
 }
+
+// Problem is a read or launchd failure for one launch item. Err is a short
+// cause and does not include the plist body.
+type Problem struct {
+	Path string
+	Err  string
+}
 type config struct {
 	Label, Program, BundleProgram string
 	Arguments, IDs                []string
@@ -100,18 +107,21 @@ func read(ctx context.Context, home, path string) (config, bool, error) {
 		}
 	}
 	c, err := parse(data)
-	if err == nil && c.Label == "" {
+	if err != nil {
+		return config{}, false, err
+	}
+	if c.Label == "" {
 		c.Label = strings.TrimSuffix(filepath.Base(path), ".plist")
 	}
 	if !validLabel.MatchString(c.Label) {
 		return config{}, false, errors.New("启动项 Label 无效")
 	}
-	return c, user, err
+	return c, user, nil
 }
 func parse(data []byte) (config, error) {
 	var root node
 	if err := xml.Unmarshal(data, &root); err != nil {
-		return config{}, err
+		return config{}, errors.New("启动配置格式无效")
 	}
 	if root.XMLName.Local != "plist" || len(root.Children) != 1 || root.Children[0].XMLName.Local != "dict" {
 		return config{}, errors.New("启动配置格式无效")
@@ -236,7 +246,15 @@ func domain(path string) string {
 // Inspect reads each domain once. Missing overrides use the plist Disabled
 // default (never RunAtLoad); failed/invalid domain output stays undetermined.
 func Inspect(ctx context.Context, home string, paths []string, installed map[string]string) map[string]Item {
+	items, _ := InspectReport(ctx, home, paths, installed)
+	return items
+}
+
+// InspectReport returns the same items as Inspect and the read or launchd
+// failures that Inspect used to drop. A canceled context adds no problems.
+func InspectReport(ctx context.Context, home string, paths []string, installed map[string]string) (map[string]Item, []Problem) {
 	out := make(map[string]Item, len(paths))
+	var problems []Problem
 	states := map[string]map[string]bool{}
 	tried := map[string]bool{}
 	for _, p := range paths {
@@ -245,14 +263,21 @@ func Inspect(ctx context.Context, home string, paths []string, installed map[str
 		}
 		c, user, err := read(ctx, home, p)
 		if err != nil {
+			problems = append(problems, Problem{Path: p, Err: startupCause(err)})
 			continue
 		}
 		d := domain(p)
 		if !tried[d] {
 			tried[d] = true
 			data, e := launchctl(ctx, "print-disabled", d)
-			if e == nil {
-				states[d], _ = parseDisabled(string(data))
+			if e != nil {
+				if ctx.Err() == nil {
+					problems = append(problems, Problem{Path: d, Err: startupCause(e)})
+				}
+			} else if parsed, perr := parseDisabled(string(data)); perr != nil {
+				problems = append(problems, Problem{Path: d, Err: startupCause(perr)})
+			} else {
+				states[d] = parsed
 			}
 		}
 		item := Item{Label: c.Label, AppPath: Resolve(c, p, installed), Mutable: user}
@@ -266,7 +291,15 @@ func Inspect(ctx context.Context, home string, paths []string, installed map[str
 		}
 		out[p] = item
 	}
-	return out
+	return out, problems
+}
+
+func startupCause(err error) string {
+	var syntax *xml.SyntaxError
+	if errors.As(err, &syntax) {
+		return "launch item format is invalid"
+	}
+	return err.Error()
 }
 
 var overrideLine = regexp.MustCompile(`^"([A-Za-z0-9_.-]+)"\s*=>\s*(disabled|enabled|true|false)$`)

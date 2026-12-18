@@ -250,6 +250,43 @@ func TestInspectDomainOutput(t *testing.T) {
 	}
 }
 
+func TestInspectReportKeepsReadAndLaunchdErrors(t *testing.T) {
+	home := tempDir(t)
+	bad := fixture(t, home, "bad", `<key>Label</key><string>bad/job</string>`)
+	good := fixture(t, home, "com.example.job", `<key>Label</key><string>com.example.job</string>`)
+	broken := filepath.Join(home, "Library/LaunchAgents/broken.plist")
+	if err := os.WriteFile(broken, []byte("not a plist token=secret"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	old := launchctl
+	t.Cleanup(func() { launchctl = old })
+	launchctl = func(context.Context, ...string) ([]byte, error) {
+		return nil, errors.New("launchctl denied")
+	}
+	items, problems := InspectReport(context.Background(), home, []string{bad, broken, good}, nil)
+	if _, ok := items[bad]; ok || items[good].Known {
+		t.Fatalf("items = %+v", items)
+	}
+	got := map[string]string{}
+	for _, problem := range problems {
+		got[problem.Path] = problem.Err
+	}
+	if got[bad] != "启动项 Label 无效" {
+		t.Fatalf("label error = %q", got[bad])
+	}
+	if got[broken] != "启动配置格式无效" {
+		t.Fatalf("format error = %q", got[broken])
+	}
+	if !strings.Contains(got[domain(good)], "launchctl denied") {
+		t.Fatalf("problems = %+v", problems)
+	}
+	for _, problem := range problems {
+		if strings.Contains(problem.Err, "not a plist") || strings.Contains(problem.Err, "bad/job") {
+			t.Fatalf("problem copied file contents: %+v", problem)
+		}
+	}
+}
+
 func TestSetRefusesNonUserAgents(t *testing.T) {
 	home := tempDir(t)
 	old := launchctl

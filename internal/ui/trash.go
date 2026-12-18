@@ -20,6 +20,7 @@ func (a *app) trashPermissionNotice(c *native.Context, d *pageData) {
 		if native.Button(c, i18n.T("open_permission_settings")).FontSize(12).Disabled(a.busy).Clicked() {
 			if err := mygo.Shell.OpenExternal(fullDiskAccessURL); err != nil {
 				a.message = "无法打开系统设置：" + err.Error()
+				a.logOpen("full-disk-access", err)
 			}
 		}
 	})
@@ -109,6 +110,7 @@ func (a *app) emptyTrash(all bool) {
 	protected := append([]string(nil), a.config.ProtectedPaths...)
 	a.message = ""
 	a.openConfirmation(options, "等待清理确认", func(ctx context.Context) {
+		a.logTrashStart(len(entries))
 		a.post(func() { a.progress = scan.Progress{Phase: "清理废纸篓"} })
 		last := time.Time{}
 		report := scan.EmptyTrash(ctx, a.home, entries, protected, func(p scan.Progress) {
@@ -120,6 +122,7 @@ func (a *app) emptyTrash(all bool) {
 		a.post(func() {
 			a.busy = false
 			a.cancel = nil
+			a.logTrash(report)
 			a.operation = newOperationReview(page(scan.Trash), "废纸篓清理结果", "已删除", operationTargets(entries), report.Removed, report.Failed, report.Canceled)
 			d.dropEntries(report.Removed)
 			d.stale = report.Canceled || len(report.Failed) > 0
