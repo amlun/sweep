@@ -8,7 +8,7 @@
 - 使用 Go `1.27.3` 和固定版本 `github.com/egoist/mygo v0.10.0`，全部界面为原生 Go UI。应用界面使用 mygo 控件和原生绘图。官网 `website/` 为独立的 Web 项目。
 - 直接依赖还包括 `purego` 和 `golang.org/x/sys`。构建不需要 cgo，不因局部改动引入新的运行时或重型依赖。
 - 应用面向 macOS。非 Darwin 回退实现用于部分模块测试。
-- 界面默认跟随系统语言：按 internal/i18n/locales 中的语言目录匹配；没有对应目录时使用英文。中文系统仍显示中文。文案通过稳定 key 查找，各语言目录使用相同 key。用户可见文案在展示时翻译；分类等业务值仍以中文为规范值。新增语言时添加 locales/<tag>.json。仓库说明提供中英文 README。Go 标识符及既有代码注释沿用当前风格。
+- 界面默认跟随系统语言：按 internal/i18n/locales 中的语言目录匹配；没有对应目录时使用英文。中文系统仍显示中文。文案通过稳定 key 查找，各语言目录使用相同 key。用户可见文案在展示时翻译；分类等业务值仍以中文为规范值。新增语言时添加 locales/<tag>.json。仓库说明默认展示英文 `README.md`，中文在 `README.zh.md`。Go 标识符及既有代码注释沿用当前风格。
 
 ## 代码导航
 
@@ -162,7 +162,7 @@ SWEEP_SNAPSHOT_DIR=/tmp/sweep-monitor-review \
 - 发布任务在原生 ARM / Intel runner 分别测试和打包。应用更新公钥由 Repository secret `MYGO_UPDATER_PUBLIC_KEY` 注入，私钥来自 Secret `MYGO_UPDATER_PRIVATE_KEY`；`scripts/release` 在构建前校验配对和可选规则通道，打包后复核两个架构的更新清单 URL、大小和签名。
 - Release 同时上传两个架构的固定文件名 DMG、带版本号 DMG、`update-darwin-<arch>.json`、清单指向的 `sweep-<version>-darwin-<arch>.tar.gz`，以及覆盖这些文件的 `SHA256SUMS`。清单和签名归档必须一起出现。普通 ZIP 不上传。两个架构都上传完成后才公开 Release。
 - 记录本轮运行的验证命令、结果和未覆盖部分。原生确认框、Finder 恢复、系统回收 API、VoiceOver 和真实窗口材质需与 headless 检查区分。
-- 功能或安全边界变化时同步更新文档。仓库内维护 `README.md`（使用与安全说明）及本文（协作约定）。`docs/` 仅保留本地参考资料，不纳入 Git。本地参考文件：
+- 功能或安全边界变化时同步更新文档。仓库内维护英文 `README.md` 与中文 `README.zh.md`（使用与安全说明）及本文（协作约定）。`docs/` 仅保留本地参考资料，不纳入 Git。本地参考文件：
   - `docs/DESIGN.md`：设计参考。
   - `docs/RULES.md`：规则、签名与发布。
   - `docs/AI-CLEANUP-REVIEW.md`：AI 数据分类与安全审阅。
