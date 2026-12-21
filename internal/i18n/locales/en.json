@@ -849,6 +849,8 @@
   "rule.browser.safari-cache.reason": "Network cache, downloaded again on the next visit",
   "rule.browser.safari-sandbox-cache.reason": "Network cache inside the sandbox, downloaded again on the next visit",
   "rule.browser.vivaldi-support.name": "Vivaldi cache",
+  "rule.codex.preserve-cache.name": "Codex desktop cache protection",
+  "rule.codex.preserve-cache.reason": "Codex desktop cache contents are unverified, so generic cache cleanup skips them.",
   "rule.desktop.installers.name": "Desktop installers",
   "rule.desktop.installers.reason": "Old installer images and application installer archives on the Desktop",
   "rule.developer.bun-cache.name": "Bun install cache",

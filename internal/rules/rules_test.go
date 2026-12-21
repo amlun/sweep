@@ -16,7 +16,7 @@ func TestBuiltinPreservesSensitiveCachesAndPersonalDefaults(t *testing.T) {
 		items, err := set.Protected("/Users/demo", mode)
 		want := 4
 		if mode != "uninstall" {
-			want = 6
+			want = 7
 		}
 		if err != nil || len(items) != want {
 			t.Fatalf("missing sensitive cache protection in %s: %+v %v", mode, items, err)
@@ -710,9 +710,19 @@ func TestBuiltinMoleAlignedPythonCachesHaveOwnerGuardsAndKeepVirtualenvs(t *test
 		for _, path := range []string{
 			"/Users/demo/Library/Caches/pypoetry/virtualenvs",
 			"/Users/demo/.cache/pypoetry/virtualenvs",
+			"/Users/demo/Library/Caches/Codex",
 		} {
 			if !paths[path] {
-				t.Fatalf("%s does not preserve Poetry virtualenvs at %s", mode, path)
+				t.Fatalf("%s does not preserve %s", mode, path)
+			}
+		}
+		for _, path := range []string{
+			"/Users/demo/Library/Caches/CodexHelper",
+			"/Users/demo/Library/Caches/Codex Something",
+			"/Users/demo/Library/Caches/com.openai.codex",
+		} {
+			if paths[path] {
+				t.Fatalf("%s preserved unrelated cache %s", mode, path)
 			}
 		}
 	}
