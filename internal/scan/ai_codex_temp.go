@@ -12,7 +12,10 @@ import (
 
 // Chromium/Electron startup copies use "." + bundle id + "." + 6 random
 // [A-Za-z0-9] characters. Only that exact shape is listed.
-var codexDesktopTempName = regexp.MustCompile(`^\.com\.openai\.codex\.[A-Za-z0-9]{6}$`)
+var (
+	codexDesktopTempName     = regexp.MustCompile(`^\.com\.openai\.codex\.[A-Za-z0-9]{6}$`)
+	darwinUserTempDirPattern = regexp.MustCompile(`^/private/var/folders/[^/]+/[^/]+/T$`)
+)
 
 const (
 	codexDesktopTempBundle   = "com.openai.codex"
@@ -57,8 +60,12 @@ func goTestBinary() bool {
 	return strings.HasSuffix(base, ".test") || strings.HasSuffix(base, ".test.exe")
 }
 
+func darwinUserTempDirShape(path string) bool {
+	return darwinUserTempDirPattern.MatchString(path)
+}
+
 // acceptDarwinUserTempDir keeps only a clean absolute Darwin user temp root
-// whose resolved path sits under /private/var/folders/ and ends in T.
+// whose resolved path is exactly /private/var/folders/<xx>/<yy>/T.
 func acceptDarwinUserTempDir(raw string) string {
 	path := strings.TrimSpace(raw)
 	path = strings.TrimRight(path, "/")
@@ -73,10 +80,7 @@ func acceptDarwinUserTempDir(raw string) string {
 		return ""
 	}
 	resolved = filepath.Clean(resolved)
-	if !filepath.IsAbs(resolved) || filepath.Base(resolved) != "T" {
-		return ""
-	}
-	if !strings.HasPrefix(resolved, "/private/var/folders/") {
+	if !filepath.IsAbs(resolved) || !darwinUserTempDirShape(resolved) {
 		return ""
 	}
 	return resolved

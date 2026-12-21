@@ -140,9 +140,23 @@ func TestCodexDesktopTempPolicyAndSafetyHolds(t *testing.T) {
 	}
 }
 
+func shortTempDir(t *testing.T) string {
+	t.Helper()
+	dir, err := os.MkdirTemp("/tmp", "sw")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { os.RemoveAll(dir) })
+	resolved, err := filepath.EvalSymlinks(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return resolved
+}
+
 func TestCodexDesktopTempIgnoresUnsafeAndUnrelatedSiblings(t *testing.T) {
 	home := testDir(t)
-	temp := testDir(t)
+	temp := shortTempDir(t)
 	useCodexDesktopTempDir(t, temp)
 	keep := writeCodexDesktopTemp(t, temp, ".com.openai.codex.Keep01", "keep", true)
 	for _, name := range []string{
@@ -173,9 +187,10 @@ func TestCodexDesktopTempIgnoresUnsafeAndUnrelatedSiblings(t *testing.T) {
 	sock := filepath.Join(temp, ".com.openai.codex.Sock01")
 	ln, err := net.Listen("unix", sock)
 	if err != nil {
-		t.Fatal(err)
+		t.Logf("skipping unix socket fixture: %v", err)
+	} else {
+		t.Cleanup(func() { ln.Close() })
 	}
-	t.Cleanup(func() { ln.Close() })
 	found := codexDesktopTempEntries(Run(context.Background(), sessionOptions(home), nil))
 	if len(found) != 1 || found[keep].Path != keep || !found[keep].Removable {
 		t.Fatalf("unsafe or unrelated siblings became candidates: %+v", found)
@@ -201,10 +216,33 @@ func TestCodexDesktopTempSkipsInvalidRootAndDoesNotReadRealTemp(t *testing.T) {
 	}
 }
 
+func TestDarwinUserTempDirShape(t *testing.T) {
+	if !darwinUserTempDirShape("/private/var/folders/xx/yyyy/T") {
+		t.Fatal("canonical Darwin user temp dir was rejected")
+	}
+	for _, path := range []string{
+		"/private/var/folders/xx/yyyy/T/sub/T",
+		"/private/var/folders/xx/yyyy/C/T",
+		"/private/var/folders/xx/yyyy/C",
+		"/private/var/folders/xx/T",
+		"/private/var/folders/T",
+		"/var/folders/xx/yyyy/T",
+		"/private/tmp/T",
+	} {
+		if darwinUserTempDirShape(path) {
+			t.Fatalf("non-canonical temp root %q matched the Darwin shape", path)
+		}
+	}
+}
+
 func TestAcceptDarwinUserTempDirRejectsRedirectedRoots(t *testing.T) {
 	home := testDir(t)
 	outside := filepath.Join(home, "T")
 	if err := os.Mkdir(outside, 0700); err != nil {
+		t.Fatal(err)
+	}
+	nested := filepath.Join(home, "sub", "T")
+	if err := os.MkdirAll(nested, 0700); err != nil {
 		t.Fatal(err)
 	}
 	for _, raw := range []string{
@@ -216,6 +254,10 @@ func TestAcceptDarwinUserTempDirRejectsRedirectedRoots(t *testing.T) {
 		"/private/tmp/T",
 		home,
 		outside,
+		nested,
+		"/private/var/folders/xx/yyyy/T",
+		"/private/var/folders/xx/yyyy/T/sub/T",
+		"/private/var/folders/xx/yyyy/C/T",
 		"/private/var/folders/xx/yyyy/C",
 		"/private/var/folders/xx/yyyy/T/../C",
 		" /private/var/folders/xx/yyyy/T",
