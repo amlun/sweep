@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "version": "2026.12.18.4",
+  "version": "2026.12.21.1",
   "rules": [
     {"id":"browser.arc-support","name":"Arc 缓存","kind":"cleanup","modes":["smart","deep"],"target":{"base":"browser_cache","path":"Application Support/Arc/User Data"},"category":"应用缓存","reason":"浏览器可重新生成的缓存","processes":["Arc","Arc Helper"],"idleFile":true},
     {"id":"browser.arc-direct","name":"Arc 缓存","kind":"cleanup","modes":["smart","deep"],"target":{"base":"browser_cache","path":"Application Support/Arc"},"category":"应用缓存","reason":"浏览器可重新生成的缓存","processes":["Arc","Arc Helper"],"idleFile":true},
@@ -173,6 +173,7 @@
     {"id":"uv.preserve-cache","name":"uv 缓存完整性保护","kind":"preserve","modes":["smart","deep","uninstall"],"target":{"base":"developer_cache","path":"uv"},"reason":"请用 uv cache clean 或 uv cache prune，不要直接删除"},
     {"id":"uv.preserve-cache.macos","name":"uv 缓存完整性保护","kind":"preserve","modes":["smart","deep","uninstall"],"target":{"base":"user_caches","path":"uv"},"reason":"旧配置或自定义布局里的 uv 缓存不清理。请用 uv 的缓存命令。"},
     {"id":"poetry.preserve-virtualenvs","name":"Poetry 虚拟环境保护","kind":"preserve","modes":["smart","deep"],"target":{"base":"user_caches","path":"pypoetry/virtualenvs"},"reason":"含项目正在使用的 Python 和依赖，不当作缓存清理"},
+    {"id":"codex.preserve-cache","name":"Codex 桌面版缓存保护","kind":"preserve","modes":["smart","deep"],"target":{"base":"user_caches","path":"Codex"},"reason":"Codex 桌面版缓存，内容未核实，不作为通用缓存清理"},
     {"id":"poetry.preserve-virtualenvs.xdg","name":"Poetry 虚拟环境保护","kind":"preserve","modes":["smart","deep"],"target":{"base":"developer_cache","path":"pypoetry/virtualenvs"},"reason":"含项目正在使用的 Python 和依赖，不当作缓存清理"},
     {"id":"spotify.preserve-offline","name":"Spotify 离线内容保护","kind":"preserve","modes":["smart","deep","uninstall"],"target":{"base":"user_caches","path":"{bundle_id}"},"bundleIDs":["com.spotify.client"],"reason":"可能含离线音乐，请在应用内管理"},
     {"id":"raycast.preserve-history","name":"Raycast 历史内容保护","kind":"preserve","modes":["smart","deep","uninstall"],"target":{"base":"user_caches","path":"{bundle_id}"},"bundleIDs":["com.raycast.macos"],"reason":"可能含剪贴板历史图片，请在应用内管理"},

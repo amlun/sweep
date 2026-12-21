@@ -849,6 +849,8 @@
   "rule.browser.safari-cache.reason": "网络缓存，下次访问时重新下载",
   "rule.browser.safari-sandbox-cache.reason": "沙盒中的网络缓存，下次访问时重新下载",
   "rule.browser.vivaldi-support.name": "Vivaldi 缓存",
+  "rule.codex.preserve-cache.name": "Codex 桌面版缓存保护",
+  "rule.codex.preserve-cache.reason": "Codex 桌面版缓存，内容未核实，不作为通用缓存清理",
   "rule.desktop.installers.name": "桌面的安装包",
   "rule.desktop.installers.reason": "桌面目录中的旧安装镜像与应用安装压缩包",
   "rule.developer.bun-cache.name": "Bun 安装缓存",

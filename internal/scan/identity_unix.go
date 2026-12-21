@@ -42,6 +42,11 @@ func hasMultipleLinks(fi os.FileInfo) bool {
 	return ok && s.Nlink > 1
 }
 
+func ownedByCurrentUser(fi os.FileInfo) bool {
+	s, ok := fi.Sys().(*syscall.Stat_t)
+	return ok && int(s.Uid) == os.Getuid()
+}
+
 // fileAllocation reports st_blocks in bytes. The count is 512-byte units on Darwin and Linux.
 func fileAllocation(fi os.FileInfo) (int64, bool) {
 	s, ok := fi.Sys().(*syscall.Stat_t)

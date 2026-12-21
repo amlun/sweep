@@ -43,7 +43,7 @@
 - 编辑器日志额外检查期限和占用。对应工具运行或状态未知时保留，Poetry 默认虚拟环境路径受保护。
 - 两页使用相同安全校验。备份识别需要内容证据。选择范围和筛选外已选项保持可见。
 - 浏览器缓存覆盖 Chrome、Edge、Brave、Arc、Vivaldi 的 `Library/Caches` 与 `Library/Application Support` 中已知配置缓存叶目录和共享 shader/component 缓存、Firefox `Library/Caches/Firefox/{Profiles/*,*}/cache2` 与 `Library/Application Support/Firefox/Profiles/*/cache2` 及 Safari 普通/沙盒 `WebKit/NetworkCache`。Arc 还覆盖支持目录直属和下一层中的固定可再生成缓存叶目录。引擎固定根目录与叶目录白名单，规则不能扩大到整个配置或资源库。确认浏览器退出且文件占用状态已知并未占用后，按完整缓存叶目录列出，不受缓存天数限制；执行前重新检查。Cookie、历史、密码、Local Storage、IndexedDB、Service Worker 的 ScriptCache / CacheStorage 保留。
-- 内置规则保护已知 uv 缓存，不直接删除其桶或条目；通用缓存规则也不能覆盖。npx 仅列出已验证元数据的完整旧执行环境，不拆分回收其内部片段，扫描与执行均检查属主和文件占用。Ruff、Parcel、SvelteKit 项目缓存由引擎验证缓存标记或实际依赖/配置证据，执行前重新读取。pytest 和 mypy 同样要求有效缓存标记；pytest 仅支持已知内置缓存布局，`d/` 插件数据、自定义键及未知文件使整项保留。
+- 内置规则保护已知 uv 缓存，不直接删除其桶或条目；通用缓存规则也不能覆盖。`~/Library/Caches/Codex` 同样不作为通用用户缓存清理。npx 仅列出已验证元数据的完整旧执行环境，不拆分回收其内部片段，扫描与执行均检查属主和文件占用。Ruff、Parcel、SvelteKit 项目缓存由引擎验证缓存标记或实际依赖/配置证据，执行前重新读取。pytest 和 mypy 同样要求有效缓存标记；pytest 仅支持已知内置缓存布局，`d/` 插件数据、自定义键及未知文件使整项保留。
 - npx 还需精确匹配已知元数据键、已知版本且依赖一致的锁文件、固定根目录布局，并拒绝嵌套 Git 标记及祖先仓库已跟踪的内容；规则不得改为子目录或绕过占用检查。
 - 已知项目缓存的最小属主与文件占用检查由引擎强制执行。
 - 浏览器缓存的索引、共享块、Simple Cache 伴随文件和 Safari blob 随完整缓存叶目录回收，不能单独列为候选。编辑器缓存仍保留期限与片段复核：共享块只随完整过期目录回收，关联流与未知伴随文件保留；Cache、Code Cache、GPUCache、DawnGraphiteCache、DawnWebGPUCache 的占用检查由引擎强制执行。
@@ -77,6 +77,7 @@
 - 每个回收候选独立刷新属主/应用状态。运行中应用包的识别不区分 `.app` 后缀大小写。复核完成后、调用系统回收接口前再次检查取消，已交给系统的操作不承诺中断。声明了属主的开发缓存、AI 专用管理等流程，状态未知时保留；普通应用缓存的既有回退策略见 `process.go`。
 - Agent linked worktree 本体和源码保留，只允许已验证的可重建产物进入批选。分支与归属仅查询 Git 元数据，不运行可能执行 clean/process 过滤器的 `git status`，修改状态明确标为未检查。配置、凭据、skills 和未知格式不作为垃圾清理。
 - 登记项目内仅检查 `.codex/worktrees`、`.claude/worktrees` 和 `.cursor/worktrees` 这三种隐藏工作树路径。仅 AI 模式按工具根目录识别 Codex `shell_snapshots/` 与 Claude Code `shell-snapshots/` 的直属普通文件，以及 Codex `log/` 直属日志、`tmp/` 直属文件或目录、Claude Code `debug/` 直属日志和 `file-history/` 直属目录。扫描和回收前核对文件名、文件头、身份、链接、保护路径、期限（缓存天数，至少 7 天）、进程和占用。过期且空闲的快照按可重建产物批选。日志、任务输出和文件历史单独确认，不进入批选。仍在保留期限内或工具确知正在运行时保留删除快照，确认后才可选。符号链接、硬链接、保护路径、占用未知、属主未知、含 Git 标记或读取不完整的项不能通过确认清理。状态未知时保留。配置、凭据、skills 和工作树本体不清理。
+- 仅 AI 模式还检查 macOS 用户临时目录的直属项，只列出名称匹配 `^\.com\.openai\.codex\.[A-Za-z0-9]{6}$` 的普通文件。目录用 `/usr/bin/getconf DARWIN_USER_TEMP_DIR` 解析，不信任 `$TMPDIR`；解析结果须为绝对路径，且符号链接解析后位于 `/private/var/folders/` 下、末级为 `T`。至少保留缓存天数且不少于 7 天。检查进程名 `codex`、`Codex`、`ChatGPT` 以及 Bundle ID `com.openai.codex`；运行中可确认后选择，状态未知则不可选。占用、硬链接、非当前用户属主或保护路径不可选。不列入 `codex-clipboard-*`、套接字、锁文件、整个临时目录或 `/private/tmp`。不进入“选择可重建产物”。
 - Claude、Gemini，以及没有状态数据库且 `~/.codex/session_index.jsonl` 与 `~/.codex/cache/session_index.jsonl` 都已完整读取且均未引用的 Codex 会话，仅允许已验证、无关联数据的独立旧会话逐项选择，至少保留 90 天。任一索引引用该会话、任一索引读不完，或存在状态数据库时保留删除快照，确认后才可选。格式无法验证、内容变化、保护路径、占用未知和属主未知不能通过确认清理。
 - 已知应用或工具正在运行、仍在保留期限内、会话有关联待办或索引，属于可确认的策略保留。保护路径、符号链接、硬链接、身份或内容变化、占用未知、属主未知、安装归属不明和共享数据保持不可选。确认后的项目默认仍不预选，移入废纸篓前重新检查身份、链接、大小、mtime 和保护路径；全选与分类选择不能跳过同一次确认。
 - LM Studio 仅处理已验证的完整独立 GGUF v2/v3；分片、伴随配置和未知格式保留。

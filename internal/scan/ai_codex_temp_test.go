@@ -1,0 +1,265 @@
+package scan
+
+import (
+	"context"
+	"net"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+)
+
+func TestMain(m *testing.M) {
+	codexDesktopTempDirHook = func(context.Context) string { return "" }
+	os.Exit(m.Run())
+}
+
+func useCodexDesktopTempDir(t *testing.T, dir string) {
+	t.Helper()
+	prev := codexDesktopTempDirHook
+	codexDesktopTempDirHook = func(context.Context) string { return dir }
+	t.Cleanup(func() { codexDesktopTempDirHook = prev })
+}
+
+func writeCodexDesktopTemp(t *testing.T, dir, name, content string, age bool) string {
+	t.Helper()
+	path := filepath.Join(dir, name)
+	writeFile(t, path, content)
+	if age {
+		old := time.Now().AddDate(0, 0, -30)
+		if err := os.Chtimes(path, old, old); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return path
+}
+
+func codexDesktopTempEntries(r Result) map[string]Entry {
+	found := map[string]Entry{}
+	for _, e := range r.Entries {
+		if e.AI != nil && e.AI.Action == AIActionCleanup && e.AI.Evidence == codexDesktopTempEvidence {
+			found[e.Path] = e
+		}
+	}
+	return found
+}
+
+func TestCodexDesktopTempBecomesSelectableWhenOldAndIdle(t *testing.T) {
+	home := testDir(t)
+	temp := testDir(t)
+	useCodexDesktopTempDir(t, temp)
+	path := writeCodexDesktopTemp(t, temp, ".com.openai.codex.Ab12Cd", "resource-copy", true)
+	r := Run(context.Background(), sessionOptions(home), nil)
+	found := codexDesktopTempEntries(r)
+	e, ok := found[path]
+	if !ok || len(found) != 1 {
+		t.Fatalf("old idle temp copy was not listed: %+v", found)
+	}
+	if !e.Removable || e.AI.Kind != AIOutput || e.AI.Tool != "Codex" || e.AI.IncludedIn != temp || e.AI.Action != AIActionCleanup {
+		t.Fatalf("candidate was not an individual cleanup item: %+v", e)
+	}
+	if e.AI.Impact == "" || e.Root != temp {
+		t.Fatalf("missing review text or temp root: %+v", e)
+	}
+	trash := filepath.Join(testDir(t), "trashed")
+	report := Recycle(context.Background(), []Entry{e}, func(candidate string) error { return os.Rename(candidate, trash) })
+	if report.Moved != 1 {
+		t.Fatalf("old idle temp copy was not recycled: %+v", report)
+	}
+}
+
+func TestCodexDesktopTempPolicyAndSafetyHolds(t *testing.T) {
+	for _, scenario := range []string{"recent", "running-process", "running-bundle", "unknown-process", "unknown-bundle", "open", "protected", "changed"} {
+		t.Run(scenario, func(t *testing.T) {
+			home := testDir(t)
+			temp := testDir(t)
+			useCodexDesktopTempDir(t, temp)
+			path := writeCodexDesktopTemp(t, temp, ".com.openai.codex.Zz9Yy8", "resource-copy", scenario != "recent")
+			opts := sessionOptions(home)
+			switch scenario {
+			case "running-process":
+				opts.Process = func(context.Context, []string) (bool, bool, error) { return true, true, nil }
+			case "running-bundle":
+				opts.RunningBundles = func(context.Context) (map[string]struct{}, bool, error) {
+					return map[string]struct{}{"com.openai.codex": {}}, true, nil
+				}
+			case "unknown-process":
+				opts.Process = func(context.Context, []string) (bool, bool, error) { return false, false, nil }
+			case "unknown-bundle":
+				opts.RunningBundles = func(context.Context) (map[string]struct{}, bool, error) { return nil, false, nil }
+			case "open":
+				opts.OpenFile = func(context.Context, string) (bool, bool, error) { return true, true, nil }
+			case "protected":
+				opts.ProtectedPaths = []string{path}
+			}
+			found := codexDesktopTempEntries(Run(context.Background(), opts, nil))
+			e, ok := found[path]
+			if !ok {
+				t.Fatalf("missing temp candidate: %+v", found)
+			}
+			switch scenario {
+			case "recent", "running-process", "running-bundle":
+				if e.Removable || !e.PolicyKept() {
+					t.Fatalf("policy hold was not selectable after confirmation: %+v", e)
+				}
+				if scenario == "recent" && !strings.Contains(e.PolicyHold, "仍在保留期限内") {
+					t.Fatalf("retention reason missing: %+v", e)
+				}
+				if scenario != "recent" && !strings.Contains(e.PolicyHold, "正在运行") {
+					t.Fatalf("running reason missing: %+v", e)
+				}
+				report := Recycle(context.Background(), []Entry{e}, func(string) error { t.Fatal("unconfirmed temp copy recycled"); return nil })
+				if report.Moved != 0 {
+					t.Fatalf("unconfirmed temp copy moved: %+v", report)
+				}
+				e.Override = true
+				trash := filepath.Join(testDir(t), "trashed")
+				report = Recycle(context.Background(), []Entry{e}, func(candidate string) error { return os.Rename(candidate, trash) })
+				if report.Moved != 1 {
+					t.Fatalf("confirmed temp copy was not recycled: %+v", report)
+				}
+			case "changed":
+				if !e.Removable {
+					t.Fatalf("old idle temp copy was not removable: %+v", e)
+				}
+				writeFile(t, path, "changed")
+				report := Recycle(context.Background(), []Entry{e}, func(string) error { t.Fatal("changed temp copy recycled"); return nil })
+				if report.Moved != 0 || len(report.Failed) != 1 {
+					t.Fatalf("changed temp copy was not rejected: %+v", report)
+				}
+			default:
+				if e.Removable || e.PolicyKept() || e.PolicyHold != "" {
+					t.Fatalf("safety hold became overridable: %+v", e)
+				}
+				if e.Note == "" {
+					t.Fatalf("safety hold had no reason: %+v", e)
+				}
+			}
+		})
+	}
+}
+
+func TestCodexDesktopTempIgnoresUnsafeAndUnrelatedSiblings(t *testing.T) {
+	home := testDir(t)
+	temp := testDir(t)
+	useCodexDesktopTempDir(t, temp)
+	keep := writeCodexDesktopTemp(t, temp, ".com.openai.codex.Keep01", "keep", true)
+	for _, name := range []string{
+		"codex-clipboard-image.png",
+		"com.openai.codex.Ab12Cd",
+		"codex-artifact-session-1",
+		"cursor-agent-logs-501",
+		".com.openai.codex.short",
+		".com.openai.codex.toolong",
+		".com.openai.codex.Ab12C!",
+		"T",
+	} {
+		writeCodexDesktopTemp(t, temp, name, "sibling", true)
+	}
+	if err := os.Mkdir(filepath.Join(temp, ".com.openai.codex.Dir001"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Mkdir(filepath.Join(temp, ".tmpAb12Cd"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(keep, filepath.Join(temp, ".com.openai.codex.Link01")); err != nil {
+		t.Fatal(err)
+	}
+	hard := writeCodexDesktopTemp(t, temp, ".com.openai.codex.Hard01", "hard", true)
+	if err := os.Link(hard, filepath.Join(temp, "hard-alias")); err != nil {
+		t.Fatal(err)
+	}
+	sock := filepath.Join(temp, ".com.openai.codex.Sock01")
+	ln, err := net.Listen("unix", sock)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { ln.Close() })
+	found := codexDesktopTempEntries(Run(context.Background(), sessionOptions(home), nil))
+	if len(found) != 1 || found[keep].Path != keep || !found[keep].Removable {
+		t.Fatalf("unsafe or unrelated siblings became candidates: %+v", found)
+	}
+}
+
+func TestCodexDesktopTempSkipsInvalidRootAndDoesNotReadRealTemp(t *testing.T) {
+	home := testDir(t)
+	fixture := testDir(t)
+	writeCodexDesktopTemp(t, fixture, ".com.openai.codex.Ab12Cd", "should-not-scan", true)
+	if found := codexDesktopTempEntries(Run(context.Background(), sessionOptions(home), nil)); len(found) != 0 {
+		t.Fatalf("scan listed temp copies without the test hook: %+v", found)
+	}
+	link := filepath.Join(testDir(t), "T")
+	if err := os.Symlink(fixture, link); err != nil {
+		t.Fatal(err)
+	}
+	for _, root := range []string{"", "relative/T", filepath.Join(fixture, "missing"), link} {
+		useCodexDesktopTempDir(t, root)
+		if found := codexDesktopTempEntries(Run(context.Background(), sessionOptions(home), nil)); len(found) != 0 {
+			t.Fatalf("invalid temp root %q produced candidates: %+v", root, found)
+		}
+	}
+}
+
+func TestAcceptDarwinUserTempDirRejectsRedirectedRoots(t *testing.T) {
+	home := testDir(t)
+	outside := filepath.Join(home, "T")
+	if err := os.Mkdir(outside, 0700); err != nil {
+		t.Fatal(err)
+	}
+	for _, raw := range []string{
+		"",
+		"T",
+		"/tmp",
+		"/tmp/T",
+		"/private/tmp",
+		"/private/tmp/T",
+		home,
+		outside,
+		"/private/var/folders/xx/yyyy/C",
+		"/private/var/folders/xx/yyyy/T/../C",
+		" /private/var/folders/xx/yyyy/T",
+	} {
+		if got := acceptDarwinUserTempDir(raw); got != "" {
+			t.Fatalf("redirected temp root %q accepted as %q", raw, got)
+		}
+	}
+}
+
+func TestLibraryCachesCodexStaysOutOfGenericCleanup(t *testing.T) {
+	home := testDir(t)
+	codex := filepath.Join(home, "Library/Caches/Codex")
+	inside := filepath.Join(codex, "blob")
+	helper := filepath.Join(home, "Library/Caches/CodexHelper")
+	other := filepath.Join(home, "Library/Caches/com.example.editor")
+	writeFile(t, inside, "unverified")
+	writeFile(t, filepath.Join(helper, "data"), "helper")
+	writeFile(t, filepath.Join(other, "data"), "ordinary")
+	writeFile(t, filepath.Join(home, "Library/Caches/Codex Something/data"), "spaced")
+	writeFile(t, filepath.Join(home, "Library/Caches/com.openai.codex/data"), "bundle")
+	ageTree(t, filepath.Join(home, "Library/Caches"))
+	opts := Options{Mode: Smart, Home: home, Process: idleOwners, OpenFile: func(context.Context, string) (bool, bool, error) { return false, true, nil },
+		RunningBundles: func(context.Context) (map[string]struct{}, bool, error) { return nil, true, nil }}
+	for _, mode := range []Mode{Smart, Deep} {
+		opts.Mode = mode
+		found := map[string]Entry{}
+		for _, e := range Run(context.Background(), opts, nil).Entries {
+			found[e.Path] = e
+			if e.Path == codex || e.Path == inside || strings.HasPrefix(e.Path, codex+string(filepath.Separator)) {
+				t.Fatalf("%s offered Codex cache: %+v", mode, e)
+			}
+		}
+		if _, ok := found[helper]; !ok {
+			t.Fatalf("%s skipped sibling CodexHelper: %+v", mode, found)
+		}
+		if _, ok := found[other]; !ok {
+			t.Fatalf("%s skipped ordinary cache: %+v", mode, found)
+		}
+		if _, ok := found[filepath.Join(home, "Library/Caches/Codex Something")]; !ok {
+			t.Fatalf("%s treated Codex Something as Codex: %+v", mode, found)
+		}
+		if _, ok := found[filepath.Join(home, "Library/Caches/com.openai.codex")]; !ok {
+			t.Fatalf("%s treated com.openai.codex as Codex: %+v", mode, found)
+		}
+	}
+}
