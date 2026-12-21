@@ -34,12 +34,13 @@ var (
 )
 
 type codexDesktopTempPolicy struct {
-	root, path string
-	cutoff     time.Time
-	protected  []string
-	process    func(context.Context, []string) (bool, bool, error)
-	openFile   func(context.Context, string) (bool, bool, error)
-	bundles    *bundleLookup
+	root, path     string
+	cutoff         time.Time
+	protected      []string
+	process        func(context.Context, []string) (bool, bool, error)
+	openFile       func(context.Context, string) (bool, bool, error)
+	runningBundles func(context.Context) (map[string]struct{}, bool, error)
+	bundles        *bundleLookup
 }
 
 func currentCodexDesktopTempDir(ctx context.Context) string {
@@ -109,12 +110,9 @@ func scanAICodexDesktopTemp(ctx context.Context, o Options, r *Result, tick func
 	base := codexDesktopTempPolicy{
 		root: root, cutoff: o.Now.AddDate(0, 0, -max(7, o.CacheDays)),
 		protected: append([]string(nil), o.ProtectedPaths...),
-		process:   o.Process, openFile: o.OpenFile, bundles: bundles,
+		process:   o.Process, openFile: o.OpenFile, runningBundles: o.RunningBundles, bundles: bundles,
 	}
 	err = eachDir(ctx, root, func(de os.DirEntry) error {
-		if err := aiBudget(ctx).take(r); err != nil {
-			return err
-		}
 		name := de.Name()
 		if !codexDesktopTempName.MatchString(name) || name != filepath.Base(name) {
 			return nil
@@ -140,7 +138,7 @@ func scanAICodexDesktopTemp(ctx context.Context, o Options, r *Result, tick func
 		}
 		tick(snap.size)
 		e := Entry{Path: p.path, Root: root, Name: name, Category: aiInventoryCategory(AIOutput), Size: snap.size, Modified: info.ModTime(), State: Complete,
-			AI: &AIInfo{Tool: "Codex", Kind: AIOutput, IncludedIn: root, Impact: codexDesktopTempImpact, Evidence: codexDesktopTempEvidence, Action: AIActionCleanup}}
+			AI: &AIInfo{Tool: "Codex", Kind: AIOutput, Impact: codexDesktopTempImpact, Evidence: codexDesktopTempEvidence, Action: AIActionCleanup}}
 		e.Allocated, e.AllocatedKnown = fileAllocation(info)
 		hold := p.classify(ctx, info, snap.newest, files)
 		if hold != nil {
@@ -168,7 +166,7 @@ func scanAICodexDesktopTemp(ctx context.Context, o Options, r *Result, tick func
 		return add(captured)
 	})
 	if err != nil {
-		if ctx.Err() != nil || errors.Is(err, errLimit) || errors.Is(err, errAIMeasureBudget) {
+		if ctx.Err() != nil || errors.Is(err, errLimit) {
 			return err
 		}
 		r.warnError(err)
@@ -231,7 +229,8 @@ func (p *codexDesktopTempPolicy) validate(ctx context.Context, e Entry) error {
 	if e.Path != p.path || e.Root != p.root || e.AI == nil || e.AI.Tool != "Codex" || e.AI.Kind != AIOutput || e.AI.Action != AIActionCleanup {
 		return errors.New(codexDesktopTempMismatch)
 	}
-	if current := currentCodexDesktopTempDir(ctx); current != "" && current != p.root {
+	current := currentCodexDesktopTempDir(ctx)
+	if current == "" || current != p.root {
 		return errors.New(codexDesktopTempMismatch)
 	}
 	info, err := os.Lstat(p.path)
@@ -245,8 +244,12 @@ func (p *codexDesktopTempPolicy) validate(ctx context.Context, e Entry) error {
 	if err != nil || snap.fingerprint != e.fingerprint {
 		return errors.New(codexDesktopTempChanged)
 	}
+	// Recycle must not reuse the scan-time bundleLookup cache. Codex can start
+	// after the scan under a process name that does not match the owner list.
+	check := *p
+	check.bundles = &bundleLookup{fn: p.runningBundles}
 	h := holdScan{entry: e}
-	if err := h.keep(p.classify(ctx, info, snap.newest, nil)); err != nil {
+	if err := h.keep(check.classify(ctx, info, snap.newest, nil)); err != nil {
 		return err
 	}
 	return h.err()

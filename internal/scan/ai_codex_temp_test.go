@@ -2,6 +2,7 @@ package scan
 
 import (
 	"context"
+	"fmt"
 	"net"
 	"os"
 	"path/filepath"
@@ -56,8 +57,11 @@ func TestCodexDesktopTempBecomesSelectableWhenOldAndIdle(t *testing.T) {
 	if !ok || len(found) != 1 {
 		t.Fatalf("old idle temp copy was not listed: %+v", found)
 	}
-	if !e.Removable || e.AI.Kind != AIOutput || e.AI.Tool != "Codex" || e.AI.IncludedIn != temp || e.AI.Action != AIActionCleanup {
+	if !e.Removable || e.AI.Kind != AIOutput || e.AI.Tool != "Codex" || e.AI.IncludedIn != "" || e.AI.Action != AIActionCleanup {
 		t.Fatalf("candidate was not an individual cleanup item: %+v", e)
+	}
+	if r.Bytes < e.Size {
+		t.Fatalf("temp copy was omitted from the AI total: bytes=%d size=%d", r.Bytes, e.Size)
 	}
 	if e.AI.Impact == "" || e.Root != temp {
 		t.Fatalf("missing review text or temp root: %+v", e)
@@ -265,6 +269,106 @@ func TestAcceptDarwinUserTempDirRejectsRedirectedRoots(t *testing.T) {
 		if got := acceptDarwinUserTempDir(raw); got != "" {
 			t.Fatalf("redirected temp root %q accepted as %q", raw, got)
 		}
+	}
+}
+
+func TestCodexDesktopTempRecycleRefreshesBundleState(t *testing.T) {
+	home := testDir(t)
+	temp := testDir(t)
+	useCodexDesktopTempDir(t, temp)
+	path := writeCodexDesktopTemp(t, temp, ".com.openai.codex.Ab12Cd", "resource-copy", true)
+	running := false
+	known := true
+	opts := sessionOptions(home)
+	opts.RunningBundles = func(context.Context) (map[string]struct{}, bool, error) {
+		if !known {
+			return nil, false, nil
+		}
+		if running {
+			return map[string]struct{}{"com.openai.codex": {}}, true, nil
+		}
+		return nil, true, nil
+	}
+	found := codexDesktopTempEntries(Run(context.Background(), opts, nil))
+	e, ok := found[path]
+	if !ok || !e.Removable {
+		t.Fatalf("idle temp copy was not removable at scan: %+v", found)
+	}
+	running = true
+	report := Recycle(context.Background(), []Entry{e}, func(string) error { t.Fatal("temp copy recycled after Codex started"); return nil })
+	if report.Moved != 0 || len(report.Failed) != 1 {
+		t.Fatalf("recycle reused the scan-time bundle cache: %+v", report)
+	}
+	if _, err := os.Lstat(path); err != nil {
+		t.Fatalf("still-used temp copy was moved: %v", err)
+	}
+	running = false
+	known = false
+	report = Recycle(context.Background(), []Entry{e}, func(string) error { t.Fatal("temp copy recycled with unknown bundle state"); return nil })
+	if report.Moved != 0 || len(report.Failed) != 1 {
+		t.Fatalf("unknown recycle-time bundle state was not kept: %+v", report)
+	}
+}
+
+func TestCodexDesktopTempUnrelatedSiblingsDoNotStarveLaterAIScans(t *testing.T) {
+	home := testDir(t)
+	temp := testDir(t)
+	useCodexDesktopTempDir(t, temp)
+	model := makeLMModel(t, home, "model.gguf", 0)
+	keep := writeCodexDesktopTemp(t, temp, ".com.openai.codex.Keep01", "keep", true)
+	for i := 0; i < 24; i++ {
+		writeCodexDesktopTemp(t, temp, fmt.Sprintf("unrelated-%02d", i), "sibling", true)
+	}
+	for i := 0; i < 20; i++ {
+		writeCodexDesktopTemp(t, temp, fmt.Sprintf(".com.openai.codex.M%05d", i), "match", true)
+	}
+	previous := maxAIMeasureNodes
+	maxAIMeasureNodes = 16
+	t.Cleanup(func() { maxAIMeasureNodes = previous })
+	result := Run(context.Background(), sessionOptions(home), nil)
+	found := codexDesktopTempEntries(result)
+	if found[keep].Path != keep || len(found) < 2 {
+		t.Fatalf("matching temp copies missing after a crowded temp directory: %+v", found)
+	}
+	models := modelChildren(result, "LM Studio")
+	if len(models) == 0 {
+		t.Fatalf("later model scan was skipped after listing Darwin temp siblings: %+v", result.Entries)
+	}
+	seen := false
+	for _, entry := range models {
+		if entry.Path == model {
+			seen = true
+			break
+		}
+	}
+	if !seen {
+		t.Fatalf("LM Studio model missing after temp listing: %+v", models)
+	}
+}
+
+func TestCodexDesktopTempKeepsFileWhenTempRootCannotBeConfirmed(t *testing.T) {
+	home := testDir(t)
+	temp := testDir(t)
+	useCodexDesktopTempDir(t, temp)
+	path := writeCodexDesktopTemp(t, temp, ".com.openai.codex.Ab12Cd", "resource-copy", true)
+	found := codexDesktopTempEntries(Run(context.Background(), sessionOptions(home), nil))
+	e, ok := found[path]
+	if !ok || !e.Removable {
+		t.Fatalf("idle temp copy was not removable at scan: %+v", found)
+	}
+	codexDesktopTempDirHook = func(context.Context) string { return "" }
+	report := Recycle(context.Background(), []Entry{e}, func(string) error { t.Fatal("temp copy recycled without a confirmed temp root"); return nil })
+	if report.Moved != 0 || len(report.Failed) != 1 {
+		t.Fatalf("unconfirmed temp root still recycled: %+v", report)
+	}
+	if _, err := os.Lstat(path); err != nil {
+		t.Fatalf("temp copy was moved after root lookup failed: %v", err)
+	}
+	other := testDir(t)
+	codexDesktopTempDirHook = func(context.Context) string { return other }
+	report = Recycle(context.Background(), []Entry{e}, func(string) error { t.Fatal("temp copy recycled after temp root changed"); return nil })
+	if report.Moved != 0 || len(report.Failed) != 1 {
+		t.Fatalf("changed temp root still recycled: %+v", report)
 	}
 }
 
