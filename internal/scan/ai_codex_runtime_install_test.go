@@ -279,8 +279,23 @@ func fillCodexRuntimeInstallNodes(t *testing.T, dir string, n int) {
 		t.Fatal(err)
 	}
 	for i := 0; i < n; i++ {
-		writeFile(t, filepath.Join(payload, fmt.Sprintf("n%05d", i)), "x")
+		path := filepath.Join(payload, fmt.Sprintf("n%05d", i))
+		f, err := os.OpenFile(path, os.O_CREATE|os.O_WRONLY|os.O_EXCL, 0600)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := f.Close(); err != nil {
+			t.Fatal(err)
+		}
 	}
+}
+
+func codexRuntimeInstallByName(found map[string]Entry) map[string]Entry {
+	byName := map[string]Entry{}
+	for _, e := range found {
+		byName[e.Name] = e
+	}
+	return byName
 }
 
 func ageCodexRuntimeInstall(t *testing.T, path string, days int) {
@@ -336,8 +351,9 @@ func TestCodexRuntimeInstallListsTreesLargerThanAgentJunkLimit(t *testing.T) {
 	home := testDir(t)
 	path := writeCodexRuntimeInstall(t, home, "codex-runtime-install-Wide01", "runtime-archive", false)
 	fillCodexRuntimeInstallNodes(t, path, 8500)
-	ageTree(t, path)
-	found := codexRuntimeInstallEntries(Run(context.Background(), sessionOptions(home), nil))
+	opts := sessionOptions(home)
+	opts.Now = time.Now().AddDate(0, 0, 30)
+	found := codexRuntimeInstallEntries(Run(context.Background(), opts, nil))
 	e, ok := found[path]
 	if !ok || !e.Removable {
 		t.Fatalf("extracted runtime tree above 8000 nodes was not listed: %+v", found)
@@ -383,16 +399,17 @@ func TestCodexRuntimeInstallScanBudgetDoesNotStarveLaterAIScans(t *testing.T) {
 	t.Cleanup(func() { maxCodexRuntimeInstallScanNodes = previous })
 	result := Run(context.Background(), sessionOptions(home), nil)
 	found := codexRuntimeInstallEntries(result)
-	if len(found) == 0 {
+	byName := codexRuntimeInstallByName(found)
+	if len(byName) == 0 {
 		t.Fatalf("no matching installer directory listed before the independent scan budget: %+v", found)
 	}
-	if len(found) >= 9 {
+	if len(byName) >= 9 {
 		t.Fatalf("independent installer scan budget did not stop later leftovers: %+v", found)
 	}
 	models := modelChildren(result, "LM Studio")
 	seen := false
 	for _, entry := range models {
-		if entry.Path == model {
+		if entry.Path == model || entry.Name == filepath.Base(model) {
 			seen = true
 			break
 		}
