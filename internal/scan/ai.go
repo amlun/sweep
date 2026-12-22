@@ -165,6 +165,11 @@ func scanAI(ctx context.Context, o Options, r *Result, tick func(int64), add fun
 			return err
 		}
 	}
+	if err := scanAICodexRuntimeInstall(ctx, o, r, tick, add); err != nil {
+		if !errors.Is(err, errAIMeasureBudget) {
+			return err
+		}
+	}
 	if err := scanAIModels(ctx, o, paths, r, tick, add); err != nil {
 		if errors.Is(err, errAIMeasureBudget) {
 			return nil
