@@ -15,6 +15,19 @@ import (
 // is listed; the installed runtime and the parent folder stay untouched.
 var codexRuntimeInstallName = regexp.MustCompile(`^codex-runtime-install-[A-Za-z0-9._-]+$`)
 
+// Extracted macOS runtimes can exceed 10,800 nodes and contain internal
+// symlinks. These limits stay independent of the shared AI measurement budget.
+var (
+	maxCodexRuntimeInstallTreeNodes = 50000
+	maxCodexRuntimeInstallScanNodes = 200000
+)
+
+var (
+	errCodexRuntimeInstallSkip      = errors.New("codex runtime install candidate skipped")
+	errCodexRuntimeInstallTreeLimit = errors.New("临时安装目录超过扫描节点上限，已跳过")
+	errCodexRuntimeInstallBudget    = errors.New("Codex 运行环境安装残留扫描已达到数量上限")
+)
+
 const (
 	codexRuntimeInstallImpact   = "Codex 桌面版安装运行环境时留下的临时目录，需要时会重新下载"
 	codexRuntimeInstallEvidence = "Codex 桌面版运行环境安装留下的临时目录"
@@ -23,6 +36,23 @@ const (
 	codexRuntimeInstallOwner    = "无法确认 Codex 运行状态，已保留"
 	codexRuntimeInstallMismatch = "临时安装目录归属已变化，请重新扫描"
 )
+
+type codexRuntimeInstallBudget struct {
+	nodes    int
+	reported bool
+}
+
+func (b *codexRuntimeInstallBudget) take(r *Result) error {
+	if b.nodes >= maxCodexRuntimeInstallScanNodes {
+		if r != nil && !b.reported {
+			r.warn(errCodexRuntimeInstallBudget.Error())
+			b.reported = true
+		}
+		return errCodexRuntimeInstallBudget
+	}
+	b.nodes++
+	return nil
+}
 
 type codexRuntimeInstallPolicy struct {
 	root, path     string
@@ -63,6 +93,7 @@ func scanAICodexRuntimeInstall(ctx context.Context, o Options, r *Result, tick f
 		protected: append([]string(nil), o.ProtectedPaths...),
 		process:   o.Process, openFile: o.OpenFile, runningBundles: o.RunningBundles, bundles: bundles,
 	}
+	budget := &codexRuntimeInstallBudget{}
 	err = eachDir(ctx, root, func(de os.DirEntry) error {
 		name := de.Name()
 		if !codexRuntimeInstallName.MatchString(name) || name != filepath.Base(name) {
@@ -80,9 +111,12 @@ func scanAICodexRuntimeInstall(ctx context.Context, o Options, r *Result, tick f
 		if !ownedByCurrentUser(info) {
 			return nil
 		}
-		if err := agentTreeSafe(ctx, p.path, dirInfo); err != nil {
+		if err := codexRuntimeInstallTreeSafe(ctx, p.path, dirInfo, budget, r); err != nil {
 			if ctx.Err() != nil {
 				return ctx.Err()
+			}
+			if errors.Is(err, errCodexRuntimeInstallTreeLimit) {
+				r.warn(err.Error())
 			}
 			return nil
 		}
@@ -94,7 +128,7 @@ func scanAICodexRuntimeInstall(ctx context.Context, o Options, r *Result, tick f
 			return nil
 		}
 		tick(snap.size)
-		e := Entry{Path: p.path, Root: root, Name: name, Category: aiInventoryCategory(AIOutput), Size: snap.size, Modified: info.ModTime(), Directory: true, State: Complete,
+		e := Entry{Path: p.path, Root: root, Name: name, Category: aiInventoryCategory(AIOutput), Size: snap.size, Modified: snap.newest, Directory: true, State: Complete,
 			AI: &AIInfo{Tool: "Codex", Kind: AIOutput, Impact: codexRuntimeInstallImpact, Evidence: codexRuntimeInstallEvidence, Action: AIActionCleanup}}
 		e.Allocated, e.AllocatedKnown = fileAllocation(info)
 		hold := p.classify(ctx, info, snap.newest, files)
@@ -112,6 +146,7 @@ func scanAICodexRuntimeInstall(ctx context.Context, o Options, r *Result, tick f
 		captured.AI = e.AI
 		captured.aiPolicy = &p
 		captured.Allocated, captured.AllocatedKnown = e.Allocated, e.AllocatedKnown
+		captured.Modified = snap.newest
 		captured.State = Complete
 		if hold != nil {
 			reason, _ := holdReason(hold)
@@ -203,7 +238,7 @@ func (p *codexRuntimeInstallPolicy) validate(ctx context.Context, e Entry) error
 	if !ownedByCurrentUser(info) || differentDevice(rootInfo, info) {
 		return errors.New(codexRuntimeInstallChanged)
 	}
-	if err := agentTreeSafe(ctx, p.path, rootInfo); err != nil {
+	if err := codexRuntimeInstallTreeSafe(ctx, p.path, rootInfo, nil, nil); err != nil {
 		return errors.New(codexRuntimeInstallChanged)
 	}
 	snap, err := snapshotOnDevice(ctx, p.path, nil, 0, rootInfo)
@@ -219,4 +254,67 @@ func (p *codexRuntimeInstallPolicy) validate(ctx context.Context, e Entry) error
 		return err
 	}
 	return h.err()
+}
+
+// Candidate folders and their parents stay on securePath. Internal runtime
+// symlinks are measured with Lstat and never followed.
+func codexRuntimeInstallTreeSafe(ctx context.Context, root string, rootInfo os.FileInfo, budget *codexRuntimeInstallBudget, r *Result) error {
+	nodes := 0
+	var walk func(string, int) error
+	walk = func(path string, depth int) error {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		if depth > 64 {
+			return errCodexRuntimeInstallSkip
+		}
+		info, err := os.Lstat(path)
+		if err != nil {
+			return err
+		}
+		if rootInfo != nil && differentDevice(rootInfo, info) {
+			return errCodexRuntimeInstallSkip
+		}
+		if !ownedByCurrentUser(info) {
+			return errCodexRuntimeInstallSkip
+		}
+		if path == root && (info.Mode()&os.ModeSymlink != 0 || !info.IsDir()) {
+			return errCodexRuntimeInstallSkip
+		}
+		if info.Mode()&os.ModeSymlink != 0 {
+			return nil
+		}
+		if !info.IsDir() {
+			if info.Mode().IsRegular() {
+				if hasMultipleLinks(info) {
+					return errCodexRuntimeInstallSkip
+				}
+				return nil
+			}
+			if harmlessSpecial(info.Mode()) {
+				return nil
+			}
+			return errCodexRuntimeInstallSkip
+		}
+		if filepath.Base(path) == ".git" || filepath.Base(path) == ".hg" {
+			return errCodexRuntimeInstallSkip
+		}
+		return eachDir(ctx, path, func(de os.DirEntry) error {
+			nodes++
+			if nodes > maxCodexRuntimeInstallTreeNodes {
+				return errCodexRuntimeInstallTreeLimit
+			}
+			if budget != nil {
+				if err := budget.take(r); err != nil {
+					return err
+				}
+			}
+			name := de.Name()
+			if name == ".git" || name == ".hg" {
+				return errCodexRuntimeInstallSkip
+			}
+			return walk(filepath.Join(path, name), depth+1)
+		})
+	}
+	return walk(root, 0)
 }

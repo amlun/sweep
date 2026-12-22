@@ -7,6 +7,9 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
+
+	"golang.org/x/sys/unix"
 )
 
 func writeCodexRuntimeInstall(t *testing.T, home, name, content string, age bool) string {
@@ -261,5 +264,240 @@ func TestCodexRuntimeInstallStaysOutOfNonAIModes(t *testing.T) {
 				t.Fatalf("%s listed Codex runtime installer directory: %+v", mode, e)
 			}
 		}
+	}
+}
+
+func lchtimes(path string, stamp time.Time) error {
+	ts := unix.NsecToTimeval(stamp.UnixNano())
+	return unix.Lutimes(path, []unix.Timeval{ts, ts})
+}
+
+func fillCodexRuntimeInstallNodes(t *testing.T, dir string, n int) {
+	t.Helper()
+	payload := filepath.Join(dir, "payload")
+	if err := os.MkdirAll(payload, 0700); err != nil {
+		t.Fatal(err)
+	}
+	for i := 0; i < n; i++ {
+		writeFile(t, filepath.Join(payload, fmt.Sprintf("n%05d", i)), "x")
+	}
+}
+
+func ageCodexRuntimeInstall(t *testing.T, path string, days int) {
+	t.Helper()
+	old := time.Now().AddDate(0, 0, -days)
+	if err := filepath.Walk(path, func(p string, info os.FileInfo, err error) error {
+		if err != nil {
+			return err
+		}
+		return os.Chtimes(p, old, old)
+	}); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestCodexRuntimeInstallAllowsInternalSymlinksWithoutFollowing(t *testing.T) {
+	home := testDir(t)
+	outside := testDir(t)
+	secret := filepath.Join(outside, "secret.bin")
+	writeFile(t, secret, strings.Repeat("outside-target", 64))
+	path := writeCodexRuntimeInstall(t, home, "codex-runtime-install-Link01", "runtime-archive", false)
+	link := filepath.Join(path, "payload", "codex-primary-runtime", "dependencies", "python", "lib", "pkgconfig", "python3.pc")
+	if err := os.MkdirAll(filepath.Dir(link), 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(secret, link); err != nil {
+		t.Fatal(err)
+	}
+	ageTree(t, path)
+	old := time.Now().AddDate(0, 0, -30)
+	if err := lchtimes(link, old); err != nil {
+		t.Fatal(err)
+	}
+	found := codexRuntimeInstallEntries(Run(context.Background(), sessionOptions(home), nil))
+	e, ok := found[path]
+	if !ok || !e.Removable {
+		t.Fatalf("installer directory with an internal runtime symlink was not listed: %+v", found)
+	}
+	if e.Size != int64(len("runtime-archive")) {
+		t.Fatalf("internal symlink target was followed while measuring: size=%d", e.Size)
+	}
+	trash := filepath.Join(testDir(t), "trashed")
+	report := Recycle(context.Background(), []Entry{e}, func(candidate string) error { return os.Rename(candidate, trash) })
+	if report.Moved != 1 {
+		t.Fatalf("installer directory with an internal symlink was not recycled: %+v", report)
+	}
+	if _, err := os.Lstat(secret); err != nil {
+		t.Fatalf("symlink target outside the installer directory was removed: %v", err)
+	}
+}
+
+func TestCodexRuntimeInstallListsTreesLargerThanAgentJunkLimit(t *testing.T) {
+	home := testDir(t)
+	path := writeCodexRuntimeInstall(t, home, "codex-runtime-install-Wide01", "runtime-archive", false)
+	fillCodexRuntimeInstallNodes(t, path, 8500)
+	ageTree(t, path)
+	found := codexRuntimeInstallEntries(Run(context.Background(), sessionOptions(home), nil))
+	e, ok := found[path]
+	if !ok || !e.Removable {
+		t.Fatalf("extracted runtime tree above 8000 nodes was not listed: %+v", found)
+	}
+}
+
+func TestCodexRuntimeInstallSkipsTreesOverNodeLimit(t *testing.T) {
+	home := testDir(t)
+	path := writeCodexRuntimeInstall(t, home, "codex-runtime-install-Huge01", "runtime-archive", false)
+	fillCodexRuntimeInstallNodes(t, path, 40)
+	ageTree(t, path)
+	previous := maxCodexRuntimeInstallTreeNodes
+	maxCodexRuntimeInstallTreeNodes = 16
+	t.Cleanup(func() { maxCodexRuntimeInstallTreeNodes = previous })
+	result := Run(context.Background(), sessionOptions(home), nil)
+	if found := codexRuntimeInstallEntries(result); len(found) != 0 {
+		t.Fatalf("over-limit installer directory was listed: %+v", found)
+	}
+	if _, err := os.Lstat(path); err != nil {
+		t.Fatalf("over-limit installer directory was removed: %v", err)
+	}
+	warned := false
+	for _, warning := range result.Warnings {
+		if strings.Contains(warning, "超过扫描节点上限") {
+			warned = true
+			break
+		}
+	}
+	if !warned {
+		t.Fatalf("over-limit installer directory had no skip reason: %+v", result.Warnings)
+	}
+}
+
+func TestCodexRuntimeInstallScanBudgetDoesNotStarveLaterAIScans(t *testing.T) {
+	home := testDir(t)
+	model := makeLMModel(t, home, "model.gguf", 0)
+	keep := writeCodexRuntimeInstall(t, home, "codex-runtime-install-Keep01", "keep", true)
+	for i := 0; i < 8; i++ {
+		writeCodexRuntimeInstall(t, home, fmt.Sprintf("codex-runtime-install-M%05d", i), "match", true)
+	}
+	previous := maxCodexRuntimeInstallScanNodes
+	maxCodexRuntimeInstallScanNodes = 4
+	t.Cleanup(func() { maxCodexRuntimeInstallScanNodes = previous })
+	result := Run(context.Background(), sessionOptions(home), nil)
+	found := codexRuntimeInstallEntries(result)
+	if found[keep].Path != keep {
+		t.Fatalf("first matching installer directory missing before the independent scan budget: %+v", found)
+	}
+	if len(found) >= 9 {
+		t.Fatalf("independent installer scan budget did not stop later leftovers: %+v", found)
+	}
+	models := modelChildren(result, "LM Studio")
+	seen := false
+	for _, entry := range models {
+		if entry.Path == model {
+			seen = true
+			break
+		}
+	}
+	if !seen {
+		t.Fatalf("later model scan was skipped after the installer scan budget: %+v", models)
+	}
+}
+
+func TestCodexRuntimeInstallSkipsInternalHardLinks(t *testing.T) {
+	home := testDir(t)
+	path := writeCodexRuntimeInstall(t, home, "codex-runtime-install-Hard01", "runtime-archive", false)
+	src := filepath.Join(path, "payload", "node-runtime.tar.xz")
+	if err := os.Link(src, filepath.Join(path, "payload", "alias.tar.xz")); err != nil {
+		t.Fatal(err)
+	}
+	ageTree(t, path)
+	if found := codexRuntimeInstallEntries(Run(context.Background(), sessionOptions(home), nil)); len(found) != 0 {
+		t.Fatalf("installer directory with an internal hard link became a candidate: %+v", found)
+	}
+}
+
+func TestCodexRuntimeInstallSkipsUnreadableSubdirectories(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("directory permission denial cannot be established as root")
+	}
+	home := testDir(t)
+	path := writeCodexRuntimeInstall(t, home, "codex-runtime-install-Deny01", "runtime-archive", false)
+	blocked := filepath.Join(path, "payload", "locked")
+	if err := os.MkdirAll(blocked, 0700); err != nil {
+		t.Fatal(err)
+	}
+	writeFile(t, filepath.Join(blocked, "secret.bin"), "hidden")
+	ageTree(t, path)
+	if err := os.Chmod(blocked, 0); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.Chmod(blocked, 0700) })
+	if f, err := os.Open(blocked); err == nil {
+		f.Close()
+		t.Skip("test runner bypasses directory permissions")
+	}
+	if found := codexRuntimeInstallEntries(Run(context.Background(), sessionOptions(home), nil)); len(found) != 0 {
+		t.Fatalf("installer directory with an unreadable child became a candidate: %+v", found)
+	}
+}
+
+func TestCodexRuntimeInstallHonorsCacheDaysAboveSeven(t *testing.T) {
+	home := testDir(t)
+	path := writeCodexRuntimeInstall(t, home, "codex-runtime-install-Age010", "runtime-archive", false)
+	ageCodexRuntimeInstall(t, path, 10)
+	opts := sessionOptions(home)
+	opts.Now = time.Now()
+	opts.CacheDays = 14
+	found := codexRuntimeInstallEntries(Run(context.Background(), opts, nil))
+	e, ok := found[path]
+	if !ok || e.Removable || !e.PolicyKept() || !strings.Contains(e.PolicyHold, "仍在保留期限内") {
+		t.Fatalf("CacheDays=14 did not keep a 10-day-old installer directory: %+v", found)
+	}
+	opts.CacheDays = 7
+	found = codexRuntimeInstallEntries(Run(context.Background(), opts, nil))
+	e, ok = found[path]
+	if !ok || !e.Removable {
+		t.Fatalf("CacheDays=7 did not release a 10-day-old installer directory: %+v", found)
+	}
+}
+
+func TestCodexRuntimeInstallUsesNewestChildTime(t *testing.T) {
+	home := testDir(t)
+	path := writeCodexRuntimeInstall(t, home, "codex-runtime-install-New001", "runtime-archive", true)
+	child := filepath.Join(path, "payload", "node-runtime.tar.xz")
+	now := time.Now()
+	if err := os.Chtimes(child, now, now); err != nil {
+		t.Fatal(err)
+	}
+	found := codexRuntimeInstallEntries(Run(context.Background(), sessionOptions(home), nil))
+	e, ok := found[path]
+	if !ok {
+		t.Fatalf("missing installer candidate after a nested file update: %+v", found)
+	}
+	if e.Removable || !e.PolicyKept() || !strings.Contains(e.PolicyHold, "仍在保留期限内") {
+		t.Fatalf("nested file update did not refresh retention: %+v", e)
+	}
+	if e.Modified.Before(now.Add(-2 * time.Second)) {
+		t.Fatalf("Modified did not follow the newest child time: modified=%s newest=%s", e.Modified, now)
+	}
+}
+
+func TestCodexRuntimeInstallRecycleKeepsWhenProcessRestarts(t *testing.T) {
+	home := testDir(t)
+	path := writeCodexRuntimeInstall(t, home, "codex-runtime-install-Proc01", "runtime-archive", true)
+	running := false
+	opts := sessionOptions(home)
+	opts.Process = func(context.Context, []string) (bool, bool, error) { return running, true, nil }
+	found := codexRuntimeInstallEntries(Run(context.Background(), opts, nil))
+	e, ok := found[path]
+	if !ok || !e.Removable {
+		t.Fatalf("idle installer directory was not removable at scan: %+v", found)
+	}
+	running = true
+	report := Recycle(context.Background(), []Entry{e}, func(string) error { t.Fatal("installer directory recycled after Codex restarted"); return nil })
+	if report.Moved != 0 || len(report.Failed) != 1 {
+		t.Fatalf("recycle ignored a restarted Codex process: %+v", report)
+	}
+	if _, err := os.Lstat(path); err != nil {
+		t.Fatalf("still-used installer directory was moved: %v", err)
 	}
 }
