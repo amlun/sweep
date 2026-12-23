@@ -141,9 +141,9 @@ func TestCleanupOutcomeGroupsSkipReasons(t *testing.T) {
 		"cache：lstat /tmp/cache: no such file or directory",
 		"keep：条目已受保护",
 		"log：open /tmp/log: permission denied",
-		"old：文件已变化，请重新扫描",
+		"old：文件已变化，重新扫描",
 	}, false)
-	for _, part := range []string{"已移入废纸篓 2 项", "运行中 1", "不存在 1", "受保护 1", "权限不足 1", "其他 1", "请重新扫描"} {
+	for _, part := range []string{"已移入废纸篓 2 项", "运行中 1", "不存在 1", "受保护 1", "权限不足 1", "其他 1", "重新扫描"} {
 		if !strings.Contains(line, part) {
 			t.Fatalf("missing %q in %s", part, line)
 		}
@@ -155,7 +155,7 @@ func TestCleanupOutcomeGroupsSkipReasons(t *testing.T) {
 	if strings.Contains(stopped, "其他") || !strings.Contains(stopped, "已停止") {
 		t.Fatalf("cancellation counted as a failure: %s", stopped)
 	}
-	misleadingPath := recycleOutcome(0, 0, []string{"/Users/demo/运行中的项目/permission-notes：文件已变化，请重新扫描"}, false)
+	misleadingPath := recycleOutcome(0, 0, []string{"/Users/demo/运行中的项目/permission-notes：文件已变化，重新扫描"}, false)
 	if !strings.Contains(misleadingPath, "其他 1") {
 		t.Fatalf("path text decided the failure reason: %s", misleadingPath)
 	}

@@ -16,4 +16,8 @@ func TestResultNoteUsesModificationTimeForOldFiles(t *testing.T) {
 	if got := resultNote(page(scan.Large), entry); got != entry.Note {
 		t.Fatalf("other pages should keep their note: %q", got)
 	}
+	video := scan.Entry{Name: "export.mov", Category: "大型文件", Note: "视频"}
+	if got := resultNote(page(scan.Large), video); got != "" {
+		t.Fatalf("large-file type note should stay in the tooltip: %q", got)
+	}
 }

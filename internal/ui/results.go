@@ -2,6 +2,7 @@ package ui
 
 import (
 	"fmt"
+	"path/filepath"
 
 	"github.com/amlun/sweep/internal/i18n"
 	"github.com/amlun/sweep/internal/scan"
@@ -14,7 +15,44 @@ func resultNote(current page, e scan.Entry) string {
 	if current == page(scan.Old) && !e.Modified.IsZero() {
 		return "最后修改：" + e.Modified.Local().Format("2006-01-02 15:04")
 	}
+	if current == page(scan.Large) {
+		kind := spaceKind(e)
+		if e.Note == "" || e.Note == kind || e.Note == e.Category {
+			return ""
+		}
+	}
 	return e.Note
+}
+
+type duplicateRow struct {
+	keep   string
+	index  int
+	copies int
+}
+
+func duplicateRows(d *pageData) []duplicateRow {
+	order := make([]string, 0)
+	groups := map[string][]int{}
+	for _, i := range d.visible {
+		e := d.result.Entries[i]
+		keep := e.Path
+		if e.Keep != nil && e.Keep.Path != "" {
+			keep = e.Keep.Path
+		}
+		if _, ok := groups[keep]; !ok {
+			order = append(order, keep)
+		}
+		groups[keep] = append(groups[keep], i)
+	}
+	rows := make([]duplicateRow, 0, len(d.visible)+len(order))
+	for _, keep := range order {
+		indices := groups[keep]
+		rows = append(rows, duplicateRow{keep: keep, index: -1, copies: len(indices)})
+		for _, i := range indices {
+			rows = append(rows, duplicateRow{keep: keep, index: i, copies: len(indices)})
+		}
+	}
+	return rows
 }
 
 func (a *app) resultList(c *native.Context, d *pageData) {
@@ -38,11 +76,46 @@ func (a *app) resultList(c *native.Context, d *pageData) {
 		})
 		return
 	}
-	d.list.Key = func(i int) any { return d.result.Entries[d.visible[i]].Path }
-	native.List(c, &d.list, len(d.visible), func(row int) {
-		i := d.visible[row]
+	grouped := a.page == page(scan.Duplicates)
+	rows := []duplicateRow(nil)
+	count := len(d.visible)
+	if grouped {
+		rows = duplicateRows(d)
+		count = len(rows)
+		d.list.Key = func(i int) any {
+			row := rows[i]
+			if row.index < 0 {
+				return "keep:" + row.keep
+			}
+			return d.result.Entries[row.index].Path
+		}
+	} else {
+		d.list.Key = func(i int) any { return d.result.Entries[d.visible[i]].Path }
+	}
+	native.List(c, &d.list, count, func(row int) {
+		if grouped && rows[row].index < 0 {
+			keep := rows[row].keep
+			native.Row(c).Key("duplicate-group-"+keep).FillWidth().MinHeight(44).Padding(8, 14).Gap(12).AlignItems(native.Center).Background(p.wash(p.muted)).BorderWidth(0, 0, 1, 0).BorderColor(p.border).Children(func() {
+				a.icon(c, "copy", 16, p.categoryColor("重复文件"))
+				native.Column(c).Grow(1).MinWidth(0).Gap(3).Children(func() {
+					native.Text(c, i18n.T("kept_copy_d_duplicates", filepath.Base(keep), rows[row].copies)).FontSize(13).Bold().MaxLines(1).Tooltip(i18n.Text(keep))
+					native.Text(c, displayPath(keep, a.home)).FillWidth().FontSize(11).TextColor(p.muted).MaxLines(1).TruncateMiddle().Tooltip(i18n.Text(keep))
+				})
+			})
+			return
+		}
+		i := row
+		if grouped {
+			i = rows[row].index
+		} else {
+			i = d.visible[row]
+		}
 		e := d.result.Entries[i]
-		native.Row(c).Key("result-row-"+e.Path).FillWidth().MinHeight(68).Padding(11, 14).Gap(12).AlignItems(native.Center).BorderWidth(0, 0, 1, 0).BorderColor(p.border).Transition(colorTransition).Children(func() {
+		minHeight := float32(56)
+		if a.page == page(scan.Old) || (e.Keep != nil && !grouped) {
+			minHeight = 64
+		}
+		native.Row(c).Key("result-row-"+e.Path).FillWidth().MinHeight(minHeight).Padding(8, 14).Gap(12).AlignItems(native.Center).BorderWidth(0, 0, 1, 0).BorderColor(p.border).Transition(colorTransition).Children(func() {
 			if e.Removable || e.PolicyKept() || e.ConfirmedHold() {
 				if native.Checkbox(c.Key("select-"+e.Path), &d.selected[i], "").Label(i18n.Text("选择 " + e.Name)).Disabled(a.busy || d.needsRescan() || a.retention != nil).Changed() {
 					a.notePolicySelection(d, i)
@@ -65,7 +138,13 @@ func (a *app) resultList(c *native.Context, d *pageData) {
 			native.Column(c).Grow(1).MinWidth(0).Gap(5).Children(func() {
 				native.Text(c, i18n.Text(e.Name)).FillWidth().FontSize(13).Bold().MaxLines(1).Tooltip(i18n.Text(e.Name))
 				note := resultNote(a.page, e)
-				detail := e.Path + "\n" + note
+				detail := e.Path
+				if note != "" {
+					detail += "\n" + note
+				}
+				if a.page == page(scan.Large) {
+					detail += "\n" + spaceKind(e)
+				}
 				if e.RuleName != "" {
 					detail += i18n.T("source") + i18n.Text(e.RuleName)
 				}
@@ -74,7 +153,9 @@ func (a *app) resultList(c *native.Context, d *pageData) {
 					if e.Keep != nil {
 						note = "保留副本：" + displayPath(e.Keep.Path, a.home)
 					}
-					native.Text(c, i18n.Text(note)).FillWidth().FontSize(11).TextColor(p.muted).MaxLines(2).Tooltip(i18n.Text(detail))
+					if !(grouped && e.Keep != nil) {
+						native.Text(c, i18n.Text(note)).FillWidth().FontSize(11).TextColor(p.muted).MaxLines(2).Tooltip(i18n.Text(detail))
+					}
 				}
 			})
 			native.Column(c).Width(103).Gap(5).AlignItems(native.End).Children(func() {
@@ -92,9 +173,7 @@ func (a *app) resultList(c *native.Context, d *pageData) {
 					a.openSpace(e.Path)
 				}
 			}
-			if native.Button(c.Key("reveal-"+e.Path), i18n.T("show")).FontSize(11).Border(0, native.Transparent).Background(native.Transparent).Tooltip(i18n.T("show_in_finder")).Disabled(a.busy).Clicked() {
-				mygo.Shell.ShowItemInFolder(e.Path)
-			}
+			a.revealButton(c, "reveal-"+e.Path, e.Path)
 		})
 	}).Grow(1).MinHeight(0).FillWidth()
 }

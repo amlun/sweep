@@ -170,7 +170,7 @@ func TestStaleAndReadOnlyCancelNoticesDoNotPolluteUnscannedPages(t *testing.T) {
 	}
 	a.page = page(scan.Smart)
 	v.Frame()
-	if v.HasText("请重新扫描后再清理") {
+	if v.HasText("重新扫描后再清理") {
 		t.Fatal("unscanned page showed stale cleanup warning")
 	}
 
@@ -178,7 +178,7 @@ func TestStaleAndReadOnlyCancelNoticesDoNotPolluteUnscannedPages(t *testing.T) {
 	spaceData := a.pages[a.page]
 	spaceData.result.Canceled = true
 	v.Frame()
-	if v.HasText("请重新扫描后再清理") || !v.HasText("扫描已取消") {
+	if v.HasText("重新扫描后再清理") || !v.HasText("扫描已取消") {
 		t.Fatal("read-only canceled page showed cleanup warning instead of cancel notice")
 	}
 }
@@ -200,7 +200,7 @@ func TestCleanupSoftInvalidatesSpaceMeasurement(t *testing.T) {
 	}
 	a.navigate(page(scan.Space))
 	v := native.NewTester(a.view, 960, 680)
-	if !v.HasText("清理后容量可能已变化，可刷新") || v.HasText("请重新扫描后再清理") || !v.HasText("Downloads") {
+	if !v.HasText("容量可能已变化") || v.HasText("重新扫描后再清理") || !v.HasText("Downloads") {
 		t.Fatal("space measurement should stay browsable with a soft refresh hint")
 	}
 
@@ -214,7 +214,7 @@ func TestCleanupSoftInvalidatesSpaceMeasurement(t *testing.T) {
 	d.filter()
 	a.openSpace(a.home)
 	v.Frame()
-	if !v.HasText("refreshed") || v.HasText("清理后容量可能已变化，可刷新") || a.pages[page(scan.Space)].stale {
+	if !v.HasText("refreshed") || v.HasText("容量可能已变化") || a.pages[page(scan.Space)].stale {
 		t.Fatal("fresh space measurement was not shown without a stale notice")
 	}
 }
@@ -239,9 +239,6 @@ func TestProtectSelectedPrunesEntriesAndThresholdChangeMarksStale(t *testing.T) 
 	if len(a.config.ProtectedPaths) != 1 || a.config.ProtectedPaths[0] != "/Users/demo/Library/Caches/Alpha" {
 		t.Fatalf("unexpected protected paths: %+v", a.config.ProtectedPaths)
 	}
-	if err := v.Click("展开分类 应用缓存"); err != nil {
-		t.Fatal(err)
-	}
 	if v.HasText("Alpha") || !v.HasText("Beta") {
 		t.Fatal("protected entry remained in cleanup list or sibling disappeared")
 	}
@@ -254,7 +251,7 @@ func TestProtectSelectedPrunesEntriesAndThresholdChangeMarksStale(t *testing.T) 
 	}
 	a.page = page(scan.Smart)
 	v.Frame()
-	if !v.HasText("请重新扫描后再清理") {
+	if !v.HasText("重新扫描后再清理") {
 		t.Fatal("changing cache retention days did not invalidate prior smart scan")
 	}
 }

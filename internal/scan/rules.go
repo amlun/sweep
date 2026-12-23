@@ -33,7 +33,7 @@ type cleanupPolicy struct {
 func withRule(e Entry, p *cleanupPolicy) Entry {
 	if p != nil {
 		e.RuleID, e.RuleName, e.RuleVersion = p.scope.ID, p.scope.Name, p.version
-		e.Note = p.scope.Reason + "；请先退出相关应用"
+		e.Note = p.scope.Reason
 		e.policy = p
 	}
 	return e
@@ -310,7 +310,7 @@ func (p *cleanupPolicy) validate(ctx context.Context, e Entry, snap treeSnapshot
 			if err == nil && !known {
 				err = errors.New("无法确认 " + label + " 是否在运行，已保留")
 			} else if err == nil && running {
-				err = PolicyHold(label + " 正在运行，已保留")
+				err = PolicyHold(label + " 运行中，已保留")
 			}
 			c.owners[key] = err
 		}
@@ -354,13 +354,13 @@ func (p *cleanupPolicy) validate(ctx context.Context, e Entry, snap treeSnapshot
 		return errors.New("条目已受保护")
 	}
 	if e.Root != p.scope.Root || e.RuleID != p.scope.ID || e.RuleVersion != p.version || p.exact != "" && e.Path != p.exact {
-		return errors.New("条目不再符合清理规则，请重新扫描")
+		return errors.New("条目不再符合清理规则，重新扫描")
 	}
 	if !p.cutoff.IsZero() && snap.newest.After(p.cutoff) && !acceptHold(e, PolicyHold(retentionHoldText)) {
 		if strings.Contains(e.PolicyHold, retentionHoldText) {
 			return PolicyHold(retentionHoldText)
 		}
-		return errors.New("条目不再符合清理规则，请重新扫描")
+		return errors.New("条目不再符合清理规则，重新扫描")
 	}
 	if len(p.scope.Extensions) > 0 && (e.Directory || !p.scope.Installers && filepath.Dir(e.Path) != p.scope.Root || !slices.Contains(p.scope.Extensions, strings.ToLower(filepath.Ext(e.Path)))) {
 		return errors.New("文件类型不符合清理规则")

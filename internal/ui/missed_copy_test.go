@@ -26,7 +26,7 @@ func TestCleanupOutcomeLanguages(t *testing.T) {
 	t.Cleanup(func() { i18n.Set(previous) })
 	failures := []string{
 		"Editor：请先退出应用", "cache：文件仍在使用", "missing：no such file",
-		"keep：受保护", "log：permission denied", "changed：文件已变化，请重新扫描",
+		"keep：受保护", "log：permission denied", "changed：文件已变化，重新扫描",
 		"cancel：context canceled",
 	}
 	for _, lang := range []i18n.Lang{i18n.English, i18n.Chinese} {
@@ -39,7 +39,7 @@ func TestCleanupOutcomeLanguages(t *testing.T) {
 					t.Errorf("outcome %q missing %q", got, want)
 				}
 			}
-		} else if got != "已移入废纸篓 2 项（2.0 KB） · 运行中 1 · 使用中 1 · 不存在 1 · 受保护 1 · 权限不足 1 · 其他 1 · 已停止 · 请重新扫描" {
+		} else if got != "已移入废纸篓 2 项（2.0 KB） · 运行中 1 · 使用中 1 · 不存在 1 · 受保护 1 · 权限不足 1 · 其他 1 · 已停止 · 重新扫描" {
 			t.Fatalf("Chinese outcome changed: %s", got)
 		}
 		if strings.Contains(got, " ·  · ") {
@@ -181,14 +181,14 @@ func TestSoftwareStatusLanguages(t *testing.T) {
 func TestRecycleConfirmationLanguages(t *testing.T) {
 	previous := i18n.Current()
 	t.Cleanup(func() { i18n.Set(previous) })
-	entries := []scan.Entry{{Path: "/model.gguf", Size: 2048, AI: &scan.AIInfo{Tool: "LM Studio", Action: scan.AIActionModel, Impact: "移除该 GGUF 模型文件。再次使用需要重新下载或导入。"}}}
+	entries := []scan.Entry{{Path: "/model.gguf", Size: 2048, AI: &scan.AIInfo{Tool: "LM Studio", Action: scan.AIActionModel, Impact: "需重新下载"}}}
 	for _, lang := range []i18n.Lang{i18n.English, i18n.Chinese} {
 		i18n.Set(lang)
 		got := recycleConfirmation(entries)
 		if lang == i18n.English {
 			assertNoChineseCopy(t, got.Title+got.Message+got.Detail+strings.Join(got.Buttons, " "))
-		} else if !strings.Contains(got.Detail, entries[0].AI.Impact) {
-			t.Fatal("Chinese model impact changed")
+		} else if got.Detail != "" {
+			t.Fatal("Chinese recycle confirmation still shows extra notes")
 		}
 	}
 }

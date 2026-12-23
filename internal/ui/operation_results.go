@@ -26,6 +26,7 @@ const (
 
 type operationTarget struct {
 	path, name, group string
+	size              int64
 }
 
 type operationItem struct {
@@ -58,7 +59,7 @@ func operationTargets(entries []scan.Entry) []operationTarget {
 		if name == "" {
 			name = filepath.Base(entry.Path)
 		}
-		targets = append(targets, operationTarget{path: entry.Path, name: name})
+		targets = append(targets, operationTarget{path: entry.Path, name: name, size: entry.Size})
 	}
 	return targets
 }
@@ -68,7 +69,7 @@ func uninstallOperationTargets(plan apps.Plan) []operationTarget {
 	for _, group := range plan.Groups {
 		for _, target := range group.Targets {
 			if target.Selected && !target.Protected {
-				targets = append(targets, operationTarget{path: target.Entry.Path, name: target.Entry.Name, group: group.Application.Path})
+				targets = append(targets, operationTarget{path: target.Entry.Path, name: target.Entry.Name, group: group.Application.Path, size: target.Entry.Size})
 			}
 		}
 	}
@@ -193,9 +194,9 @@ func (r *operationReview) statusLabel(status operationStatus) string {
 
 func (r *operationReview) recoveryText() string {
 	if r.page == page(scan.Trash) {
-		return i18n.T("permanently_deleted_content_cannot_be_restored_unfinished_folder")
+		return i18n.T("deletion_cannot_be_undone")
 	}
-	return i18n.T("recycled_items_can_be_restored_from_trash_in_finder")
+	return ""
 }
 
 // textReport is generated only on an explicit copy action, never each frame.
@@ -214,8 +215,10 @@ func (r *operationReview) textReport() string {
 		}
 		text.WriteString(i18n.T("operation_note", i18n.Text(item.detail)))
 	}
-	text.WriteString(r.recoveryText())
-	text.WriteByte('\n')
+	if recovery := r.recoveryText(); recovery != "" {
+		text.WriteString(recovery)
+		text.WriteByte('\n')
+	}
 	return text.String()
 }
 
@@ -344,12 +347,18 @@ func (a *app) operationResultsView(c *native.Context) {
 	})
 	label := r.recoveryText()
 	if r.counts[operationNotice] > 0 {
-		label += i18n.T("plus_d_operation_notes", r.counts[operationNotice])
+		if label != "" {
+			label += i18n.T("plus_d_operation_notes", r.counts[operationNotice])
+		} else {
+			label = strings.TrimPrefix(i18n.T("plus_d_operation_notes", r.counts[operationNotice]), " · ")
+		}
 	}
 	native.Column(c).FillWidth().Gap(4).Children(func() {
 		if r.feedback != "" {
 			native.Text(c, i18n.Text(r.feedback)).FontSize(11).TextColor(p.text).MaxLines(2).Tooltip(i18n.Text(r.feedback))
 		}
-		native.Text(c, i18n.Text(label)).FontSize(11).TextColor(p.muted).MaxLines(2)
+		if label != "" {
+			native.Text(c, i18n.Text(label)).FontSize(11).TextColor(p.muted).MaxLines(2)
+		}
 	})
 }

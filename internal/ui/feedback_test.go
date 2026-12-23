@@ -24,7 +24,7 @@ func TestFeedbackCopy(t *testing.T) {
 	i18n.Set(i18n.English)
 	en := map[string]string{
 		"feedback":               "Feedback",
-		"feedback_detail":        "Save local logs and basic system info to a file you can send.",
+		"feedback_detail":        "Local logs and system info",
 		"export_feedback":        "Export feedback…",
 		"export_feedback_title":  "Export feedback",
 		"feedback_archive":       "Feedback archive",

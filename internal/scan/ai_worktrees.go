@@ -262,7 +262,7 @@ func (w *aiWorktreeScan) workspace(container aiWorktreeContainer, path string) e
 		return err
 	}
 	e := Entry{Path: path, Root: container.path, Name: identity.project + " / " + filepath.Base(path), Category: "工作目录", Directory: true,
-		AI: &AIInfo{Tool: container.tool, Project: identity.project, Kind: AIWorkspace, Impact: "保留项目源码、Git 状态和工作目录", Evidence: evidence}}
+		AI: &AIInfo{Tool: container.tool, Project: identity.project, Kind: AIWorkspace, Impact: "项目工作目录", Evidence: evidence}}
 	e, err = measureAIEntry(w.ctx, e, w.o, w.r, w.tick)
 	if w.ctx.Err() != nil {
 		return w.ctx.Err()
@@ -279,7 +279,7 @@ func (w *aiWorktreeScan) workspace(container aiWorktreeContainer, path string) e
 	options := w.o
 	options.Mode = Deep
 	return walkProjects(w.ctx, options, w.rules, w.r, func(int64) {}, func(artifact Entry) error {
-		artifact.AI = &AIInfo{Tool: container.tool, Project: identity.project, Kind: AIArtifact, IncludedIn: path, Impact: artifact.Note, Evidence: artifact.RuleName + "；已确认 Git worktree 归属"}
+		artifact.AI = &AIInfo{Tool: container.tool, Project: identity.project, Kind: AIArtifact, IncludedIn: path, Impact: artifact.Note, Evidence: artifact.RuleName}
 		if artifact.policy != nil && artifact.policy.project != nil {
 			policy := *artifact.policy
 			check := *policy.project
@@ -371,11 +371,11 @@ func sameAIWorktreeFile(path string, expected os.FileInfo) bool {
 func (identity *aiWorktreeIdentity) validate(ctx context.Context) error {
 	current, err := inspectAIWorktree(ctx, identity.path)
 	if err != nil {
-		return fmt.Errorf("Agent 工作目录已变化，请重新扫描：%w", err)
+		return fmt.Errorf("Agent 工作目录已变化，重新扫描：%w", err)
 	}
 	if !unchanged(identity.marker, current.marker) || identity.markerDigest != current.markerDigest || identity.gitDir != current.gitDir || identity.commonDir != current.commonDir ||
 		!os.SameFile(identity.root, current.root) || !os.SameFile(identity.git, current.git) || !os.SameFile(identity.common, current.common) {
-		return errors.New("Agent 工作目录归属已变化，请重新扫描")
+		return errors.New("Agent 工作目录归属已变化，重新扫描")
 	}
 	return nil
 }
@@ -433,7 +433,7 @@ func aiWorktreeGit(ctx context.Context, path string, args ...string) ([]byte, er
 }
 
 func aiWorktreeStatus(ctx context.Context, identity *aiWorktreeIdentity) string {
-	parts := []string{"已核对 .git 指向、Git worktree 元数据与反向归属"}
+	parts := []string{"已核对工作目录"}
 	// Even a read-only `git status` can execute repository-defined clean or
 	// process filters while comparing files. Query only ref metadata here;
 	// neither workspace deletion nor artifact safety relies on a clean status.
@@ -447,7 +447,7 @@ func aiWorktreeStatus(ctx context.Context, identity *aiWorktreeIdentity) string 
 	} else {
 		parts = append(parts, "分支 "+aiWorktreeLabel(strings.TrimSpace(string(output))))
 	}
-	parts = append(parts, "未检查文件修改状态，以免运行仓库过滤器")
+	parts = append(parts, "未检查修改状态")
 	if _, err := os.Lstat(filepath.Join(identity.gitDir, "locked")); err == nil {
 		parts = append(parts, "Git 已锁定")
 	} else if !errors.Is(err, os.ErrNotExist) {

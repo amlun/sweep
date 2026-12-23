@@ -91,6 +91,12 @@ func TestConfirmationSnapshotsAndDisclosesEverySelectedItem(t *testing.T) {
 	clear(d.selected)
 	d.result.Entries = nil
 	v := native.NewTester(a.view, 1120, 760)
+	if v.HasText("Cache-39") {
+		t.Fatal("full item list should stay collapsed until requested")
+	}
+	if err := v.Click("展开完整清单（40 项）"); err != nil {
+		t.Fatal(err)
+	}
 	s.list.ScrollToEnd()
 	v.Frame()
 	v.Advance(time.Second)

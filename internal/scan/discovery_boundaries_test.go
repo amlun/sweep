@@ -32,7 +32,7 @@ func TestAIWorktreeScanDoesNotExecuteRepositoryFilters(t *testing.T) {
 			}
 			result := Run(context.Background(), aiWorktreeOptions(home), nil)
 			workspaces, _ := aiWorkspaceEntries(result)
-			if len(workspaces) != 1 || !strings.Contains(workspaces[0].AI.Evidence, "未检查文件修改状态") {
+			if len(workspaces) != 1 || !strings.Contains(workspaces[0].AI.Evidence, "未检查修改状态") {
 				t.Fatalf("workspace missing or modification status misrepresented: %+v", result)
 			}
 			if _, err := os.Stat(marker); !errors.Is(err, os.ErrNotExist) {
@@ -47,7 +47,7 @@ func TestAIWorktreeDetachedHEADUsesOnlyRefMetadata(t *testing.T) {
 	_, tree := makeAIWorktree(t, home, filepath.Join(home, ".codex/worktrees"), "detached")
 	projectGit(t, tree, "checkout", "--detach", "--quiet")
 	workspaces, _ := aiWorkspaceEntries(Run(context.Background(), aiWorktreeOptions(home), nil))
-	if len(workspaces) != 1 || !strings.Contains(workspaces[0].AI.Evidence, "分离 HEAD") || !strings.Contains(workspaces[0].AI.Evidence, "未检查文件修改状态") {
+	if len(workspaces) != 1 || !strings.Contains(workspaces[0].AI.Evidence, "分离 HEAD") || !strings.Contains(workspaces[0].AI.Evidence, "未检查修改状态") {
 		t.Fatalf("detached HEAD not explained: %+v", workspaces)
 	}
 }

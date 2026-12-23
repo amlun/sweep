@@ -36,7 +36,7 @@ func TestSettingsSectionNavigationAndControls(t *testing.T) {
 						return r
 					}
 					nav := check("设置分区导航")
-					for _, section := range []struct{ title, control string }{{"存储目录", "添加目录…"}, {"保护清单", "解除保护 /Users/demo/Documents/keep"}, {"清理规则", "更新后需重新扫描"}, {"通用", "跟随系统"}, {"扫描条件", "500 MB"}} {
+					for _, section := range []struct{ title, control string }{{"存储目录", "添加目录…"}, {"保护清单", "解除保护 /Users/demo/Documents/keep"}, {"清理规则", "清理规则"}, {"通用", "跟随系统"}, {"扫描条件", "500 MB"}} {
 						if err := v.Click("定位到" + section.title); err != nil {
 							t.Fatal(err)
 						}

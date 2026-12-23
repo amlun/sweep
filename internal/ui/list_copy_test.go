@@ -20,8 +20,7 @@ func TestCleanupRowsKeepRuleDescriptionsInTooltips(t *testing.T) {
 					a.pages[a.page] = d
 					a.config.Appearance = appearance
 					e := &d.result.Entries[0]
-					e.Note = "近期修改的和应用专属项会留下；清理前重新确认文件状态与占用，符合规则后移入废纸篓"
-					d.cleanup.expanded = map[string]bool{"应用缓存": true}
+					e.Note = "近期修改的会留下"
 					v := native.NewTester(a.view, size[0], size[1])
 					saveAIReviewSnapshot(t, v, fmt.Sprintf("cleanup-copy-%v-%s-%d", mode, appearance, size[0]))
 					if v.HasText(e.Note) {
@@ -52,7 +51,7 @@ func TestAIChildRowsShowMetadataAndKeepFullDetails(t *testing.T) {
 				e := d.result.Entries[1]
 				d.result.Entries[1].Modified = time.Date(2026, 11, 26, 15, 4, 0, 0, time.Local)
 				d.result.Entries[2].Removable = false
-				d.result.Entries[2].Note = "无法确认项目属主进程是否仍在运行，保留构建产物并在下次扫描时重新检查"
+				d.result.Entries[2].Note = "属主进程状态未知，已保留"
 				held := d.result.Entries[2]
 				v := native.NewTester(a.view, size[0], size[1])
 				if err := v.Click("打开 site"); err != nil {

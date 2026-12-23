@@ -5,7 +5,6 @@ import (
 	"image/png"
 	"os"
 	"path/filepath"
-	"strings"
 	"testing"
 	"time"
 
@@ -19,18 +18,18 @@ func aiManagementFixture() (*app, *pageData) {
 	d.result.Entries[3].Removable = true
 	d.result.Entries[3].AI.Action = scan.AIActionSession
 	d.result.Entries[3].AI.SessionID = "session-fixture"
-	d.result.Entries[3].AI.Impact = "移出后将无法继续此本地会话，可在 Finder 恢复文件"
-	d.result.Entries[3].Note = "已超过会话保留期限，语义与文件状态均已确认"
+	d.result.Entries[3].AI.Impact = "移除后无法继续"
+	d.result.Entries[3].Note = "已超过保留期限"
 	d.result.Entries[4].Path = a.home + "/.lmstudio/models/example/model/model.gguf"
 	d.result.Entries[4].Name = "model.gguf"
 	d.result.Entries[4].Directory = false
 	d.result.Entries[4].AI.Tool = "LM Studio"
-	d.result.Entries[4].AI.Evidence = "GGUF 格式、独立模型文件与完整存储目录"
+	d.result.Entries[4].AI.Evidence = "LM Studio 模型"
 	d.result.Entries[4].Removable = true
 	d.result.Entries[4].AI.Action = scan.AIActionModel
 	d.result.Entries[4].AI.ModelID = "model-fixture"
-	d.result.Entries[4].AI.Impact = "回收此独立模型文件后，使用时需要重新下载"
-	d.result.Entries[4].Note = "独立模型文件，无共享 blob 引用"
+	d.result.Entries[4].AI.Impact = "需重新下载"
+	d.result.Entries[4].Note = "独立模型文件"
 	d.filter()
 	return a, d
 }
@@ -50,7 +49,7 @@ func TestAIManagementRequiresExplicitSessionAndModelSelection(t *testing.T) {
 	if err := v.Click("查看 会话记录"); err != nil {
 		t.Fatal(err)
 	}
-	if !v.HasText("至少保留 90 天，按会话与文件更新时间复核") || !v.HasText(d.result.Entries[3].AI.Impact) {
+	if !v.HasText("至少保留 90 天") || !v.HasText(d.result.Entries[3].AI.Impact) {
 		t.Fatal("session management hides retention or its consequence")
 	}
 	if err := v.Click("选择会话 会话记录"); err != nil {
@@ -118,15 +117,12 @@ func TestRecycleConfirmationExplainsOnlySelectedManagementConsequences(t *testin
 			if options.DefaultButton != 0 || options.CancelButton != 0 || options.Buttons[0] != "取消" || len(options.DestructiveButtons) != 1 || options.DestructiveButtons[0] != 1 {
 				t.Fatal("management confirmation changed safe defaults")
 			}
-			if strings.Contains(options.Detail, "移入废纸篓后无法继续") != test.session || strings.Contains(options.Detail, "再次使用需重新下载或重建索引") != test.model {
-				t.Fatalf("consequences do not match selected data: %s", options.Detail)
+			if options.Detail != "" {
+				t.Fatalf("recycle confirmation still stacks extra notes: %s", options.Detail)
 			}
 			for i, entry := range entries {
 				if options.Items[i].path != entry.Path {
 					t.Fatal("confirmed target is absent from path review")
-				}
-				if entry.AI.Action != "" && !strings.Contains(options.Detail, entry.AI.Impact) {
-					t.Fatal("confirmed target lost its specific tool impact")
 				}
 			}
 		})

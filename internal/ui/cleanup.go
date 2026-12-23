@@ -7,7 +7,6 @@ import (
 	"github.com/amlun/sweep/internal/i18n"
 	"github.com/amlun/sweep/internal/scan"
 	"github.com/amlun/sweep/internal/system"
-	"github.com/egoist/mygo"
 
 	native "github.com/egoist/mygo/ui"
 )
@@ -30,7 +29,7 @@ type cleanupReview struct {
 	selectionDirty  bool
 	groups          []cleanupGroup
 	rows            []cleanupRow
-	expanded        map[string]bool
+	collapsed       map[string]bool
 	searchQuery     string
 	searchCollapsed map[string]bool
 	candidateBytes  int64
@@ -130,7 +129,7 @@ func (d *pageData) cleanupOpen(category string) bool {
 	if strings.TrimSpace(d.query) != "" {
 		return !d.cleanup.searchCollapsed[category]
 	}
-	return d.cleanup.expanded[category]
+	return !d.cleanup.collapsed[category]
 }
 
 func (d *pageData) cleanupRows() {
@@ -239,7 +238,7 @@ func (a *app) cleanupGroupHeader(c *native.Context, d *pageData, group cleanupGr
 		}
 	}
 	open := d.cleanupOpen(group.category)
-	native.Row(c).Key("cleanup-group-"+group.category).FillWidth().MinHeight(70).Padding(8, 12).Gap(12).AlignItems(native.Center).BorderWidth(0, 0, 1, 0).BorderColor(p.border).Transition(colorTransition).Children(func() {
+	native.Row(c).Key("cleanup-group-"+group.category).FillWidth().MinHeight(60).Padding(8, 12).Gap(12).AlignItems(native.Center).Background(p.wash(p.muted)).BorderWidth(0, 0, 1, 0).BorderColor(p.border).Transition(colorTransition).Children(func() {
 		if native.CheckboxState(c.Key("group-select-"+group.category), &state, "").Label(i18n.Text("选择分类 " + group.category)).Disabled(a.busy || d.needsRescan() || a.retention != nil || group.selectable == 0).Changed() {
 			a.selectCleanupGroup(d, group, state == native.CheckOn)
 		}
@@ -255,11 +254,11 @@ func (a *app) cleanupGroupHeader(c *native.Context, d *pageData, group cleanupGr
 			symbol = "package"
 		}
 		a.icon(c, symbol, 22, p.categoryColor(group.category))
-		b := native.ButtonBase(c.Key("group-open-" + group.category)).Grow(1).MinWidth(0).Height(54).Background(native.Transparent).Label(i18n.Text("展开分类 " + group.category)).Expanded(open)
+		b := native.ButtonBase(c.Key("group-open-" + group.category)).Grow(1).MinWidth(0).Height(46).Background(native.Transparent).Label(i18n.Text("展开分类 " + group.category)).Expanded(open)
 		b.Children(func() {
 			native.Row(c).FillWidth().Gap(12).AlignItems(native.Center).Children(func() {
 				native.Column(c).Grow(1).MinWidth(0).Gap(6).Children(func() {
-					native.Text(c, i18n.Text(group.category)).FontSize(14).Bold().MaxLines(1)
+					native.Text(c, i18n.Text(group.category)).FontSize(15).Bold().MaxLines(1)
 					label := keptLabel(i18n.T("d_items_2", group.removable), len(group.indices)-group.removable)
 					if group.removable == 0 {
 						label = i18n.T("kept_d_items_2", len(group.indices))
@@ -277,11 +276,6 @@ func (a *app) cleanupGroupHeader(c *native.Context, d *pageData, group cleanupGr
 						label = "已保留"
 					}
 					native.Text(c, i18n.Text(label)).FontSize(13).Bold().Tooltip(i18n.T("selected_size_current_filter_candidate_size"))
-					label = "查看明细"
-					if open {
-						label = "收起明细"
-					}
-					native.Text(c, i18n.Text(label)).FontSize(10).TextColor(p.muted)
 				})
 				angle := float32(0)
 				if open {
@@ -301,10 +295,10 @@ func (a *app) cleanupGroupHeader(c *native.Context, d *pageData, group cleanupGr
 				}
 				d.cleanup.searchCollapsed[group.category] = open
 			} else {
-				if d.cleanup.expanded == nil {
-					d.cleanup.expanded = make(map[string]bool)
+				if d.cleanup.collapsed == nil {
+					d.cleanup.collapsed = make(map[string]bool)
 				}
-				d.cleanup.expanded[group.category] = !open
+				d.cleanup.collapsed[group.category] = open
 			}
 			d.cleanupRows()
 		}
@@ -313,7 +307,7 @@ func (a *app) cleanupGroupHeader(c *native.Context, d *pageData, group cleanupGr
 
 func (a *app) cleanupEntry(c *native.Context, d *pageData, i int) {
 	e, p := d.result.Entries[i], a.palette
-	native.Row(c).Key("cleanup-entry-"+e.Path).FillWidth().MinHeight(66).Padding(10, 12, 10, 28).Gap(12).AlignItems(native.Center).BorderWidth(0, 0, 1, 0).BorderColor(p.border).Transition(colorTransition).Children(func() {
+	native.Row(c).Key("cleanup-entry-"+e.Path).FillWidth().MinHeight(52).Padding(8, 12, 8, 28).Gap(12).AlignItems(native.Center).BorderWidth(0, 0, 1, 0).BorderColor(p.border).Transition(colorTransition).Children(func() {
 		if e.Removable || e.PolicyKept() || e.ConfirmedHold() {
 			if native.Checkbox(c.Key("select-"+e.Path), &d.selected[i], "").Label(i18n.Text("选择 " + e.Name)).Disabled(a.busy || d.needsRescan() || a.retention != nil).Changed() {
 				a.notePolicySelection(d, i)
@@ -332,23 +326,28 @@ func (a *app) cleanupEntry(c *native.Context, d *pageData, i int) {
 		if e.RuleName != "" {
 			detail += i18n.T("source") + i18n.Text(e.RuleName)
 		}
-		// Kept entries are not measured as trees; their reason replaces the size.
+		// Kept entries are not measured as trees; keep the path and put the
+		// reason beside the retained size so the location stays checkable.
 		secondary, size := displayPath(e.Path, a.home), system.Bytes(e.Size)
-		if !e.Removable && e.PolicyHold == "" {
+		reason := ""
+		if !e.Removable {
 			size = "已保留"
-			if e.Note != "" {
-				secondary = e.Note
+			reason = e.Note
+			if reason == "" {
+				reason = e.PolicyHold
 			}
-		} else if e.PolicyHold != "" {
-			secondary = e.Note
+			if reason != "" {
+				detail += "\n" + reason
+			}
 		}
 		native.Column(c).Grow(1).MinWidth(0).Gap(4).Children(func() {
 			native.Text(c, i18n.Text(e.Name)).FillWidth().FontSize(13).MaxLines(1).Tooltip(i18n.Text(detail))
 			native.Text(c, i18n.Text(secondary)).FillWidth().FontSize(11).TextColor(p.muted).MaxLines(1).TruncateMiddle().Tooltip(i18n.Text(detail))
 		})
-		native.Text(c, i18n.Text(size)).FontSize(12).TextColor(p.muted)
-		if native.Button(c.Key("reveal-"+e.Path), i18n.T("show")).FontSize(11).Border(0, native.Transparent).Background(native.Transparent).Tooltip(i18n.T("show_in_finder")).Disabled(a.busy).Clicked() {
-			mygo.Shell.ShowItemInFolder(e.Path)
+		if reason != "" {
+			native.Text(c, i18n.Text(reason)).MaxWidth(168).FontSize(11).TextColor(p.muted).MaxLines(1).Tooltip(i18n.Text(reason))
 		}
+		native.Text(c, i18n.Text(size)).FontSize(12).TextColor(p.muted)
+		a.revealButton(c, "reveal-"+e.Path, e.Path)
 	})
 }

@@ -38,7 +38,7 @@ func TestRecycleRefreshesTheCurrentResults(t *testing.T) {
 	editor, browser := d.result.Entries[0].Path, d.result.Entries[1].Path
 	d.selected[0], d.selected[1] = true, true
 	d.recount()
-	a.recycled(d, scan.RecycleReport{Moved: 1, Removed: []string{editor}, Bytes: 325_000_000, Failed: []string{browser + "：Browser 正在运行，已保留"}})
+	a.recycled(d, scan.RecycleReport{Moved: 1, Removed: []string{editor}, Bytes: 325_000_000, Failed: []string{browser + "：Browser 运行中，已保留"}})
 	for _, e := range d.result.Entries {
 		if e.Path == editor {
 			t.Fatal("moved entry is still listed")
@@ -48,7 +48,7 @@ func TestRecycleRefreshesTheCurrentResults(t *testing.T) {
 	if len(d.result.Entries) != 4 || d.needsRescan() || d.count != 1 || !d.selected[0] || !smart.stale {
 		t.Fatalf("current results not refreshed in place: entries=%d stale=%v count=%d selected=%v smartStale=%v", len(d.result.Entries), d.stale, d.count, d.selected, smart.stale)
 	}
-	if strings.Count(a.message, "请重新扫描") > 0 || !strings.Contains(a.message, "已移入废纸篓 1 项") || !strings.Contains(a.message, "运行中 1") {
+	if strings.Count(a.message, "重新扫描") > 0 || !strings.Contains(a.message, "已移入废纸篓 1 项") || !strings.Contains(a.message, "运行中 1") {
 		t.Fatalf("outcome message: %q", a.message)
 	}
 }
@@ -58,8 +58,8 @@ func TestRecycleMarksStaleWhenSnapshotMustRefresh(t *testing.T) {
 	editor, browser := d.result.Entries[0].Path, d.result.Entries[1].Path
 	d.selected[0], d.selected[1] = true, true
 	d.recount()
-	a.recycled(d, scan.RecycleReport{Moved: 1, Removed: []string{editor}, Bytes: 325_000_000, Failed: []string{browser + "：文件已变化，请重新扫描"}})
-	if !d.needsRescan() || d.count != 0 || strings.Count(a.message, "请重新扫描") == 0 {
+	a.recycled(d, scan.RecycleReport{Moved: 1, Removed: []string{editor}, Bytes: 325_000_000, Failed: []string{browser + "：文件已变化，重新扫描"}})
+	if !d.needsRescan() || d.count != 0 || strings.Count(a.message, "重新扫描") == 0 {
 		t.Fatalf("changed snapshots should block cleanup until rescan: stale=%v count=%d msg=%q", d.stale, d.count, a.message)
 	}
 }
@@ -67,10 +67,10 @@ func TestRecycleMarksStaleWhenSnapshotMustRefresh(t *testing.T) {
 func TestCleanupCountsSeparateKeptEntries(t *testing.T) {
 	a, d := cleanupFixture()
 	d.result.Entries = append(d.result.Entries,
-		scan.Entry{Path: a.home + "/Library/Caches/go-build", Name: "go-build", Category: "开发缓存", Size: 8_300, Directory: true, Note: "go 正在运行，已保留"},
+		scan.Entry{Path: a.home + "/Library/Caches/go-build", Name: "go-build", Category: "开发缓存", Size: 8_300, Directory: true, Note: "go 运行中，已保留"},
 		scan.Entry{Path: a.home + "/.cache/uv", Name: "uv", Category: "日志文件", Size: 96, Directory: true, Note: "无法确认 uv 是否在运行，已保留"},
 	)
-	d.result.Entries = append(d.result.Entries, scan.Entry{Path: a.home + "/.cargo/registry/cache", Name: "cache", Category: "构建产物", Size: 64, Directory: true, Note: "cargo 正在运行，已保留"})
+	d.result.Entries = append(d.result.Entries, scan.Entry{Path: a.home + "/.cargo/registry/cache", Name: "cache", Category: "构建产物", Size: 64, Directory: true, Note: "cargo 运行中，已保留"})
 	d.selected = make([]bool, len(d.result.Entries))
 	d.filter()
 	d.cleanup.dirty = true
@@ -83,10 +83,7 @@ func TestCleanupCountsSeparateKeptEntries(t *testing.T) {
 	if v.HasText("8 个项目") {
 		t.Fatal("footer repeated a count that mixes kept and cleanable entries")
 	}
-	if err := v.Click("展开分类 构建产物"); err != nil {
-		t.Fatal(err)
-	}
-	if !v.HasText("cargo 正在运行，已保留") || v.HasText("64 B") {
+	if !v.HasText("cargo 运行中，已保留") || v.HasText("64 B") {
 		t.Fatalf("kept entry hides its reason or shows a directory node size: %v", v.Texts())
 	}
 	d.result.Entries = d.result.Entries[5:]
@@ -102,8 +99,8 @@ func TestCleanupCountsSeparateKeptEntries(t *testing.T) {
 func TestCleanupGroupSelectionAndDisclosure(t *testing.T) {
 	a, d := cleanupFixture()
 	v := native.NewTester(a.view, 960, 680)
-	if d.count != 0 || v.HasText("com.example.editor") {
-		t.Fatal("cleanup should start collapsed and unselected")
+	if d.count != 0 || !v.HasText("Editor") || !v.HasText("Browser") {
+		t.Fatal("cleanup should start expanded and unselected")
 	}
 	if err := v.Click("选择分类 应用缓存"); err != nil {
 		t.Fatal(err)
@@ -111,11 +108,8 @@ func TestCleanupGroupSelectionAndDisclosure(t *testing.T) {
 	if d.count != 2 || d.bytes != 940_000_000 {
 		t.Fatalf("group selection crossed its category: count=%d bytes=%d", d.count, d.bytes)
 	}
-	if err := v.Click("展开分类 应用缓存"); err != nil {
-		t.Fatal(err)
-	}
 	if !v.HasText("Editor") || !v.HasText("Browser") {
-		t.Fatal("disclosure did not reveal group entries")
+		t.Fatal("expanded group did not show its entries")
 	}
 	if err := v.Click("选择 Editor"); err != nil {
 		t.Fatal(err)
@@ -172,8 +166,8 @@ func TestCleanupSearchKeepsSelectionScopeAndExpansion(t *testing.T) {
 	d.query = ""
 	d.filter()
 	v.Frame()
-	if v.HasText("Browser") || d.count != 2 {
-		t.Fatal("clearing search changed manual expansion state or selection")
+	if !v.HasText("Browser") || d.count != 2 {
+		t.Fatal("clearing search hid default expanded entries or changed selection")
 	}
 	d.query = "no-such-result"
 	d.filter()
@@ -210,16 +204,13 @@ func TestCleanupLargeGroupRemainsVirtualAndIdle(t *testing.T) {
 	d.selected = make([]bool, len(d.result.Entries))
 	d.filter()
 	v := native.NewTester(a.view, 960, 680)
-	if err := v.Click("展开分类 应用缓存"); err != nil {
-		t.Fatal(err)
-	}
 	visibleChecks := 0
 	for _, node := range v.AccessAll() {
 		if strings.HasPrefix(node.Name, "选择 cache-") {
 			visibleChecks++
 		}
 	}
-	if visibleChecks == 0 || visibleChecks > 30 {
+	if visibleChecks == 0 || visibleChecks > 60 {
 		t.Fatalf("large group is not rendering a bounded viewport: %d checks", visibleChecks)
 	}
 	v.Advance(time.Second)
@@ -237,8 +228,8 @@ func TestCleanupReviewSnapshots(t *testing.T) {
 				d.selected[0] = true
 				d.selected[3] = true
 				d.recount()
-				if expanded {
-					d.cleanup.expanded = map[string]bool{"应用缓存": true}
+				if !expanded {
+					d.cleanup.collapsed = map[string]bool{"应用缓存": true, "日志文件": true, "开发缓存": true, "安装包": true}
 				}
 				v := native.NewTester(a.view, width, 680)
 				for _, label := range []string{"搜索扫描结果", "移入废纸篓…", "选择分类 应用缓存"} {

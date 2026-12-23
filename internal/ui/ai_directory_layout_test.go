@@ -44,7 +44,7 @@ func TestAIFolderInformationPushesContentDown(t *testing.T) {
 			if err := v.Click("目录信息"); err != nil {
 				t.Fatal(err)
 			}
-			info, ok := v.Find("用途说明")
+			info, ok := v.Find("用途")
 			if !ok || info.H <= 0 || info.Y < first.Y || info.Y+info.H > 600 {
 				t.Fatalf("expanded information is above the viewport: first=%+v info=%+v found=%t", first, info, ok)
 			}
@@ -65,7 +65,7 @@ func TestAIFolderListLabelsRecognizedItems(t *testing.T) {
 	if !v.HasText("已识别内容") {
 		t.Fatal("directory list implies it enumerates every file")
 	}
-	if info, ok := v.Access("已识别内容"); !ok || info.Description != "目录按整体计量。这里只列出已识别的会话、模型和项目产物，其余在 Finder 中查看。" {
+	if info, ok := v.Access("已识别内容"); !ok || info.Description != "只列出已识别的内容" {
 		t.Fatal("directory list does not explain its inventory scope")
 	}
 }

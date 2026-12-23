@@ -229,7 +229,7 @@ func TestClaudeVersionsPolicyAndSafetyHolds(t *testing.T) {
 				if scenario == "recent" && !strings.Contains(e.PolicyHold, "仍在保留期限内") {
 					t.Fatalf("retention reason missing: %+v", e)
 				}
-				if scenario == "running-process" && !strings.Contains(e.PolicyHold, "正在运行") {
+				if scenario == "running-process" && !strings.Contains(e.PolicyHold, "运行中") {
 					t.Fatalf("running reason missing: %+v", e)
 				}
 				report := Recycle(context.Background(), []Entry{e}, func(string) error { t.Fatal("unconfirmed leftover recycled"); return nil })

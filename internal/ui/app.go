@@ -558,7 +558,7 @@ func (a *app) recycledSelection(d *pageData, report scan.RecycleReport, reviewed
 		}
 	}
 	// Vanished or changed snapshots cannot be retried from this list; align the
-	// page state with the "请重新扫描" outcome so cleanup stays disabled.
+	// page state with the "重新扫描" outcome so cleanup stays disabled.
 	if cleanupNeedsRescan(report.Failed) {
 		d.stale = true
 		clear(d.selected)

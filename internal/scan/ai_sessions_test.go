@@ -336,7 +336,7 @@ func TestAISessionsRecheckOwnerDuringBatch(t *testing.T) {
 		t.Fatalf("fixture not manageable: %+v", rows)
 	}
 	report := Recycle(context.Background(), rows, func(string) error { running = true; return nil })
-	if report.Moved != 1 || report.Unprocessed != 1 || len(report.Failed) != 1 || !strings.Contains(report.Failed[0], "正在运行") {
+	if report.Moved != 1 || report.Unprocessed != 1 || len(report.Failed) != 1 || !strings.Contains(report.Failed[0], "运行中") {
 		t.Fatalf("batch reused owner state: %+v", report)
 	}
 }

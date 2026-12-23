@@ -19,12 +19,12 @@ var (
 
 const (
 	codexDesktopTempBundle   = "com.openai.codex"
-	codexDesktopTempImpact   = "下次启动 Codex 桌面版时会重新生成"
-	codexDesktopTempEvidence = "Codex 桌面版启动时留下的资源临时副本"
+	codexDesktopTempImpact   = "下次启动时重建"
+	codexDesktopTempEvidence = "启动临时副本"
 	codexDesktopTempChanged  = "临时副本在准备期间变化，已保留"
 	codexDesktopTempBusy     = "临时副本正在使用或占用状态未知，已保留"
-	codexDesktopTempOwner    = "无法确认 Codex 运行状态，已保留"
-	codexDesktopTempMismatch = "临时副本归属已变化，请重新扫描"
+	codexDesktopTempOwner    = "Codex 状态未知，已保留"
+	codexDesktopTempMismatch = "临时副本归属已变化，重新扫描"
 )
 
 var (
@@ -214,9 +214,9 @@ func (p *codexDesktopTempPolicy) owner(ctx context.Context) error {
 	for id := range ids {
 		if strings.EqualFold(id, codexDesktopTempBundle) {
 			if hold {
-				return PolicyHold(note + "\n" + codexDesktopTempBundle + " 正在运行，已保留")
+				return PolicyHold(note + "\n" + codexDesktopTempBundle + " 运行中，已保留")
 			}
-			return PolicyHold(codexDesktopTempBundle + " 正在运行，已保留")
+			return PolicyHold(codexDesktopTempBundle + " 运行中，已保留")
 		}
 	}
 	if hold {

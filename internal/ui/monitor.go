@@ -50,7 +50,7 @@ func (a *app) monitorView(c *native.Context) {
 	s := a.monitor
 	native.Row(c).FillWidth().AlignItems(native.Center).Gap(10).Children(func() {
 		native.Column(c).Grow(1).MinWidth(0).Children(func() {
-			a.heading(c, destination{id: statusPage, title: "状态监控", description: "本机负载、吞吐与电池"})
+			a.heading(c, destination{id: statusPage, title: "状态监控", description: "负载、吞吐与电池"})
 		})
 		label := "正在采样…"
 		if !s.At.IsZero() {
@@ -60,10 +60,10 @@ func (a *app) monitorView(c *native.Context) {
 			label = "已暂停"
 		}
 		stateColor := p.green
-		stateDetail := "每 2 秒采样。离开此页、隐藏或最小化后立即停止。"
+		stateDetail := "每 2 秒采样"
 		if len(s.Errors) > 0 {
 			stateColor = p.amber
-			stateDetail += fmt.Sprintf("\n%d 项指标暂不可用，请查看对应项目的提示。", len(s.Errors))
+			stateDetail += fmt.Sprintf("\n%d 项指标暂不可用", len(s.Errors))
 		}
 		if a.monitorPaused || s.At.IsZero() {
 			stateColor = p.muted
@@ -113,7 +113,7 @@ func (a *app) monitorView(c *native.Context) {
 				} else if s.LoadReady {
 					load = fmt.Sprintf("负载  1 分钟 %.2f · 5 分钟 %.2f · 15 分钟 %.2f", s.Load[0], s.Load[1], s.Load[2])
 				}
-				native.Text(c, i18n.Text(load)).FontSize(10).TextColor(p.muted).Tooltip(i18n.Text("macOS vm.loadavg · 系统平均可运行任务负载，不等同于 CPU 百分比\n" + s.Errors["load"]))
+				native.Text(c, i18n.Text(load)).FontSize(10).TextColor(p.muted).Tooltip(i18n.Text("平均可运行负载\n" + s.Errors["load"]))
 			})
 			a.monitorMetric(c, "内存", 184, func() {
 				value := "读取中…"
@@ -172,7 +172,7 @@ func (a *app) monitorView(c *native.Context) {
 				native.Text(c, i18n.T("processes")).FontSize(13).Bold()
 				native.Spacer(c)
 				if s.Errors["processes"] == "" && len(s.Processes) > 0 {
-					native.Text(c, i18n.Text(fmt.Sprintf("%d 项 · 按 CPU 排序，可滚动", len(s.Processes)))).FontSize(10).TextColor(p.muted)
+					native.Text(c, i18n.Text(fmt.Sprintf("%d 项 · 按 CPU 排序", len(s.Processes)))).FontSize(10).TextColor(p.muted)
 				}
 			})
 			a.processRows(c, s)
@@ -226,7 +226,7 @@ func (a *app) monitorMetric(c *native.Context, title string, height float32, bod
 				}
 				if row, ok := monitorFocusRate(rows, a.monitorHistory.rateFocus(network)); ok {
 					native.Spacer(c)
-					native.Text(c, i18n.Text(row.Name)).FontSize(10).TextColor(p.muted).MaxLines(1).Shrink(1).MinWidth(0).Tooltip(i18n.Text("曲线跟踪 " + row.Name + " · 最近 30 次采样；接口 / 设备消失后重新建立曲线"))
+					native.Text(c, i18n.Text(row.Name)).FontSize(10).TextColor(p.muted).MaxLines(1).Shrink(1).MinWidth(0).Tooltip(i18n.Text(row.Name + " · 最近 30 次采样"))
 				}
 			}
 		})
@@ -289,8 +289,8 @@ func (a *app) processRows(c *native.Context, s system.Status) {
 	}
 	native.Row(c).FillWidth().Height(24).Shrink(0).PaddingX(8).Gap(12).AlignItems(native.Center).BorderWidth(0, 0, 1, 0).BorderColor(p.border).Children(func() {
 		native.Text(c, i18n.T("name")).FontSize(10).TextColor(p.muted).Grow(1).MarginStart(36)
-		column("PID", 56, p.muted, "进程标识，用于区分同名进程")
-		column("CPU", 104, p.muted, "按单核 CPU 占用降序排列，多核可能超过 100%")
+		column("PID", 56, p.muted, "进程标识")
+		column("CPU", 104, p.muted, "按 CPU 排序")
 		column("内存", 64, p.muted, "占物理内存的比例")
 	})
 	list := &a.monitorProcesses
@@ -332,7 +332,7 @@ func (a *app) rateSummary(c *native.Context, rows []system.Rate, ready bool, err
 		value = "—"
 		if row, ok := monitorFocusRate(rows, a.monitorHistory.rateFocus(network)); ok {
 			if network {
-				native.Row(c).FillWidth().Height(24).Gap(8).AlignItems(native.Center).Tooltip(i18n.Text("当前曲线：" + row.Name + " · 接收 / 发送独立计量")).Children(func() {
+				native.Row(c).FillWidth().Height(24).Gap(8).AlignItems(native.Center).Tooltip(i18n.Text("当前曲线：" + row.Name + " · 接收 / 发送")).Children(func() {
 					native.Text(c, i18n.Text("↓ "+system.Bytes(int64(row.In)))+"/s").FontSize(12).Bold().TextColor(p.categoryColor("网络")).MaxLines(1)
 					native.Text(c, i18n.Text("↑ "+system.Bytes(int64(row.Out)))+"/s").FontSize(12).Bold().TextColor(p.blue).MaxLines(1)
 				})

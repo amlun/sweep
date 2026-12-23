@@ -36,7 +36,7 @@ func TestCleanupScanPermissionHelpOnlyForPermissionFailures(t *testing.T) {
 					if v.HasText("打开权限设置") != denied || v.HasText("完全磁盘访问权限") != denied {
 						t.Fatalf("permission guidance does not follow scan result: %v", v.Texts())
 					}
-					if denied && !v.HasText("部分位置因权限限制未扫描") {
+					if denied && !v.HasText("部分位置因权限未扫描") {
 						t.Fatalf("permission failure is not explained: %v", v.Texts())
 					}
 					if !denied && v.HasText("macOS 权限") {
@@ -66,7 +66,7 @@ func TestCleanupScanPermissionHelpPreservesIncompleteStates(t *testing.T) {
 				d.result.Truncated = true
 				d.result.Warnings = []string{"fixture: operation not permitted", "fixture: device unavailable"}
 				v := native.NewTester(a.view, 960, 680)
-				for _, want := range []string{"打开权限设置", "请重新扫描后再清理", "结果已达上限", "2 处未完整读取"} {
+				for _, want := range []string{"打开权限设置", "重新扫描后再清理", "结果已达上限", "2 处未完整读取"} {
 					if !v.HasText(want) {
 						t.Fatalf("permission help hid %q: %v", want, v.Texts())
 					}
@@ -92,7 +92,7 @@ func TestCleanupScanNonPermissionStatesDoNotRequestAccess(t *testing.T) {
 				a, d := cleanupPermissionFixture(mode, false)
 				switch state {
 				case "running", "unknown":
-					note := "应用正在运行，已保留"
+					note := "应用运行中，已保留"
 					if state == "unknown" {
 						note = "无法确认应用是否在运行，已保留"
 					}

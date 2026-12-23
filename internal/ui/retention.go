@@ -7,6 +7,8 @@ import (
 	native "github.com/egoist/mygo/ui"
 )
 
+const retentionPreviewLimit = 4
+
 type retentionTarget struct {
 	index      int
 	path, hold string
@@ -14,9 +16,9 @@ type retentionTarget struct {
 }
 
 type retentionPrompt struct {
-	open, focused bool
-	page          *pageData
-	targets       []retentionTarget
+	open, focused, expanded bool
+	page                    *pageData
+	targets                 []retentionTarget
 }
 
 // notePolicySelection reverts a checkbox that landed on a policy hold and
@@ -97,9 +99,33 @@ func (a *app) retentionView(c *native.Context) {
 	native.Modal(c.Key("retention-confirmation"), &prompt.open, func() {
 		native.Column(c).Width(560).MaxWidth(560).Gap(14).Children(func() {
 			native.Text(c, i18n.T("kept_selection_title")).FontSize(20).Bold().TextColor(p.text)
-			native.Text(c, i18n.T("kept_selection_body")).FillWidth().FontSize(13).TextColor(p.text).MaxLines(4)
 			native.Text(c, i18n.Text(retentionReasons(prompt.targets))).FillWidth().FontSize(12).TextColor(p.muted).MaxLines(6)
-			native.Text(c, i18n.Text(retentionNames(prompt.targets))).FillWidth().FontSize(12).TextColor(p.muted).MaxLines(4)
+			visible := prompt.targets
+			collapsed := !prompt.expanded && len(prompt.targets) > retentionPreviewLimit
+			if collapsed {
+				visible = prompt.targets[:retentionPreviewLimit]
+			}
+			native.Column(c).FillWidth().Gap(6).Padding(8, 10).Background(p.soft).Radius(8).Children(func() {
+				for _, target := range visible {
+					name := target.name
+					if name == "" {
+						name = target.path
+					}
+					native.Row(c).FillWidth().Gap(10).AlignItems(native.Center).Children(func() {
+						native.Text(c, i18n.Text(name)).FontSize(12).Bold().MaxWidth(180).MaxLines(1).Tooltip(i18n.Text(name))
+						native.Text(c, displayPath(target.path, a.home)).Grow(1).MinWidth(0).FontSize(11).TextColor(p.muted).MaxLines(1).TruncateMiddle().Tooltip(i18n.Text(target.path))
+					})
+				}
+			})
+			if len(prompt.targets) > retentionPreviewLimit {
+				label := i18n.T("show_full_item_list", len(prompt.targets))
+				if prompt.expanded {
+					label = i18n.T("hide_full_item_list")
+				}
+				if native.Button(c.Key("retention-toggle-list"), label).FontSize(12).Height(28).PaddingX(0).Background(native.Transparent).Border(0, native.Transparent).TextColor(p.accent).Clicked() {
+					prompt.expanded = !prompt.expanded
+				}
+			}
 			native.Row(c).FillWidth().Gap(10).AlignItems(native.Center).Children(func() {
 				native.Spacer(c)
 				cancel := native.Button(c.Key("retention-cancel"), i18n.T("cancel")).Height(36)
@@ -137,21 +163,4 @@ func retentionReasons(targets []retentionTarget) string {
 		}
 	}
 	return strings.Join(lines, "\n")
-}
-
-func retentionNames(targets []retentionTarget) string {
-	limit := min(6, len(targets))
-	names := make([]string, 0, limit)
-	for _, target := range targets[:limit] {
-		name := target.name
-		if name == "" {
-			name = target.path
-		}
-		names = append(names, name)
-	}
-	label := strings.Join(names, "、")
-	if len(targets) > limit {
-		label += "…"
-	}
-	return label
 }

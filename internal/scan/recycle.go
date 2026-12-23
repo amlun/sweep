@@ -42,7 +42,7 @@ func Recycle(ctx context.Context, entries []Entry, trash func(string) error) Rec
 		clear(checks.owners)
 		checks.bundles = nil
 		if e.trash {
-			err = errors.New("废纸篓条目必须使用独立的永久删除确认")
+			err = errors.New("请使用永久删除确认")
 		}
 		if err == nil {
 			err = validate(ctx, e, checks)
@@ -99,14 +99,14 @@ func validate(ctx context.Context, e Entry, c *recycleChecks) error {
 		return err
 	}
 	if !unchanged(e.info, fi) {
-		return errors.New("文件已变化，请重新扫描")
+		return errors.New("文件已变化，重新扫描")
 	}
 	snap, err := snapshot(ctx, e.Path, nil, 0)
 	if err != nil {
 		return err
 	}
 	if snap.fingerprint != e.fingerprint {
-		return errors.New("内容已变化，请重新扫描")
+		return errors.New("内容已变化，重新扫描")
 	}
 	if e.aiPolicy != nil {
 		if err := e.aiPolicy.validate(ctx, e); err != nil && !acceptHold(e, err) {
@@ -118,7 +118,7 @@ func validate(ctx context.Context, e Entry, c *recycleChecks) error {
 			return err
 		}
 	} else if e.RuleID != "" {
-		return errors.New("缺少规则扫描快照，请重新扫描")
+		return errors.New("缺少规则扫描快照，重新扫描")
 	}
 	if e.hashed {
 		sum, err := hashFile(ctx, e, make([]byte, 128<<10))
