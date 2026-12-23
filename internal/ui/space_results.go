@@ -110,6 +110,10 @@ func (a *app) spaceDirectoryList(c *native.Context, d *pageData) {
 			a.icon(c, symbol, 17, p.categoryColor(e.Category))
 			native.Column(c).Grow(1).MinWidth(0).Gap(4).Children(func() {
 				native.Text(c, i18n.Text(e.Name)).FillWidth().FontSize(12).TextColor(p.text).MaxLines(1).Tooltip(i18n.Text(e.Path))
+				native.Text(c, displayPath(e.Path, a.home)).FillWidth().FontSize(10).TextColor(p.muted).MaxLines(1).TruncateMiddle().Tooltip(i18n.Text(e.Path))
+			})
+			native.Column(c).Shrink(0).AlignItems(native.End).Gap(3).Children(func() {
+				native.Text(c, i18n.Text(spaceSize(e))).FontSize(11).TextColor(p.muted)
 				label := "未计量"
 				if e.State != scan.Unavailable {
 					label = "0%"
@@ -120,9 +124,8 @@ func (a *app) spaceDirectoryList(c *native.Context, d *pageData) {
 						label += " · 部分计量"
 					}
 				}
-				native.Text(c, i18n.Text(displayPath(e.Path, a.home)+" · "+label)).FillWidth().FontSize(10).TextColor(p.muted).MaxLines(1).TruncateMiddle().Tooltip(i18n.Text(e.Path))
+				native.Text(c, i18n.Text(label)).FontSize(10).TextColor(p.muted)
 			})
-			native.Text(c, i18n.Text(spaceSize(e))).FontSize(11).TextColor(p.muted).Shrink(0)
 		})
 	})
 	if list.Changed() && s.row >= 0 && s.row < len(d.visible) {

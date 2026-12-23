@@ -461,7 +461,7 @@ func (a *app) aiList(c *native.Context, d *pageData) {
 						})
 						native.Text(c, displayPath(e.Path, a.home)).FillWidth().FontSize(11).TextColor(p.muted).MaxLines(1).TruncateMiddle().Tooltip(i18n.Text(e.Path))
 					})
-					native.Column(c).Width(144).Shrink(0).AlignItems(native.End).Gap(6).Children(func() {
+					native.Column(c).Width(148).Shrink(0).AlignItems(native.End).Gap(4).Children(func() {
 						native.Text(c, i18n.Text(spaceSize(e))).FontSize(13).Bold().TextColor(p.text)
 						label, color := aiAvailability(e), p.muted
 						if summary := r.groups[i]; summary.cleanable > 0 {
@@ -482,9 +482,7 @@ func (a *app) aiList(c *native.Context, d *pageData) {
 			if b.Clicked() {
 				d.openAIFolder(row.Index)
 			}
-			if native.Button(c.Key("ai-reveal-"+aiEntryKey(e)), i18n.T("show")).FontSize(11).Border(0, native.Transparent).Background(native.Transparent).Tooltip(i18n.T("show_in_finder")).Disabled(a.busy).Clicked() {
-				mygo.Shell.ShowItemInFolder(e.Path)
-			}
+			a.revealButton(c, "ai-reveal-"+aiEntryKey(e), e.Path)
 		})
 	})
 	if list.Changed() && r.row >= 0 && r.row < len(r.listEntries) {
@@ -821,17 +819,10 @@ func (a *app) aiFolderChildRow(c *native.Context, d *pageData, index, row int) {
 					r.expandedPath = ""
 				}
 			}
-			if native.Button(c.Key("ai-child-reveal-row-"+e.Path), i18n.T("show")).FontSize(11).Border(0, native.Transparent).Background(native.Transparent).Tooltip(i18n.T("show_in_finder")).Disabled(a.busy).Clicked() {
-				mygo.Shell.ShowItemInFolder(e.Path)
-			}
+			a.revealButton(c, "ai-child-reveal-row-"+e.Path, e.Path)
 		})
 		if expanded {
 			a.aiEntryInfo(c, e)
-			native.Row(c).FillWidth().Padding(0, 16, 12).Justify(native.End).Children(func() {
-				if native.Button(c.Key("ai-child-reveal-"+e.Path), i18n.T("show_in_finder")).FontSize(11).Height(28).Disabled(a.busy).Clicked() {
-					mygo.Shell.ShowItemInFolder(e.Path)
-				}
-			})
 		}
 	})
 }

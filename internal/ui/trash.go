@@ -81,7 +81,7 @@ func trashConfirmation(entries []scan.Entry, all bool) confirmationOptions {
 	for _, e := range entries {
 		bytes += e.Size
 	}
-	detail := i18n.T("only_the_current_user_s_trash_is_handled_not_external_disks_perm")
+	detail := i18n.T("trash_delete_keeps_current_user_scope_and_cannot_be_undone")
 	message := i18n.T("permanently_delete_the_selected_d_items_s", len(entries), system.Bytes(bytes))
 	if all {
 		message = i18n.T("permanently_delete_all_d_items_from_this_scan_s", len(entries), system.Bytes(bytes))

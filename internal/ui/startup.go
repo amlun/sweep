@@ -8,7 +8,6 @@ import (
 
 	"github.com/amlun/sweep/internal/i18n"
 	"github.com/amlun/sweep/internal/scan"
-	"github.com/egoist/mygo"
 	native "github.com/egoist/mygo/ui"
 )
 
@@ -126,9 +125,7 @@ func (a *app) startupList(c *native.Context, d *pageData) {
 					a.toggleStartup(e.Path, on)
 				}
 			}
-			if native.Button(c.Key("reveal-"+e.Path), i18n.T("show")).FontSize(11).Border(0, native.Transparent).Background(native.Transparent).Tooltip(i18n.T("show_in_finder")).Disabled(a.busy).Clicked() {
-				mygo.Shell.ShowItemInFolder(e.Path)
-			}
+			a.revealButton(c, "reveal-"+e.Path, e.Path)
 		})
 	}).Grow(1).MinHeight(0).FillWidth()
 }

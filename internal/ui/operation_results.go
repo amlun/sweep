@@ -26,6 +26,7 @@ const (
 
 type operationTarget struct {
 	path, name, group string
+	size              int64
 }
 
 type operationItem struct {
@@ -58,7 +59,7 @@ func operationTargets(entries []scan.Entry) []operationTarget {
 		if name == "" {
 			name = filepath.Base(entry.Path)
 		}
-		targets = append(targets, operationTarget{path: entry.Path, name: name})
+		targets = append(targets, operationTarget{path: entry.Path, name: name, size: entry.Size})
 	}
 	return targets
 }
@@ -68,7 +69,7 @@ func uninstallOperationTargets(plan apps.Plan) []operationTarget {
 	for _, group := range plan.Groups {
 		for _, target := range group.Targets {
 			if target.Selected && !target.Protected {
-				targets = append(targets, operationTarget{path: target.Entry.Path, name: target.Entry.Name, group: group.Application.Path})
+				targets = append(targets, operationTarget{path: target.Entry.Path, name: target.Entry.Name, group: group.Application.Path, size: target.Entry.Size})
 			}
 		}
 	}

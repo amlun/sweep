@@ -121,7 +121,9 @@ func (a *app) workflowHeader(c *native.Context, d *pageData) {
 					label = "常见大占用"
 				}
 			}
-			if a.busy {
+			if a.confirmation != nil {
+				label = confirmationWaitingLabel(a.progress.Phase, len(a.confirmation.options.Items), a.confirmation.bytes())
+			} else if a.busy {
 				label = fmt.Sprintf("%s · %d 个文件 · %s", a.progress.Phase, a.progress.Files, system.Bytes(a.progress.Bytes))
 			}
 			native.Row(c).FillWidth().MinWidth(0).Gap(4).AlignItems(native.Center).Children(func() {

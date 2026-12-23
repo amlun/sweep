@@ -38,18 +38,20 @@ func recycleConfirmation(entries []scan.Entry) confirmationOptions {
 		}
 	}
 	if sessions > 0 {
-		detail.WriteString(i18n.T("includes_d_local_sessions_after_recycling_this_local_history_can", sessions))
+		detail.WriteString(i18n.T("includes_d_local_sessions_after_recycling_this_local_history_can_2", sessions))
+		detail.WriteByte('\n')
 	}
 	if models > 0 {
-		detail.WriteString(i18n.T("includes_d_models_or_versions_later_use_may_require_re_download", models))
+		detail.WriteString(i18n.T("includes_d_models_or_versions_later_use_may_require_re_download_2", models))
+		detail.WriteByte('\n')
 	}
 	for _, impact := range managementImpacts {
 		detail.WriteString(impact + "\n")
 	}
 	if len(impacts) > len(managementImpacts) {
-		detail.WriteString(i18n.T("other_impacts_are_in_the_selected_item_details"))
+		detail.WriteString(strings.TrimSpace(i18n.T("other_impacts_are_in_the_selected_item_details")) + "\n")
 	}
-	detail.WriteString(i18n.T("items_move_to_trash_and_can_be_restored_in_finder_disk_space_fre"))
+	detail.WriteString(strings.TrimSpace(i18n.T("items_move_to_trash_and_can_be_restored_in_finder_disk_space_fre")))
 	return confirmationOptions{Items: operationTargets(entries), MessageOptions: mygo.MessageOptions{
 		Type: mygo.MessageWarning, Title: i18n.T("confirm_move_to_trash"),
 		Message: i18n.T("move_d_items_to_trash_s", len(entries), system.Bytes(bytes)), Detail: detail.String(),

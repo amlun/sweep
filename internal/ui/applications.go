@@ -240,9 +240,7 @@ func (a *app) uninstallView(c *native.Context) {
 				}
 			})
 			native.Text(c, i18n.Text(system.Bytes(target.Entry.Size))).FontSize(12).TextColor(p.muted)
-			if native.Button(c, i18n.T("show")).Disabled(a.busy).FontSize(11).Clicked() {
-				mygo.Shell.ShowItemInFolder(target.Entry.Path)
-			}
+			a.revealButton(c, "uninstall-reveal-"+target.Entry.Path, target.Entry.Path)
 		})
 	}).Grow(1).MinHeight(0).FillWidth().BorderWidth(1, 0, 1, 0).BorderColor(p.border)
 	count := 0
