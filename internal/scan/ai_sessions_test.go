@@ -474,3 +474,45 @@ func TestGeminiJSONLSessions(t *testing.T) {
 		})
 	}
 }
+
+func TestGeminiJSONLControlsAndHeader(t *testing.T) {
+	const header = `{"kind":"main","sessionId":"session-a","projectHash":"abc","startTime":"2024-01-01T00:00:00Z","lastUpdated":"2024-01-01T00:00:00Z"}` + "\n"
+	const message = `{"id":"m1","timestamp":"2024-01-02T00:00:00Z","type":"user","content":"hello"}` + "\n"
+	const session = header + message
+	withKind := func(fields string) string { return strings.Replace(session, `"kind":"main"`, fields, 1) }
+	for _, tc := range []struct {
+		name, data string
+		listed     bool
+	}{
+		{"resume", session + `{"$set":{"sessionId":"session-a"}}`, true},
+		{"scratchpad", session + `{"$set":{"memoryScratchpad":"x"}}`, true},
+		{"summary", session + `{"$set":{"summary":"s"}}`, true},
+		{"rewind", session + `{"$rewindTo":"m1"}`, true},
+		{"patch", session + `{"$patch":{}}`, true},
+		{"batch-patch", session + `{"$patch":{"updates":[{"id":"m1","content":"edited"}],"orderIds":["m1"]}}`, true},
+		{"sub-then-main", withKind(`"kind":"subagent","Kind":"main"`), false},
+		{"main-then-sub", withKind(`"kind":"main","Kind":"subagent"`), false},
+		{"variant-only", withKind(`"Kind":"main"`), false},
+		{"unicode-variant", withKind(`"kind":"main","Kind":"main"`), false},
+		{"duplicate", withKind(`"kind":"subagent","kind":"main"`), false},
+		{"bad-scratchpad", session + `{"$set":{"memoryScratchpad":null}}`, false},
+		{"bad-rewind", session + `{"$rewindTo":123}`, false},
+		{"bad-patch", session + `{"$patch":[]}`, false},
+		{"mixed", session + `{"$patch":{},"$set":{"sessionId":"other"}}`, false},
+		{"controls-only", header + `{"$patch":{}}` + "\n" + `{"$rewindTo":"m1"}`, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			home := testDir(t)
+			path := filepath.Join(home, ".gemini/tmp/project/chats/session-a.jsonl")
+			writeFile(t, path, tc.data)
+			rows := sessionRows(Run(t.Context(), sessionOptions(home), nil))
+			if tc.listed {
+				if len(rows) != 1 || rows[0].Path != path || rows[0].AI.Kind != AISession {
+					t.Fatalf("expected session history, got %+v", rows)
+				}
+			} else if len(rows) != 0 {
+				t.Fatalf("unexpected session: %+v", rows)
+			}
+		})
+	}
+}

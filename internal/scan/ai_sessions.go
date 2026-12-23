@@ -6,6 +6,8 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/json"
+	"encoding/json/jsontext"
+	jsonv2 "encoding/json/v2"
 	"errors"
 	"io"
 	"os"
@@ -556,24 +558,37 @@ func readAISession(ctx context.Context, tool, path string) (aiSessionMetadata, o
 		return meta, nil, err
 	}
 	if tool == "Gemini CLI" {
-		header := data
-		var records []byte
-		jsonl := filepath.Ext(path) == ".jsonl"
-		if jsonl {
-			header, records, _ = bytes.Cut(data, []byte("\n"))
-		}
 		var record struct {
-			Kind     json.RawMessage `json:"kind"`
 			ID       string          `json:"sessionId"`
 			Project  string          `json:"projectHash"`
 			Start    string          `json:"startTime"`
 			Updated  string          `json:"lastUpdated"`
 			Messages json.RawMessage `json:"messages"`
 		}
-		if err := json.Unmarshal(header, &record); err != nil || !aiSessionID(record.ID) || !aiSessionID(record.Project) ||
-			jsonl && (string(record.Kind) != `"main"` || record.Messages != nil) ||
-			!jsonl && (len(record.Messages) == 0 || record.Messages[0] != '[') {
-			return meta, nil, errors.New("未知 Gemini 会话格式")
+		invalid := errors.New("未知 Gemini 会话格式")
+		jsonl := filepath.Ext(path) == ".jsonl"
+		var records []byte
+		if jsonl {
+			var header []byte
+			header, records, _ = bytes.Cut(data, []byte("\n"))
+			var fields geminiObject
+			// v2 rejects duplicate keys. Also reject case variants even when
+			// an exact kind is present, so a subagent cannot appear as main.
+			if jsonv2.Unmarshal(header, &fields) != nil || fields.text("kind") != "main" || fields["messages"] != nil {
+				return meta, nil, invalid
+			}
+			for key := range fields {
+				if key != "kind" && strings.EqualFold(key, "kind") {
+					return meta, nil, invalid
+				}
+			}
+			record.ID, record.Project = fields.text("sessionId"), fields.text("projectHash")
+			record.Start, record.Updated = fields.text("startTime"), fields.text("lastUpdated")
+		} else if json.Unmarshal(data, &record) != nil || len(record.Messages) == 0 || record.Messages[0] != '[' {
+			return meta, nil, invalid
+		}
+		if !aiSessionID(record.ID) || !aiSessionID(record.Project) {
+			return meta, nil, invalid
 		}
 		start, err := time.Parse(time.RFC3339Nano, record.Start)
 		updated, updateErr := time.Parse(time.RFC3339Nano, record.Updated)
@@ -670,9 +685,18 @@ func aiSessionID(id string) bool {
 	return !strings.EqualFold(id, "chats") && !strings.EqualFold(id, "logs") && !strings.EqualFold(id, "tool-outputs")
 }
 
-// Accept only main-session messages and known metadata updates. A later
-// timestamp can extend retention, but an update cannot shorten it or redirect
-// sidecar checks to another session.
+type geminiObject map[string]jsontext.Value
+
+func (obj geminiObject) text(key string) string {
+	var value string
+	if jsonv2.Unmarshal(obj[key], &value) != nil {
+		return ""
+	}
+	return value
+}
+
+// Only messages count toward recognition. Edits do not change session identity,
+// and timestamps can extend retention but never shorten it.
 func readGeminiRecords(ctx context.Context, data []byte, start time.Time, meta *aiSessionMetadata) error {
 	invalid := errors.New("未知 Gemini 会话格式")
 	messages := 0
@@ -680,53 +704,67 @@ func readGeminiRecords(ctx context.Context, data []byte, start time.Time, meta *
 		if err := ctx.Err(); err != nil {
 			return err
 		}
-		var row struct {
-			ID        string                     `json:"id"`
-			Timestamp string                     `json:"timestamp"`
-			Type      string                     `json:"type"`
-			Content   json.RawMessage            `json:"content"`
-			Set       map[string]json.RawMessage `json:"$set"`
-		}
-		if json.Unmarshal(line, &row) != nil {
+		var row geminiObject
+		if jsonv2.Unmarshal(line, &row) != nil {
 			return invalid
 		}
-		if row.Set != nil {
-			if len(row.Set) == 0 || row.ID != "" || row.Type != "" || row.Content != nil || row.Timestamp != "" {
+		var timestamp string
+		switch {
+		case row["$rewindTo"] != nil:
+			if len(row) != 1 || row.text("$rewindTo") == "" {
 				return invalid
 			}
-			for key, value := range row.Set {
+			continue
+		case row["$patch"] != nil:
+			if len(row) != 1 || row["$patch"].Kind() != '{' {
+				return invalid
+			}
+			continue
+		case row["$set"] != nil:
+			var set geminiObject
+			if len(row) != 1 || jsonv2.Unmarshal(row["$set"], &set) != nil || len(set) == 0 {
+				return invalid
+			}
+			for key, value := range set {
 				switch key {
-				case "lastUpdated":
-					if json.Unmarshal(value, &row.Timestamp) != nil || row.Timestamp == "" {
+				case "sessionId":
+					if set.text(key) != meta.ID {
 						return invalid
 					}
-				case "summary":
-					if value[0] != '"' {
+				case "lastUpdated":
+					timestamp = set.text(key)
+					if timestamp == "" {
+						return invalid
+					}
+				case "summary", "memoryScratchpad":
+					if value.Kind() != '"' {
 						return invalid
 					}
 				case "directories":
-					if value[0] != '[' {
+					if value.Kind() != '[' {
 						return invalid
 					}
 				default:
 					return invalid
 				}
 			}
-			if row.Timestamp == "" {
+			if timestamp == "" {
 				continue
 			}
-		} else {
-			switch row.Type {
+		default:
+			switch row.text("type") {
 			case "user", "gemini", "info", "error", "warning":
 			default:
 				return invalid
 			}
-			if !aiSessionID(row.ID) || len(row.Content) == 0 || (row.Content[0] != '"' && row.Content[0] != '[') {
+			content := row["content"].Kind()
+			if !aiSessionID(row.text("id")) || (content != '"' && content != '[') {
 				return invalid
 			}
 			messages++
+			timestamp = row.text("timestamp")
 		}
-		stamp, err := time.Parse(time.RFC3339Nano, row.Timestamp)
+		stamp, err := time.Parse(time.RFC3339Nano, timestamp)
 		if err != nil || stamp.Before(start) {
 			return invalid
 		}
