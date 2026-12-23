@@ -145,7 +145,7 @@ func TestRepeatedUnreadableRefreshAdoptsNewHierarchy(t *testing.T) {
 	if !a.acceptSpaceResult(a.pages[a.page], unreadable(), time.Now()) || a.spaceSnapshot.result.Space != original.Space {
 		t.Fatal("a single refresh with unreadable items replaced the complete hierarchy")
 	}
-	if !strings.Contains(a.message, "再次刷新") {
+	if !strings.Contains(a.message, "再刷新") {
 		t.Fatalf("kept result did not explain how to adopt the new one: %s", a.message)
 	}
 	second := unreadable()

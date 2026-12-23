@@ -151,7 +151,7 @@ func TestAgentJunkPolicyCanBeConfirmedAndSafetyCannot(t *testing.T) {
 				if scenario == "recent" && !strings.Contains(entry.PolicyHold, "仍在保留期限内") {
 					t.Fatalf("retention reason missing: %+v", entry)
 				}
-				if scenario == "running" && !strings.Contains(entry.PolicyHold, "正在运行") {
+				if scenario == "running" && !strings.Contains(entry.PolicyHold, "运行中") {
 					t.Fatalf("running reason missing: %+v", entry)
 				}
 				report := Recycle(context.Background(), []Entry{entry}, func(string) error { t.Fatal("unconfirmed junk recycled"); return nil })

@@ -82,7 +82,7 @@ func EmptyTrash(ctx context.Context, home string, entries []Entry, protected []s
 				return err
 			}
 			if !os.SameFile(opened, current) {
-				return errors.New("废纸篓目录已变化，请重新扫描")
+				return errors.New("废纸篓目录已变化，重新扫描")
 			}
 			count := 0
 			node, err := inventoryTrash(ctx, root, filepath.Base(entry.Path), opened, 0, &count)
@@ -181,7 +181,7 @@ func removeTrashNode(ctx context.Context, root *os.Root, node trashNode, report 
 		return err
 	}
 	if !unchanged(node.info, current) {
-		return errors.New("文件已变化，请重新扫描")
+		return errors.New("文件已变化，重新扫描")
 	}
 	if node.info.IsDir() {
 		dir, err := root.OpenRoot(node.name)
@@ -194,7 +194,7 @@ func removeTrashNode(ctx context.Context, root *os.Root, node trashNode, report 
 			return err
 		}
 		if !unchanged(node.info, opened) {
-			return errors.New("目录已变化，请重新扫描")
+			return errors.New("目录已变化，重新扫描")
 		}
 		for _, child := range node.children {
 			if err := removeTrashNode(ctx, dir, child, report, progress); err != nil {

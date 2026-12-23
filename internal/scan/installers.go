@@ -208,7 +208,7 @@ func validateInstallerZIP(ctx context.Context, file string, before os.FileInfo) 
 		return err
 	}
 	if !unchanged(before, fi) {
-		return errors.New("安装包已变化，请重新扫描")
+		return errors.New("安装包已变化，重新扫描")
 	}
 	r := &installerZIPReader{ctx: ctx, file: f, budget: maxZIPIndexBytes}
 	tail := make([]byte, min(fi.Size(), 65535+22))

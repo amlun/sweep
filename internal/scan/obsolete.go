@@ -138,17 +138,17 @@ func validateObsoleteExtension(ctx context.Context, root, path string) error {
 		return err
 	}
 	if filepath.Dir(path) != root || !oneDirectoryName(filepath.Base(path)) {
-		return errors.New("扩展路径已不符合规则，请重新扫描")
+		return errors.New("扩展路径已不符合规则，重新扫描")
 	}
 	names, err := readObsoleteNames(filepath.Join(root, ".obsolete"))
 	if err != nil {
-		return errors.New("无法确认扩展仍已过时，已保留，请重新扫描：" + err.Error())
+		return errors.New("无法确认扩展仍已过时，已保留，重新扫描：" + err.Error())
 	}
 	if err := ctx.Err(); err != nil {
 		return err
 	}
 	if !slices.Contains(names, filepath.Base(path)) {
-		return errors.New("扩展已不再标记为过时，已保留，请重新扫描")
+		return errors.New("扩展已不再标记为过时，已保留，重新扫描")
 	}
 	return nil
 }

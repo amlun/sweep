@@ -32,7 +32,8 @@ func holdReason(err error) (string, bool) {
 }
 
 func knownRunningHold(note string) bool {
-	return strings.Contains(note, "正在运行") && !strings.Contains(note, "无法确认")
+	running := strings.Contains(note, "正在运行") || strings.Contains(note, "运行中")
+	return running && !strings.Contains(note, "无法确认")
 }
 
 // overrideAllows reports whether reason was included in the warning the user accepted.

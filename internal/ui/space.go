@@ -32,7 +32,7 @@ func (a *app) acceptSpaceResult(d *pageData, result scan.Result, at time.Time) b
 	a.spaceUnreadable = ""
 	keptMessage := func(at time.Time, label string) string {
 		if unreadableOnly {
-			return fmt.Sprintf("本次有 %d 项无法读取，保留 %s 的%s；再次刷新将采用新结果", result.Skipped, at.Format("15:04"), label)
+			return fmt.Sprintf("%d 项无法读取，仍显示 %s 的%s；再刷新会采用新结果", result.Skipped, at.Format("15:04"), label)
 		}
 		return "本次扫描未完成，保留 " + at.Format("15:04") + " 的" + label
 	}

@@ -91,7 +91,7 @@ func TestAIHFRepositorySelectionAndScopeStayExplicit(t *testing.T) {
 					t.Fatal("explicit selection lost whole cache capacity")
 				}
 				confirmation := recycleConfirmation([]scan.Entry{e})
-				if !strings.Contains(confirmation.Message, "13 B") || !strings.Contains(confirmation.Detail, "全部本地缓存版本和权重") || confirmation.DefaultButton != 0 {
+				if !strings.Contains(confirmation.Message, "13 B") || !strings.Contains(confirmation.Detail, "全部缓存版本和权重") || confirmation.DefaultButton != 0 {
 					t.Fatalf("confirmation hides removal scope: %+v", confirmation)
 				}
 			})

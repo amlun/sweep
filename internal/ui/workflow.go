@@ -34,20 +34,20 @@ func (a *app) workflow(c *native.Context) {
 				if a.page == page(scan.Smart) {
 					detail = fmt.Sprintf("没有可清理的常用缓存和日志。最近 %d 天修改的会留下。", a.config.CacheDays)
 				} else {
-					detail = fmt.Sprintf("没有符合条件的缓存、项目产物或安装包。最近 %d 天修改的缓存和日志会留下。", a.config.CacheDays)
+					detail = fmt.Sprintf("没有符合条件的缓存、项目产物或安装包。最近 %d 天修改的会留下。", a.config.CacheDays)
 				}
 			}
 			if a.page == page(scan.Trash) {
-				title, detail = "废纸篓暂无可清理项目", "当前用户的废纸篓中没有可处理的条目"
+				title, detail = "废纸篓暂无可清理项目", "当前用户废纸篓没有可处理的条目"
 				if d.result.Skipped > 0 {
-					title, detail = "部分内容无法读取", "macOS 可能限制废纸篓访问，请查看错误详情"
+					title, detail = "部分内容无法读取", "macOS 可能限制废纸篓访问"
 				}
 				if d.result.PermissionDenied {
-					title, detail = "需要废纸篓访问权限", "在系统设置的“完全磁盘访问权限”中开启 Sweep，退出后重新打开"
+					title, detail = "需要废纸篓访问权限", "在“完全磁盘访问权限”中开启 Sweep，然后重新打开"
 				}
 			}
 			if d.result.Canceled {
-				title, detail = "扫描已取消", "点击上方按钮可重新开始扫描"
+				title, detail = "扫描已取消", "点上方按钮重新扫描"
 			}
 			if a.page == page(scan.Space) && d.spaceDetailsMissing {
 				title, detail = "未保留目录明细", "点击“分析此目录”将其作为新的分析起点"
@@ -56,7 +56,7 @@ func (a *app) workflow(c *native.Context) {
 				}
 			}
 			if a.page == page(scan.Space) && !d.spaceDetailsMissing && d.result.Truncated {
-				title, detail = "目录明细已达上限", "可选择子目录继续查看，或将其作为新的分析起点"
+				title, detail = "目录明细已达上限", "打开子目录继续查看，或作为新的分析起点"
 			}
 		}
 		a.emptyState(c, title, detail)
@@ -90,10 +90,10 @@ func (a *app) workflowHeader(c *native.Context, d *pageData) {
 					break
 				}
 			}
-			label := fmt.Sprintf("常用缓存与日志 · 近 %d 天修改的会留下", a.config.CacheDays)
+			label := fmt.Sprintf("常用缓存与日志 · 近 %d 天修改的留下", a.config.CacheDays)
 			switch a.page {
 			case page(scan.Deep):
-				label = fmt.Sprintf("缓存与日志保留 %d 天 · 开发缓存、项目、应用残留、旧安装包", a.config.CacheDays)
+				label = fmt.Sprintf("缓存与日志保留 %d 天 · 开发缓存、项目、残留、旧安装包", a.config.CacheDays)
 			case page(scan.AI):
 				label = "工具数据与项目工作目录"
 				if d.scanned && !d.scannedAt.IsZero() {
@@ -296,17 +296,17 @@ func (a *app) workflowNoticeText(d *pageData) (string, string) {
 		if readOnly {
 			labels = append(labels, "扫描已取消")
 		} else {
-			labels = append(labels, "请重新扫描后再清理")
+			labels = append(labels, "重新扫描后再清理")
 		}
 	} else if d.scanned && d.stale {
 		if a.page == page(scan.AI) {
-			labels = append(labels, "工作目录容量已过期，请刷新后继续清理")
+			labels = append(labels, "容量已过期，刷新后再清理")
 		} else if a.page == page(scan.Space) {
 			labels = append(labels, "清理后容量可能已变化，可刷新")
 		} else if readOnly {
-			labels = append(labels, "结果已过期，请重新扫描")
+			labels = append(labels, "结果已过期，重新扫描")
 		} else {
-			labels = append(labels, "请重新扫描后再清理")
+			labels = append(labels, "重新扫描后再清理")
 		}
 	}
 	if d.result.Truncated {
@@ -318,7 +318,7 @@ func (a *app) workflowNoticeText(d *pageData) (string, string) {
 	}
 	if a.page == page(scan.Space) && a.spaceSnapshot != nil && a.spaceSnapshot.result.Space.Root() == d.scopeRoot && a.spaceSnapshot.result.Space.Limited() {
 		labels = append(labels, "部分目录明细未保留")
-		details = append(details, "层级快照已达内存上限；已计量的容量继续保留，缺少明细的目录可单独分析")
+		details = append(details, "层级快照已达内存上限。已计量容量保留，缺明细的目录可单独分析")
 	}
 	if d.result.Skipped > 0 {
 		label := fmt.Sprintf("%d 处未完整读取", d.result.Skipped)

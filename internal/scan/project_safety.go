@@ -22,7 +22,7 @@ const (
 var maxProjectCheckNodes = 200000
 
 var (
-	errProjectEvidence  = errors.New("项目近期有活动或已不符合规则，请重新扫描")
+	errProjectEvidence  = errors.New("项目近期有活动或已不符合规则，重新扫描")
 	errProjectActive    = errors.New("项目近期有活动或已不符合规则，已保留构建产物")
 	errProjectTracked   = errors.New("构建目录含 Git 已跟踪文件，已保留")
 	errProjectNestedGit = errors.New("构建目录含嵌套 Git 仓库或子模块，已保留")

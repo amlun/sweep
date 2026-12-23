@@ -371,11 +371,11 @@ func sameAIWorktreeFile(path string, expected os.FileInfo) bool {
 func (identity *aiWorktreeIdentity) validate(ctx context.Context) error {
 	current, err := inspectAIWorktree(ctx, identity.path)
 	if err != nil {
-		return fmt.Errorf("Agent 工作目录已变化，请重新扫描：%w", err)
+		return fmt.Errorf("Agent 工作目录已变化，重新扫描：%w", err)
 	}
 	if !unchanged(identity.marker, current.marker) || identity.markerDigest != current.markerDigest || identity.gitDir != current.gitDir || identity.commonDir != current.commonDir ||
 		!os.SameFile(identity.root, current.root) || !os.SameFile(identity.git, current.git) || !os.SameFile(identity.common, current.common) {
-		return errors.New("Agent 工作目录归属已变化，请重新扫描")
+		return errors.New("Agent 工作目录归属已变化，重新扫描")
 	}
 	return nil
 }
@@ -433,7 +433,7 @@ func aiWorktreeGit(ctx context.Context, path string, args ...string) ([]byte, er
 }
 
 func aiWorktreeStatus(ctx context.Context, identity *aiWorktreeIdentity) string {
-	parts := []string{"已核对 .git 指向、Git worktree 元数据与反向归属"}
+	parts := []string{"已核对 .git 指向、worktree 元数据与反向归属"}
 	// Even a read-only `git status` can execute repository-defined clean or
 	// process filters while comparing files. Query only ref metadata here;
 	// neither workspace deletion nor artifact safety relies on a clean status.

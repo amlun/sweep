@@ -65,7 +65,7 @@ func TestAIFolderListLabelsRecognizedItems(t *testing.T) {
 	if !v.HasText("已识别内容") {
 		t.Fatal("directory list implies it enumerates every file")
 	}
-	if info, ok := v.Access("已识别内容"); !ok || info.Description != "目录按整体计量。这里只列出已识别的会话、模型和项目产物，其余在 Finder 中查看。" {
+	if info, ok := v.Access("已识别内容"); !ok || info.Description != "目录按整体计量。只列出已识别的会话、模型和项目产物，其余在 Finder 查看。" {
 		t.Fatal("directory list does not explain its inventory scope")
 	}
 }

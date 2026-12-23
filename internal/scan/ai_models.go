@@ -150,7 +150,7 @@ func (s *aiModelScan) hfSnapshots(root string, rootInfo os.FileInfo, repo, snaps
 		e := Entry{Root: root, Path: path, Name: model + " / " + de.Name()[:12], Category: "本地模型", Directory: true, Modified: info.ModTime(), State: Complete,
 			AI: &AIInfo{Tool: "Hugging Face", Project: model, ModelID: model + "@" + de.Name(), Kind: AIModel, IncludedIn: root,
 				References: &AIModelReferences{Shared: true},
-				Impact:     "移除该版本的本地快照入口。再次使用需要重新解析版本。", Evidence: "Hugging Face models 仓库与 snapshot revision"}}
+				Impact:     "移除该版本的本地快照。再次使用需重新解析版本。", Evidence: "Hugging Face models 仓库与 snapshot revision"}}
 		measured, measureErr := measureAIEntry(s.ctx, e, s.o, s.r, func(int64) {})
 		e = measured
 		if s.ctx.Err() != nil {
@@ -221,7 +221,7 @@ func (s *aiModelScan) lmStudio(root string) error {
 		model := filepath.ToSlash(filepath.Dir(relative))
 		e := Entry{Root: root, Path: path, Name: filepath.Base(path), Category: "本地模型", Modified: info.ModTime(), Size: info.Size(), State: Complete,
 			AI: &AIInfo{Tool: "LM Studio", Project: model, ModelID: filepath.ToSlash(relative), Kind: AIModel, IncludedIn: root,
-				Impact: "移除该 GGUF 模型文件。再次使用需要重新下载或导入。", Evidence: "LM Studio publisher/model/file.gguf 目录结构"}}
+				Impact: "移除该 GGUF 模型。再次使用需重新下载或导入。", Evidence: "LM Studio publisher/model/file.gguf 目录结构"}}
 		e.Allocated, e.AllocatedKnown = fileAllocation(info)
 		policy := s.policy("LM Studio", root, rootInfo, path, e.AI.ModelID)
 		policy.paths = []string{path, filepath.Dir(path)}
@@ -311,20 +311,20 @@ func (s *aiModelScan) localError(err error) error {
 
 func (p *aiModelPolicy) validate(ctx context.Context, e Entry) error {
 	if e.Path != p.path || e.Root != p.root || e.AI == nil || e.AI.Kind != AIModel || e.AI.Action != AIActionModel || e.AI.ModelID != p.modelID {
-		return errors.New("模型归属已变化，请重新扫描")
+		return errors.New("模型归属已变化，重新扫描")
 	}
 	bounded, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
 	bounded = context.WithValue(bounded, aiMeasureBudgetKey{}, &aiMeasureBudget{})
 	current, err := aiModelRoot(p.root)
 	if err != nil || !os.SameFile(p.rootInfo, current) {
-		return errors.New("模型存储位置已变化，请重新扫描")
+		return errors.New("模型存储位置已变化，重新扫描")
 	}
 	if IsProtected(p.path, p.protected) {
 		return errors.New("模型已受保护")
 	}
 	if info, err := os.Lstat(p.path); err != nil || info.ModTime().After(p.cutoff) {
-		return errors.New("模型近期有修改或已变化，请重新扫描")
+		return errors.New("模型近期有修改或已变化，重新扫描")
 	}
 	if p.tool == "Hugging Face" {
 		if p.wholeHF {
@@ -412,7 +412,7 @@ func (p *aiModelPolicy) hfEvidence(ctx context.Context, r *Result, review *AIMod
 		if review != nil {
 			review.Complete = false
 		}
-		return errors.New("模型快照引用已变化或无法确认，请重新扫描")
+		return errors.New("模型快照引用已变化或无法确认，重新扫描")
 	}
 	if layout.newest.After(p.cutoff) {
 		return errors.New("模型快照或引用数据近期有修改，已保留")

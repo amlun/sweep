@@ -28,7 +28,7 @@ func ValidProjectRoot(root, home string) error {
 	if home != "" {
 		root, home := filepath.Clean(root), filepath.Clean(home)
 		if strings.EqualFold(root, home) || pathBelow(root, home) {
-			return errors.New("请选择具体的项目目录，不能是整个家目录或它的上级目录")
+			return errors.New("请选择项目目录，不能是家目录或其上级")
 		}
 	}
 	return validScope(root, home)
@@ -352,7 +352,7 @@ func (w *projectWalk) artifact(path string, rule rules.Project) (bool, error) {
 			}
 			if !*w.busyWarn {
 				*w.busyWarn = true
-				w.r.warn("无法确认构建产物是否仍被打开，已保留相关目录：" + err.Error())
+				w.r.warn("无法确认构建产物是否仍打开，已保留相关目录：" + err.Error())
 			}
 			return true, nil
 		}

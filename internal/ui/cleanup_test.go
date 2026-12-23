@@ -38,7 +38,7 @@ func TestRecycleRefreshesTheCurrentResults(t *testing.T) {
 	editor, browser := d.result.Entries[0].Path, d.result.Entries[1].Path
 	d.selected[0], d.selected[1] = true, true
 	d.recount()
-	a.recycled(d, scan.RecycleReport{Moved: 1, Removed: []string{editor}, Bytes: 325_000_000, Failed: []string{browser + "：Browser 正在运行，已保留"}})
+	a.recycled(d, scan.RecycleReport{Moved: 1, Removed: []string{editor}, Bytes: 325_000_000, Failed: []string{browser + "：Browser 运行中，已保留"}})
 	for _, e := range d.result.Entries {
 		if e.Path == editor {
 			t.Fatal("moved entry is still listed")
@@ -48,7 +48,7 @@ func TestRecycleRefreshesTheCurrentResults(t *testing.T) {
 	if len(d.result.Entries) != 4 || d.needsRescan() || d.count != 1 || !d.selected[0] || !smart.stale {
 		t.Fatalf("current results not refreshed in place: entries=%d stale=%v count=%d selected=%v smartStale=%v", len(d.result.Entries), d.stale, d.count, d.selected, smart.stale)
 	}
-	if strings.Count(a.message, "请重新扫描") > 0 || !strings.Contains(a.message, "已移入废纸篓 1 项") || !strings.Contains(a.message, "运行中 1") {
+	if strings.Count(a.message, "重新扫描") > 0 || !strings.Contains(a.message, "已移入废纸篓 1 项") || !strings.Contains(a.message, "运行中 1") {
 		t.Fatalf("outcome message: %q", a.message)
 	}
 }
@@ -58,8 +58,8 @@ func TestRecycleMarksStaleWhenSnapshotMustRefresh(t *testing.T) {
 	editor, browser := d.result.Entries[0].Path, d.result.Entries[1].Path
 	d.selected[0], d.selected[1] = true, true
 	d.recount()
-	a.recycled(d, scan.RecycleReport{Moved: 1, Removed: []string{editor}, Bytes: 325_000_000, Failed: []string{browser + "：文件已变化，请重新扫描"}})
-	if !d.needsRescan() || d.count != 0 || strings.Count(a.message, "请重新扫描") == 0 {
+	a.recycled(d, scan.RecycleReport{Moved: 1, Removed: []string{editor}, Bytes: 325_000_000, Failed: []string{browser + "：文件已变化，重新扫描"}})
+	if !d.needsRescan() || d.count != 0 || strings.Count(a.message, "重新扫描") == 0 {
 		t.Fatalf("changed snapshots should block cleanup until rescan: stale=%v count=%d msg=%q", d.stale, d.count, a.message)
 	}
 }
@@ -67,10 +67,10 @@ func TestRecycleMarksStaleWhenSnapshotMustRefresh(t *testing.T) {
 func TestCleanupCountsSeparateKeptEntries(t *testing.T) {
 	a, d := cleanupFixture()
 	d.result.Entries = append(d.result.Entries,
-		scan.Entry{Path: a.home + "/Library/Caches/go-build", Name: "go-build", Category: "开发缓存", Size: 8_300, Directory: true, Note: "go 正在运行，已保留"},
+		scan.Entry{Path: a.home + "/Library/Caches/go-build", Name: "go-build", Category: "开发缓存", Size: 8_300, Directory: true, Note: "go 运行中，已保留"},
 		scan.Entry{Path: a.home + "/.cache/uv", Name: "uv", Category: "日志文件", Size: 96, Directory: true, Note: "无法确认 uv 是否在运行，已保留"},
 	)
-	d.result.Entries = append(d.result.Entries, scan.Entry{Path: a.home + "/.cargo/registry/cache", Name: "cache", Category: "构建产物", Size: 64, Directory: true, Note: "cargo 正在运行，已保留"})
+	d.result.Entries = append(d.result.Entries, scan.Entry{Path: a.home + "/.cargo/registry/cache", Name: "cache", Category: "构建产物", Size: 64, Directory: true, Note: "cargo 运行中，已保留"})
 	d.selected = make([]bool, len(d.result.Entries))
 	d.filter()
 	d.cleanup.dirty = true
@@ -83,7 +83,7 @@ func TestCleanupCountsSeparateKeptEntries(t *testing.T) {
 	if v.HasText("8 个项目") {
 		t.Fatal("footer repeated a count that mixes kept and cleanable entries")
 	}
-	if !v.HasText("cargo 正在运行，已保留") || v.HasText("64 B") {
+	if !v.HasText("cargo 运行中，已保留") || v.HasText("64 B") {
 		t.Fatalf("kept entry hides its reason or shows a directory node size: %v", v.Texts())
 	}
 	d.result.Entries = d.result.Entries[5:]

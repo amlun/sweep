@@ -40,7 +40,7 @@ const (
 	agentJunkChanged         = "临时数据在准备期间变化，已保留"
 	agentJunkBusy            = "临时数据正在使用或占用状态未知，已保留"
 	agentJunkUnknownOwner    = "无法确认工具运行状态，已保留"
-	agentJunkChangedOwner    = "临时数据归属已变化，请重新扫描"
+	agentJunkChangedOwner    = "临时数据归属已变化，重新扫描"
 )
 
 type aiAgentPolicy struct {

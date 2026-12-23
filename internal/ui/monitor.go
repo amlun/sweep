@@ -60,10 +60,10 @@ func (a *app) monitorView(c *native.Context) {
 			label = "已暂停"
 		}
 		stateColor := p.green
-		stateDetail := "每 2 秒采样。离开此页、隐藏或最小化后立即停止。"
+		stateDetail := "每 2 秒采样。离开、隐藏或最小化后立即停止。"
 		if len(s.Errors) > 0 {
 			stateColor = p.amber
-			stateDetail += fmt.Sprintf("\n%d 项指标暂不可用，请查看对应项目的提示。", len(s.Errors))
+			stateDetail += fmt.Sprintf("\n%d 项指标暂不可用，见对应提示。", len(s.Errors))
 		}
 		if a.monitorPaused || s.At.IsZero() {
 			stateColor = p.muted
@@ -226,7 +226,7 @@ func (a *app) monitorMetric(c *native.Context, title string, height float32, bod
 				}
 				if row, ok := monitorFocusRate(rows, a.monitorHistory.rateFocus(network)); ok {
 					native.Spacer(c)
-					native.Text(c, i18n.Text(row.Name)).FontSize(10).TextColor(p.muted).MaxLines(1).Shrink(1).MinWidth(0).Tooltip(i18n.Text("曲线跟踪 " + row.Name + " · 最近 30 次采样；接口 / 设备消失后重新建立曲线"))
+					native.Text(c, i18n.Text(row.Name)).FontSize(10).TextColor(p.muted).MaxLines(1).Shrink(1).MinWidth(0).Tooltip(i18n.Text("曲线跟踪 " + row.Name + " · 最近 30 次采样；接口或设备消失后重建曲线"))
 				}
 			}
 		})
@@ -290,7 +290,7 @@ func (a *app) processRows(c *native.Context, s system.Status) {
 	native.Row(c).FillWidth().Height(24).Shrink(0).PaddingX(8).Gap(12).AlignItems(native.Center).BorderWidth(0, 0, 1, 0).BorderColor(p.border).Children(func() {
 		native.Text(c, i18n.T("name")).FontSize(10).TextColor(p.muted).Grow(1).MarginStart(36)
 		column("PID", 56, p.muted, "进程标识，用于区分同名进程")
-		column("CPU", 104, p.muted, "按单核 CPU 占用降序排列，多核可能超过 100%")
+		column("CPU", 104, p.muted, "按单核 CPU 占用排序，多核可能超过 100%")
 		column("内存", 64, p.muted, "占物理内存的比例")
 	})
 	list := &a.monitorProcesses

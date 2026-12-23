@@ -10,7 +10,7 @@ import (
 )
 
 func (a *app) scanPermissionNotice(c *native.Context, d *pageData) {
-	const guidance = "部分位置因权限限制未扫描。在系统设置的“隐私与安全性 → 完全磁盘访问权限”中开启 Sweep，退出后重新打开并重新扫描。用 go run 或开发模式启动时，也要给终端或开发工具授权。"
+	const guidance = "部分位置因权限未扫描。在“隐私与安全性 → 完全磁盘访问权限”开启 Sweep，重新打开后再扫描。go run 或开发模式还需授权终端或开发工具。"
 	detail := guidance
 	if len(d.result.Warnings) > 0 {
 		detail += "\n" + strings.Join(d.result.Warnings, "\n")

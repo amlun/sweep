@@ -25,16 +25,16 @@ var (
 var (
 	errCodexRuntimeInstallSkip      = errors.New("codex runtime install candidate skipped")
 	errCodexRuntimeInstallTreeLimit = errors.New("临时安装目录超过扫描节点上限，已跳过")
-	errCodexRuntimeInstallBudget    = errors.New("Codex 运行环境安装残留扫描已达到数量上限")
+	errCodexRuntimeInstallBudget    = errors.New("Codex 运行环境残留扫描已达上限")
 )
 
 const (
-	codexRuntimeInstallImpact   = "Codex 桌面版安装运行环境时留下的临时目录，需要时会重新下载"
-	codexRuntimeInstallEvidence = "Codex 桌面版运行环境安装留下的临时目录"
+	codexRuntimeInstallImpact   = "Codex 运行环境安装残留。需要时会重新下载"
+	codexRuntimeInstallEvidence = "Codex 桌面版运行环境安装残留"
 	codexRuntimeInstallChanged  = "临时安装目录在准备期间变化，已保留"
 	codexRuntimeInstallBusy     = "临时安装目录正在使用或占用状态未知，已保留"
 	codexRuntimeInstallOwner    = "无法确认 Codex 运行状态，已保留"
-	codexRuntimeInstallMismatch = "临时安装目录归属已变化，请重新扫描"
+	codexRuntimeInstallMismatch = "临时安装目录归属已变化，重新扫描"
 )
 
 type codexRuntimeInstallBudget struct {
@@ -206,9 +206,9 @@ func (p *codexRuntimeInstallPolicy) owner(ctx context.Context) error {
 	for id := range ids {
 		if strings.EqualFold(id, codexDesktopTempBundle) {
 			if hold {
-				return PolicyHold(note + "\n" + codexDesktopTempBundle + " 正在运行，已保留")
+				return PolicyHold(note + "\n" + codexDesktopTempBundle + " 运行中，已保留")
 			}
-			return PolicyHold(codexDesktopTempBundle + " 正在运行，已保留")
+			return PolicyHold(codexDesktopTempBundle + " 运行中，已保留")
 		}
 	}
 	if hold {

@@ -159,7 +159,7 @@ func TestCleanupKeptRowsKeepPathAndReason(t *testing.T) {
 	a, d := cleanupFixture()
 	d.result.Entries = append(d.result.Entries, scan.Entry{
 		Path: a.home + "/Library/Caches/com.example.browser-held", Name: "BrowserHeld", Category: "应用缓存",
-		Size: 615_000_000, Directory: true, Note: "浏览器正在运行，已保留",
+		Size: 615_000_000, Directory: true, Note: "浏览器运行中，已保留",
 	})
 	d.selected = make([]bool, len(d.result.Entries))
 	d.filter()
@@ -170,7 +170,7 @@ func TestCleanupKeptRowsKeepPathAndReason(t *testing.T) {
 			t.Fatalf("group header still repeats expand text: %v", v.Texts())
 		}
 	}
-	if !v.HasText("~/Library/Caches/com.example.browser-held") || !v.HasText("浏览器正在运行，已保留") {
+	if !v.HasText("~/Library/Caches/com.example.browser-held") || !v.HasText("浏览器运行中，已保留") {
 		t.Fatalf("kept row lost path or reason: %v", v.Texts())
 	}
 	saveReviewSnapshot(t, v, "list-cleanup-kept-light-1120.png")

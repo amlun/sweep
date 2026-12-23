@@ -117,7 +117,7 @@ func Run(ctx context.Context, opts Options, progress func(Progress)) Result {
 
 func validScope(root, home string) error {
 	if root == "" || root == string(filepath.Separator) {
-		return errors.New("请选择一个具体目录，不能扫描文件系统根目录")
+		return errors.New("请选择具体目录，不能扫描根目录")
 	}
 	if err := securePath(root); err != nil {
 		return err
@@ -192,7 +192,7 @@ func scanChildren(ctx context.Context, root, category string, readOnly bool, o O
 		}
 		if fi.Mode()&os.ModeSymlink != 0 || differentDevice(rootInfo, fi) {
 			if o.Mode == Trash {
-				r.warn("链接或跨卷条目已保留，请在 Finder 中处理：" + path)
+				r.warn("链接或跨卷条目已保留，请在 Finder 处理：" + path)
 			}
 			return nil
 		}

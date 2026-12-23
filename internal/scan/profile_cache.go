@@ -121,5 +121,5 @@ func validateProfileCachePath(scope rules.Cleanup, path string) error {
 			break
 		}
 	}
-	return errors.New("应用缓存路径已变化，请重新扫描")
+	return errors.New("应用缓存路径已变化，重新扫描")
 }

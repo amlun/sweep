@@ -109,11 +109,11 @@ func (h *monitorRateHistory) scale(network bool) float64 {
 // directions remain distinguishable under high contrast or color deficiency.
 func (h *monitorTimeline) rateTrend(c *native.Context, network bool, p palette) {
 	history := &h.disk
-	label, detail := "磁盘吞吐趋势", "单个设备累计读写总量的采样差分，不区分读和写"
+	label, detail := "磁盘吞吐趋势", "单个设备累计读写的采样差分，不区分读写"
 	color := p.categoryColor("磁盘吞吐")
 	if network {
 		history = &h.network
-		label, detail, color = "网络吞吐趋势", "按接口分别计量。接收是实线，发送是虚线，不与 VPN 或其他接口相加。", p.categoryColor("网络")
+		label, detail, color = "网络吞吐趋势", "按接口计量。接收实线，发送虚线。VPN 和其他接口不相加。", p.categoryColor("网络")
 	}
 	peak := history.scale(network)
 	tooltip := fmt.Sprintf("%s\n%s · 最近 30 次采样，失败处留空\n共享纵轴 0–%s/s", detail, history.name, system.Bytes(int64(min(peak, float64(math.MaxInt64-1024)))))

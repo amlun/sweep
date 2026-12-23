@@ -267,13 +267,13 @@ func measureAIEntry(ctx context.Context, e Entry, o Options, r *Result, tick fun
 	e.State = Complete
 	if r.Skipped > before || err != nil {
 		e.State = Partial
-		e.Note = "部分内容未计入；链接不跟随，跨卷及不可读取的内容已保留"
+		e.Note = "部分内容未计入；链接不跟随，跨卷或不可读内容已保留"
 	}
 	if measurement.links > 0 {
 		if e.Note != "" {
 			e.Note += "；"
 		}
-		e.Note += fmt.Sprintf("%d 个符号链接的目标未跟随，所指内容未计入本项", measurement.links)
+		e.Note += fmt.Sprintf("%d 个符号链接未跟随，内容未计入", measurement.links)
 	}
 	if measurement.overflow {
 		e.State = Partial

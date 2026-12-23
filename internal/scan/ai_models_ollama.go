@@ -140,9 +140,9 @@ func (s *aiModelScan) ollama(root string) error {
 			e.AI.References.ConfirmedBytes = referenced
 			e.AI.References.Complete = parseErr == nil && !incomplete && referencedLayers > 0
 			slices.Sort(e.AI.References.Names)
-			e.AI.Evidence = fmt.Sprintf("已解析 %d 个唯一 config/layer 引用，已确认引用数据 %d 字节；条目容量仅为 manifest 文件", referencedLayers, referenced)
+			e.AI.Evidence = fmt.Sprintf("已解析 %d 个唯一 config/layer 引用，确认 %d 字节；本项容量仅为 manifest", referencedLayers, referenced)
 			if !e.AI.References.Complete {
-				e.Note = "引用图不完整或含新格式 manifest，由 Ollama 管理"
+				e.Note = "引用图不完整或含新格式 manifest，请在 Ollama 中管理"
 			} else {
 				e.Note = "共享数据块留下，请在 Ollama 中管理"
 			}

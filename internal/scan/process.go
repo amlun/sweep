@@ -141,7 +141,7 @@ func holdBundle(ctx context.Context, bundles *bundleLookup, name string) (bool, 
 	}
 	for id := range ids {
 		if strings.EqualFold(id, name) {
-			return true, name + " 正在运行，已保留", nil
+			return true, name + " 运行中，已保留", nil
 		}
 	}
 	// Incomplete process lists still identify the applications they contain.
@@ -296,7 +296,7 @@ func processHold(ctx context.Context, o Options, names []string) (bool, string, 
 		return true, "无法确认 " + label + " 是否在运行，已保留", nil
 	}
 	if running {
-		return true, label + " 正在运行，已保留", nil
+		return true, label + " 运行中，已保留", nil
 	}
 	return false, "", nil
 }

@@ -243,7 +243,7 @@ func (s *aiSessionScan) session(tool, toolRoot, root, projectRoot, path string) 
 
 func (p *aiSessionPolicy) validate(ctx context.Context, e Entry) error {
 	if e.Path != p.path || e.Root != p.root || e.AI == nil || e.AI.SessionID != p.meta.ID || e.AI.Action != AIActionSession {
-		return errors.New("会话归属已变化，请重新扫描")
+		return errors.New("会话归属已变化，重新扫描")
 	}
 	h := holdScan{entry: e}
 	for _, err := range []error{p.safety(ctx), p.policyHolds(ctx), p.owner(ctx), p.busy(ctx, nil)} {
@@ -260,7 +260,7 @@ func (p *aiSessionPolicy) safety(ctx context.Context) error {
 	}
 	meta, _, err := readAISession(ctx, p.tool, p.path)
 	if err != nil || meta.ID != p.meta.ID || meta.Project != p.meta.Project || meta.Digest != p.meta.Digest {
-		return errors.New("会话内容或归属已变化，请重新扫描")
+		return errors.New("会话内容或归属已变化，重新扫描")
 	}
 	if p.tool == "Claude Code" && !claudeSessionProjectMatches(p.projectRoot, meta.Project) {
 		return errors.New("会话项目目录编码尚未验证，已保留")
@@ -278,7 +278,7 @@ func (p *aiSessionPolicy) safety(ctx context.Context) error {
 func (p *aiSessionPolicy) policyHolds(ctx context.Context) error {
 	meta, info, err := readAISession(ctx, p.tool, p.path)
 	if err != nil || meta.ID != p.meta.ID || meta.Digest != p.meta.Digest {
-		return errors.New("会话内容或归属已变化，请重新扫描")
+		return errors.New("会话内容或归属已变化，重新扫描")
 	}
 	var reasons []string
 	if info.ModTime().After(p.cutoff) || meta.Updated.After(p.cutoff) {
@@ -389,7 +389,7 @@ func (p *aiSessionPolicy) owner(ctx context.Context) error {
 		return errors.New("无法确认会话工具运行状态，已保留")
 	}
 	if running {
-		return PolicyHold("会话工具正在运行，已保留")
+		return PolicyHold("会话工具运行中，已保留")
 	}
 	return nil
 }

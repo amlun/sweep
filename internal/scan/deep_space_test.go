@@ -172,7 +172,7 @@ func TestRunningApplicationCacheIsKept(t *testing.T) {
 			plain = &r.Entries[i]
 		}
 	}
-	if editor == nil || editor.Removable || editor.Note != "com.example.editor 正在运行，已保留" || plain == nil || !plain.Removable {
+	if editor == nil || editor.Removable || editor.Note != "com.example.editor 运行中，已保留" || plain == nil || !plain.Removable {
 		t.Fatalf("running application cache was not kept separately: %+v", r.Entries)
 	}
 	report := Recycle(context.Background(), []Entry{*editor}, func(string) error {
@@ -207,7 +207,7 @@ func TestSmartModeAlsoHoldsDerivedDataWhileXcodeRuns(t *testing.T) {
 	ageTree(t, filepath.Join(home, "Library/Developer/Xcode/DerivedData"))
 	running := func(context.Context, []string) (bool, bool, error) { return true, true, nil }
 	r := Run(context.Background(), Options{Mode: Smart, Home: home, Process: running}, nil)
-	if len(r.Entries) != 1 || r.Entries[0].Removable || !strings.Contains(r.Entries[0].Note, "正在运行") {
+	if len(r.Entries) != 1 || r.Entries[0].Removable || !strings.Contains(r.Entries[0].Note, "运行中") {
 		t.Fatalf("smart scan offered DerivedData while Xcode was running: %+v", r.Entries)
 	}
 }
@@ -236,7 +236,7 @@ func TestRecycleRechecksOwnerProcessAfterReview(t *testing.T) {
 		t.Fatal("cache removed after its owner started")
 		return nil
 	})
-	if report.Moved != 0 || len(report.Failed) != 2 || !strings.Contains(report.Failed[0], "正在运行") || calls != 3 {
+	if report.Moved != 0 || len(report.Failed) != 2 || !strings.Contains(report.Failed[0], "运行中") || calls != 3 {
 		t.Fatalf("recycle repeated or skipped the owner check: calls=%d %+v", calls, report)
 	}
 }
@@ -262,7 +262,7 @@ func TestRecycleRechecksRunningApplicationsOnEveryCall(t *testing.T) {
 		t.Fatal("cache removed after its application started")
 		return nil
 	})
-	if report.Moved != 0 || len(report.Failed) != 1 || !strings.Contains(report.Failed[0], "正在运行") {
+	if report.Moved != 0 || len(report.Failed) != 1 || !strings.Contains(report.Failed[0], "运行中") {
 		t.Fatalf("running application was not rechecked: %+v", report)
 	}
 	editorRunning = false
@@ -303,7 +303,7 @@ func TestDeveloperCacheStaysWhileItsOwnerRunsOrCannotBeChecked(t *testing.T) {
 		note string
 		fn   func(context.Context, []string) (bool, bool, error)
 	}{
-		{"running", "go 正在运行，已保留", func(context.Context, []string) (bool, bool, error) { return true, true, nil }},
+		{"running", "go 运行中，已保留", func(context.Context, []string) (bool, bool, error) { return true, true, nil }},
 		{"unknown", "无法确认 go 是否在运行，已保留", func(context.Context, []string) (bool, bool, error) { return false, false, nil }},
 	} {
 		t.Run(probe.name, func(t *testing.T) {

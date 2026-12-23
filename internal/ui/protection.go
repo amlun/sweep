@@ -23,7 +23,7 @@ func (a *app) protectSelected(d *pageData) {
 		}
 	}
 	if len(a.config.ProtectedPaths)+len(toAdd) > 1000 {
-		a.message = "保护清单最多保存 1000 项，请减少选择"
+		a.message = "保护清单最多 1000 项"
 		a.logProtectionLimit()
 		return
 	}
@@ -52,7 +52,7 @@ func (a *app) pruneProtectedEntries() {
 }
 
 func (a *app) protectionSettings(c *native.Context) {
-	a.preferenceSectionHeader(c, "protection", "保护清单", "保护路径及其子项会留下，所在上级目录也不会整项回收")
+	a.preferenceSectionHeader(c, "protection", "保护清单", "保护路径及其子项会留下，上级目录也不会整项回收")
 	p := a.palette
 	if len(a.config.ProtectedPaths) == 0 {
 		a.settingsGroup(c, native.Row(c).Height(56).Gap(10).AlignItems(native.Center), func() {

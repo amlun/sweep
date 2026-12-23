@@ -20,7 +20,7 @@ func TestCleanupRowsKeepRuleDescriptionsInTooltips(t *testing.T) {
 					a.pages[a.page] = d
 					a.config.Appearance = appearance
 					e := &d.result.Entries[0]
-					e.Note = "近期修改的和应用专属项会留下；清理前重新确认文件状态与占用，符合规则后移入废纸篓"
+					e.Note = "近期修改和应用专属项留下；清理前重新确认文件状态与占用，符合规则后移入废纸篓"
 					v := native.NewTester(a.view, size[0], size[1])
 					saveAIReviewSnapshot(t, v, fmt.Sprintf("cleanup-copy-%v-%s-%d", mode, appearance, size[0]))
 					if v.HasText(e.Note) {

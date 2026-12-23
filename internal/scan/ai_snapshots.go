@@ -165,11 +165,11 @@ func (p *aiSnapshotPolicy) check(ctx context.Context, info os.FileInfo, owner fu
 
 func (p *aiSnapshotPolicy) validate(ctx context.Context, e Entry) error {
 	if e.Path != p.path || e.Root != p.root || e.AI == nil || e.AI.Tool != p.tool || e.AI.Kind != AIArtifact {
-		return errors.New("命令行快照归属已变化，请重新扫描")
+		return errors.New("命令行快照归属已变化，重新扫描")
 	}
 	info, err := p.readHeader()
 	if err != nil || !unchanged(e.info, info) {
-		return errors.New("命令行快照已变化，请重新扫描")
+		return errors.New("命令行快照已变化，重新扫描")
 	}
 	h := holdScan{entry: e}
 	if err := h.keep(p.check(ctx, info, func() error { return p.owner(ctx) }, nil)); err != nil {
@@ -178,7 +178,7 @@ func (p *aiSnapshotPolicy) validate(ctx context.Context, e Entry) error {
 	// The process and open-file probes can outlast a replacement or link change.
 	current, err := p.readHeader()
 	if err != nil || !unchanged(e.info, current) || hasMultipleLinks(current) {
-		return errors.New("命令行快照已变化，请重新扫描")
+		return errors.New("命令行快照已变化，重新扫描")
 	}
 	return h.err()
 }

@@ -38,7 +38,7 @@ func scanResiduals(ctx context.Context, o Options, set *rules.Set, r *Result, ad
 	installed, err := o.InstalledBundleIDs(ctx)
 	uncertain := err != nil
 	if err != nil {
-		r.warn("确认不了已安装应用。归属不明的个人数据留下；缓存和日志仍按常规检查：" + err.Error())
+		r.warn("无法确认已安装应用。归属不明的个人数据留下；缓存和日志仍按常规检查：" + err.Error())
 		if ctx.Err() != nil {
 			return nil, ctx.Err()
 		}

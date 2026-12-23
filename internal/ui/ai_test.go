@@ -172,7 +172,7 @@ func TestAIInventoryRefreshAndFailureStates(t *testing.T) {
 	}
 	a.operation.open = false
 	v := native.NewTester(a.view, 960, 680)
-	if !v.HasText("工作目录容量已过期，请刷新后继续清理") {
+	if !v.HasText("容量已过期，刷新后再清理") {
 		t.Fatal("AI parent total did not request a refresh")
 	}
 	if state, _ := v.Access("选择可重建产物"); !state.Disabled {

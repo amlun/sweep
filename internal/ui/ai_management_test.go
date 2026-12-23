@@ -50,7 +50,7 @@ func TestAIManagementRequiresExplicitSessionAndModelSelection(t *testing.T) {
 	if err := v.Click("查看 会话记录"); err != nil {
 		t.Fatal(err)
 	}
-	if !v.HasText("至少保留 90 天，按会话与文件更新时间复核") || !v.HasText(d.result.Entries[3].AI.Impact) {
+	if !v.HasText("至少保留 90 天，按会话和文件时间复核") || !v.HasText(d.result.Entries[3].AI.Impact) {
 		t.Fatal("session management hides retention or its consequence")
 	}
 	if err := v.Click("选择会话 会话记录"); err != nil {

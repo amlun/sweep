@@ -320,7 +320,7 @@ func (a *app) aiView(c *native.Context) {
 			a.scanActivity(c)
 			return
 		}
-		a.emptyState(c, "整理 AI 工具与项目空间", "查看工作目录和运行环境，审阅可重建产物、旧会话和本地模型")
+		a.emptyState(c, "整理 AI 工具与项目空间", "查看工作目录和运行环境，审阅产物、旧会话和模型")
 		a.workflowNotice(c, d)
 		return
 	}
@@ -339,11 +339,11 @@ func (a *app) aiView(c *native.Context) {
 			native.Progress(c, -1).FillWidth().Height(2)
 		}
 		if len(d.result.Entries) == 0 {
-			title, detail := "暂无已识别的工具数据", "扫描常用 AI 工具的存储位置与登记的项目目录"
+			title, detail := "暂无已识别的工具数据", "扫描常用 AI 工具位置和登记的项目目录"
 			if d.result.Canceled {
 				title, detail = "扫描已取消", "重新扫描以完成工具数据盘点"
 			} else if d.result.Skipped > 0 {
-				title, detail = "部分工具数据无法读取", "查看下方提示，修复权限或存储位置后重新扫描"
+				title, detail = "部分工具数据无法读取", "查看下方提示，修好权限或位置后再扫描"
 			}
 			a.emptyState(c, title, detail)
 			return
@@ -619,7 +619,7 @@ func (a *app) aiEntryInfo(c *native.Context, e scan.Entry) {
 			a.aiDetailField(c, label, e.AI.Impact)
 		}
 		if e.AI.Kind == scan.AISession {
-			a.aiDetailField(c, "会话保留", fmt.Sprintf("至少保留 %d 天，按会话与文件更新时间复核", max(90, a.config.CacheDays)))
+			a.aiDetailField(c, "会话保留", fmt.Sprintf("至少保留 %d 天，按会话和文件时间复核", max(90, a.config.CacheDays)))
 		}
 		if refs := e.AI.References; refs != nil {
 			if refs.WholeRepository {
