@@ -23,7 +23,6 @@ var agentJunkLayouts = []struct {
 	evidence       string
 }{
 	{"codex", "Codex", "log", AILog, true, false, []string{"codex"}, agentLogName, "会重新写日志，不影响会话和项目", agentJunkEvidenceLog},
-	{"codex", "Codex", "tmp", AIOutput, true, true, []string{"codex"}, agentTempName, "过期的任务输出。进行中的不在此列。", agentJunkEvidenceOutput},
 	{"claude", "Claude Code", "debug", AILog, true, false, []string{"claude", "Claude"}, agentLogName, "会重新写日志，不影响会话和项目", agentJunkEvidenceLog},
 	{"claude", "Claude Code", "file-history", AIOutput, false, true, []string{"claude", "Claude"}, agentTempName, "无法从文件历史恢复这些修改；源码仍在原处", agentJunkEvidenceHistory},
 }

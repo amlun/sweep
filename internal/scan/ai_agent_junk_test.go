@@ -14,7 +14,6 @@ func TestAgentJunkBecomesSelectableWhenOldAndIdle(t *testing.T) {
 	old := time.Now().AddDate(0, 0, -30)
 	want := map[string]AIKind{
 		filepath.Join(home, ".codex/log/codex-run.log"):            AILog,
-		filepath.Join(home, ".codex/tmp/task-output/result.txt"):   AIOutput,
 		filepath.Join(home, ".claude/debug/claude.log"):            AILog,
 		filepath.Join(home, ".claude/file-history/session-a/edit"): AIOutput,
 	}
@@ -22,11 +21,13 @@ func TestAgentJunkBecomesSelectableWhenOldAndIdle(t *testing.T) {
 		writeFile(t, path, "temporary")
 	}
 	ageTree(t, filepath.Join(home, ".codex/log"))
-	ageTree(t, filepath.Join(home, ".codex/tmp"))
 	ageTree(t, filepath.Join(home, ".claude/debug"))
 	ageTree(t, filepath.Join(home, ".claude/file-history"))
 	writeFile(t, filepath.Join(home, ".codex/skills/private.md"), "do not clean")
 	writeFile(t, filepath.Join(home, ".codex/config.toml"), "secret")
+	writeFile(t, filepath.Join(home, ".codex/tmp/arg0"), "codex-arg0")
+	writeFile(t, filepath.Join(home, ".codex/tmp/task-output/result.txt"), "temporary")
+	ageTree(t, filepath.Join(home, ".codex/tmp"))
 	r := Run(context.Background(), sessionOptions(home), nil)
 	found := map[string]Entry{}
 	for _, e := range r.Entries {
@@ -36,10 +37,12 @@ func TestAgentJunkBecomesSelectableWhenOldAndIdle(t *testing.T) {
 		if strings.Contains(e.Path, "skills") || strings.HasSuffix(e.Path, "config.toml") {
 			t.Fatalf("configuration or skills became a candidate: %+v", e)
 		}
+		if e.AI != nil && e.AI.Action == AIActionCleanup && (e.Path == filepath.Join(home, ".codex/tmp") || strings.HasPrefix(e.Path, filepath.Join(home, ".codex/tmp")+string(filepath.Separator))) {
+			t.Fatalf("Codex tmp helper path became a candidate: %+v", e)
+		}
 	}
 	targets := []string{
 		filepath.Join(home, ".codex/log/codex-run.log"),
-		filepath.Join(home, ".codex/tmp/task-output"),
 		filepath.Join(home, ".claude/debug/claude.log"),
 		filepath.Join(home, ".claude/file-history/session-a"),
 	}
@@ -49,9 +52,6 @@ func TestAgentJunkBecomesSelectableWhenOldAndIdle(t *testing.T) {
 	for _, path := range targets {
 		e := found[path]
 		kind := want[path]
-		if path == filepath.Join(home, ".codex/tmp/task-output") {
-			kind = AIOutput
-		}
 		if path == filepath.Join(home, ".claude/file-history/session-a") {
 			kind = AIOutput
 		}
@@ -70,19 +70,48 @@ func TestAgentJunkBecomesSelectableWhenOldAndIdle(t *testing.T) {
 	}
 }
 
+func TestAgentJunkDoesNotListCodexTmp(t *testing.T) {
+	home := testDir(t)
+	writeFile(t, filepath.Join(home, ".codex/tmp/arg0"), "codex-arg0")
+	writeFile(t, filepath.Join(home, ".codex/tmp/task-output/result.txt"), "temporary")
+	ageTree(t, filepath.Join(home, ".codex/tmp"))
+	writeFile(t, filepath.Join(home, ".codex/log/codex-run.log"), "temporary")
+	ageTree(t, filepath.Join(home, ".codex/log"))
+	found := map[string]Entry{}
+	for _, e := range Run(context.Background(), sessionOptions(home), nil).Entries {
+		if e.AI != nil && e.AI.Action == AIActionCleanup {
+			found[e.Path] = e
+		}
+		if strings.Contains(e.Path, string(filepath.Separator)+".codex"+string(filepath.Separator)+"tmp") {
+			if e.AI != nil && e.AI.Action == AIActionCleanup {
+				t.Fatalf("scanAIAgentJunk listed ~/.codex/tmp: %+v", e)
+			}
+		}
+	}
+	if _, ok := found[filepath.Join(home, ".codex/log/codex-run.log")]; !ok {
+		t.Fatalf("Codex log listing changed after keeping tmp: %+v", found)
+	}
+	if _, ok := found[filepath.Join(home, ".codex/tmp/arg0")]; ok {
+		t.Fatalf("~/.codex/tmp/arg0 was listed: %+v", found)
+	}
+	if _, ok := found[filepath.Join(home, ".codex/tmp/task-output")]; ok {
+		t.Fatalf("~/.codex/tmp/task-output was listed: %+v", found)
+	}
+}
+
 func TestAgentJunkPolicyCanBeConfirmedAndSafetyCannot(t *testing.T) {
 	for _, scenario := range []string{"recent", "running", "unknown", "protected", "symlink", "git", "changed"} {
 		t.Run(scenario, func(t *testing.T) {
 			home := testDir(t)
-			path := filepath.Join(home, ".codex/tmp/task-output")
-			writeFile(t, filepath.Join(path, "result.txt"), "temporary")
+			path := filepath.Join(home, ".claude/file-history/session-a")
+			writeFile(t, filepath.Join(path, "edit"), "temporary")
 			if scenario != "recent" && scenario != "running" {
-				ageTree(t, filepath.Join(home, ".codex/tmp"))
+				ageTree(t, filepath.Join(home, ".claude/file-history"))
 			}
 			opts := sessionOptions(home)
 			switch scenario {
 			case "running":
-				ageTree(t, filepath.Join(home, ".codex/tmp"))
+				ageTree(t, filepath.Join(home, ".claude/file-history"))
 				opts.Process = func(context.Context, []string) (bool, bool, error) { return true, true, nil }
 			case "unknown":
 				opts.Process = func(context.Context, []string) (bool, bool, error) { return false, false, nil }
@@ -92,7 +121,7 @@ func TestAgentJunkPolicyCanBeConfirmedAndSafetyCannot(t *testing.T) {
 				if err := os.RemoveAll(path); err != nil {
 					t.Fatal(err)
 				}
-				if err := os.Symlink(home, filepath.Join(home, ".codex/tmp/linked-task")); err != nil {
+				if err := os.Symlink(home, filepath.Join(home, ".claude/file-history/linked-task")); err != nil {
 					t.Fatal(err)
 				}
 			case "git":
@@ -112,7 +141,7 @@ func TestAgentJunkPolicyCanBeConfirmedAndSafetyCannot(t *testing.T) {
 				return
 			}
 			if entry.Path != path {
-				t.Fatalf("missing tmp candidate: %+v", entry)
+				t.Fatalf("missing file-history candidate: %+v", entry)
 			}
 			switch scenario {
 			case "recent", "running":
@@ -140,10 +169,10 @@ func TestAgentJunkPolicyCanBeConfirmedAndSafetyCannot(t *testing.T) {
 				}
 			case "changed":
 				if !entry.Removable {
-					t.Fatalf("old idle tmp was not removable: %+v", entry)
+					t.Fatalf("old idle file history was not removable: %+v", entry)
 				}
 				entry.Override = true
-				writeFile(t, filepath.Join(path, "result.txt"), "changed")
+				writeFile(t, filepath.Join(path, "edit"), "changed")
 				report := Recycle(context.Background(), []Entry{entry}, func(string) error { t.Fatal("changed junk recycled"); return nil })
 				if report.Moved != 0 || len(report.Failed) != 1 {
 					t.Fatalf("changed junk was not rejected: %+v", report)

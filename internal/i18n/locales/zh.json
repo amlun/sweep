@@ -1364,5 +1364,16 @@
   "zip_expanded_size_exceeded_the_check_limit_kept": "ZIP 展开容量超过检查上限，已保留",
   "zip_file_count_exceeded_the_check_limit_kept": "ZIP 文件数量超过检查上限，已保留",
   "zip_file_length_mismatch_kept": "ZIP 文件长度不符，已保留",
-  "zip_format_or_directories_exceeded_the_check_scope_kept": "ZIP 格式或目录超过检查范围，已保留"
+  "zip_format_or_directories_exceeded_the_check_scope_kept": "ZIP 格式或目录超过检查范围，已保留",
+  "claude_code_old_version": "Claude Code 版本目录中的旧版本",
+  "claude_code_old_version_redownloaded_when_needed": "Claude Code 留下的旧版本。需要时会重新下载",
+  "claude_code_old_version_scan_reached_the_count_limit": "Claude Code 旧版本扫描已达到数量上限",
+  "old_claude_code_version_changed_while_preparing_kept": "旧版本在准备期间变化，已保留",
+  "old_claude_code_version_exceeded_the_scan_node_limit_skipped": "旧版本超过扫描节点上限，已跳过",
+  "old_claude_code_version_in_use_or_unknown_kept": "旧版本正在使用或占用状态未知，已保留",
+  "old_claude_code_version_is_protected": "旧版本已受保护",
+  "old_claude_code_version_ownership_changed_scan_again": "旧版本归属已变化，请重新扫描",
+  "select_runtime": "选择运行环境 ",
+  "unable_to_confirm_claude_code_running_state_kept": "无法确认 Claude Code 运行状态，已保留",
+  "unable_to_confirm_old_claude_code_version_is_standalone_kept": "无法确认旧版本为独立文件，已保留"
 }

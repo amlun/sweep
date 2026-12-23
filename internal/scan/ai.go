@@ -56,7 +56,7 @@ type AIAction string
 const (
 	AIActionSession AIAction = "session"
 	AIActionModel   AIAction = "model"
-	// AIActionCleanup is an individually reviewed log or task output.
+	// AIActionCleanup is an individually reviewed log, task output, or leftover runtime.
 	// It is not included in rebuildable batch selection.
 	AIActionCleanup AIAction = "cleanup"
 )
@@ -166,6 +166,11 @@ func scanAI(ctx context.Context, o Options, r *Result, tick func(int64), add fun
 		}
 	}
 	if err := scanAICodexRuntimeInstall(ctx, o, r, tick, add); err != nil {
+		if !errors.Is(err, errAIMeasureBudget) {
+			return err
+		}
+	}
+	if err := scanAIClaudeVersions(ctx, o, r, tick, add); err != nil {
 		if !errors.Is(err, errAIMeasureBudget) {
 			return err
 		}
