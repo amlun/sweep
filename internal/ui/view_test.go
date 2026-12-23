@@ -18,7 +18,7 @@ func TestNavigationAndIdleRendering(t *testing.T) {
 	a := newApp("/Users/demo")
 	a.disk = system.Disk{Total: 500_000_000_000, Available: 125_000_000_000}
 	v := native.NewTester(a.view, 1120, 760)
-	if !v.HasText("为 Mac 腾出空间") {
+	if !v.HasText("腾出空间") {
 		t.Fatal("missing home heading")
 	}
 	for _, target := range []string{"日常清理", "大型文件", "设置", "概览"} {
@@ -57,10 +57,10 @@ func TestSmartAndDeepCleanupUseDistinctNativeIcons(t *testing.T) {
 func TestCleanupPageDescriptionsSetDifferentExpectations(t *testing.T) {
 	smart := initialDescription(page(scan.Smart))
 	deep := initialDescription(page(scan.Deep))
-	if !strings.Contains(smart, "常用缓存") || !strings.Contains(smart, "按设置留下") {
-		t.Fatalf("daily cleanup description does not explain its scope and retention: %q", smart)
+	if !strings.Contains(smart, "常用缓存") {
+		t.Fatalf("daily cleanup description does not explain its scope: %q", smart)
 	}
-	for _, detail := range []string{"开发缓存", "项目产物", "应用残留", "安装包"} {
+	for _, detail := range []string{"开发缓存", "项目产物", "安装包"} {
 		if !strings.Contains(deep, detail) {
 			t.Fatalf("space review description is missing %q: %q", detail, deep)
 		}

@@ -22,9 +22,9 @@ var agentJunkLayouts = []struct {
 	impact         string
 	evidence       string
 }{
-	{"codex", "Codex", "log", AILog, true, false, []string{"codex"}, agentLogName, "会重新写日志，不影响会话和项目", agentJunkEvidenceLog},
-	{"claude", "Claude Code", "debug", AILog, true, false, []string{"claude", "Claude"}, agentLogName, "会重新写日志，不影响会话和项目", agentJunkEvidenceLog},
-	{"claude", "Claude Code", "file-history", AIOutput, false, true, []string{"claude", "Claude"}, agentTempName, "无法从文件历史恢复这些修改；源码仍在原处", agentJunkEvidenceHistory},
+	{"codex", "Codex", "log", AILog, true, false, []string{"codex"}, agentLogName, "运行日志", agentJunkEvidenceLog},
+	{"claude", "Claude Code", "debug", AILog, true, false, []string{"claude", "Claude"}, agentLogName, "运行日志", agentJunkEvidenceLog},
+	{"claude", "Claude Code", "file-history", AIOutput, false, true, []string{"claude", "Claude"}, agentTempName, "无法恢复这些修改", agentJunkEvidenceHistory},
 }
 
 var (

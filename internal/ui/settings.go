@@ -136,7 +136,7 @@ func (a *app) preferenceSections(c *native.Context) {
 		a.softwareUpdateSettings(c)
 		a.feedbackSettings(c)
 	})
-	a.preferenceSectionHeader(c, "scan", "扫描条件", "修改条件后需重新扫描")
+	a.preferenceSectionHeader(c, "scan", "扫描条件", "")
 	a.settingsGroup(c, native.Column(c).Disabled(a.busy || a.configProblem != ""), func() {
 		a.settingRow(c, "大型文件", "", func() {
 			for _, size := range []int{50, 100, 500} {
@@ -158,7 +158,7 @@ func (a *app) preferenceSections(c *native.Context) {
 				}
 			}
 		})
-		a.settingRow(c, "缓存保护", "近期缓存会留下；AI 会话至少保留 90 天", func() {
+		a.settingRow(c, "缓存保护", "最近修改的会留下", func() {
 			for _, days := range []int{1, 7, 30} {
 				b := a.preferenceOption(c, fmt.Sprint("cache-", days), fmt.Sprintf("%d 天", days), a.config.CacheDays == days)
 				if b.Clicked() && a.config.CacheDays != days {
@@ -171,7 +171,7 @@ func (a *app) preferenceSections(c *native.Context) {
 			}
 		})
 	})
-	a.preferenceSectionHeader(c, "storage", "存储目录", "指定项目范围与 AI 工具的数据位置")
+	a.preferenceSectionHeader(c, "storage", "存储目录", "项目与 AI 位置")
 	a.settingsGroup(c, native.Column(c), func() {
 		native.Column(c).FillWidth().Disabled(a.busy || a.configProblem != "").Children(func() { a.projectSettingRow(c) })
 		a.projectRootList(c)

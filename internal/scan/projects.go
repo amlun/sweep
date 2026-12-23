@@ -28,7 +28,7 @@ func ValidProjectRoot(root, home string) error {
 	if home != "" {
 		root, home := filepath.Clean(root), filepath.Clean(home)
 		if strings.EqualFold(root, home) || pathBelow(root, home) {
-			return errors.New("请选择项目目录，不能是家目录或其上级")
+			return errors.New("请选择项目目录")
 		}
 	}
 	return validScope(root, home)

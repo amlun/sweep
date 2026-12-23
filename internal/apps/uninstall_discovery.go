@@ -129,7 +129,7 @@ func userBundleResiduals(ctx context.Context, home, id string, owners map[string
 		if err != nil || fi.Mode()&os.ModeSymlink != 0 || (!fi.IsDir() && !fi.Mode().IsRegular()) {
 			continue
 		}
-		out = append(out, rules.Related{ID: "uninstall.bundle-residual", Name: item.category, Category: item.category, Reason: "按 Bundle ID 匹配", Root: filepath.Dir(path), Path: path, Personal: item.personal})
+		out = append(out, rules.Related{ID: "uninstall.bundle-residual", Name: item.category, Category: item.category, Reason: "按应用匹配", Root: filepath.Dir(path), Path: path, Personal: item.personal})
 	}
 	return out
 }

@@ -172,10 +172,10 @@ func (a *app) spaceMap(c *native.Context, d *pageData) {
 			if path != "" {
 				detail = path + "\n" + size
 			} else {
-				detail += "\n小项合并展示，点击定位目录列表"
+				detail += "\n小项已合并"
 			}
 			if tile.partial {
-				detail += "\n部分计量，实际大小可能更大"
+				detail += "\n部分计量"
 			}
 			// Percentage positions use the current layout, so resizing needs no
 			// measurement frame or reallocation of the map's geometry.
@@ -245,10 +245,10 @@ func (a *app) spaceDetail(c *native.Context, d *pageData) {
 	}
 	native.Column(c).FillWidth().Height(height).Shrink(0).Padding(12, 0, 12, 16).Gap(7).BorderWidth(1, 0, 0, 0).BorderColor(p.border).Children(func() {
 		if !ok {
-			label, hint := "选择项目查看详情", "单击图块定位 · 双击目录打开"
+			label, hint := "选择项目查看详情", "单击定位 · 双击打开"
 			if d.space.aggregate {
 				label = fmt.Sprintf("其他 %d 项", len(d.space.others))
-				hint = "小项已合并，可在左侧列表逐项查看"
+				hint = "小项已合并"
 			}
 			native.Text(c, i18n.Text(label)).FontSize(12).TextColor(p.muted)
 			native.Text(c, i18n.Text(hint)).FontSize(10).TextColor(p.muted)

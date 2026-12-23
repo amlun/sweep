@@ -33,7 +33,7 @@ type cleanupPolicy struct {
 func withRule(e Entry, p *cleanupPolicy) Entry {
 	if p != nil {
 		e.RuleID, e.RuleName, e.RuleVersion = p.scope.ID, p.scope.Name, p.version
-		e.Note = p.scope.Reason + "；请先退出相关应用"
+		e.Note = p.scope.Reason
 		e.policy = p
 	}
 	return e

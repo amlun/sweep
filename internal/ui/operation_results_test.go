@@ -96,7 +96,7 @@ func TestOperationReportCopiesAllOutcomesAndHandlesWriteFailure(t *testing.T) {
 		t.Fatalf("copy log included the report: %s", logged)
 	}
 	r.page = page(scan.Trash)
-	if report := r.textReport(); !strings.Contains(report, "删除后无法恢复") || strings.Contains(report, "可在 Finder 废纸篓恢复") {
+	if report := r.textReport(); !strings.Contains(report, "无法恢复") || strings.Contains(report, "可在废纸篓恢复") {
 		t.Fatal("permanent deletion report promises recovery")
 	}
 }
@@ -283,7 +283,7 @@ func TestTrashResultsIdentifyPartialDeletionAndUnstartedItems(t *testing.T) {
 	entries := []scan.Entry{{Path: a.home + "/.Trash/first", Name: "first"}, {Path: a.home + "/.Trash/partial", Name: "partial"}, {Path: a.home + "/.Trash/unstarted", Name: "unstarted"}}
 	a.operation = newOperationReview(a.page, "废纸篓清理结果", "已删除", operationTargets(entries), []string{entries[0].Path}, []string{"partial：permission denied"}, true)
 	v := native.NewTester(a.view, 960, 680)
-	if !v.HasText("已删除 1 项 · 失败 1 项 · 未处理 1 项") || !v.HasText("删除后无法恢复。未完成的目录可能已删掉部分内容。") {
+	if !v.HasText("已删除 1 项 · 失败 1 项 · 未处理 1 项") || !v.HasText("无法恢复") {
 		t.Fatal("trash outcomes hide partial or irreversible deletion")
 	}
 	if _, ok := v.Access("在 Finder 中显示 " + entries[1].Path); !ok {
@@ -313,7 +313,7 @@ func TestOperationResultsStayVirtualAndFitSmallWindow(t *testing.T) {
 		if visibleReveals == 0 || visibleReveals > 30 {
 			t.Fatalf("execution results do not render a bounded viewport: %d", visibleReveals)
 		}
-		for _, label := range []string{"返回列表", "未处理 20000", "已回收内容可在 Finder 废纸篓恢复"} {
+		for _, label := range []string{"返回列表", "未处理 20000"} {
 			if bounds, ok := v.Find(label); !ok || bounds.X+bounds.W > 960 || bounds.Y+bounds.H > 680 {
 				t.Fatalf("%s outside minimum window", label)
 			}

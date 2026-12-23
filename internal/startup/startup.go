@@ -341,7 +341,7 @@ func Set(ctx context.Context, home, path, label string, on bool) error {
 		return err
 	}
 	if !user {
-		return errors.New("系统启动项请在系统设置中管理")
+		return errors.New("系统启动项只读")
 	}
 	if c.Label != label {
 		return errors.New("启动配置已变化，重新扫描")

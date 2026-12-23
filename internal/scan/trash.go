@@ -114,7 +114,7 @@ func inventoryTrash(ctx context.Context, root *os.Root, name string, device os.F
 		return node, err
 	}
 	if depth > 128 || *count >= maxTrashNodes {
-		return node, errors.New("超过处理上限，请在 Finder 中清理")
+		return node, errors.New("超过处理上限")
 	}
 	(*count)++
 	info, err := root.Lstat(name)

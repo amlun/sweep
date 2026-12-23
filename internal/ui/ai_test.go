@@ -22,14 +22,14 @@ func aiFixture() (*app, *pageData) {
 	d.scannedAt = time.Date(2026, 11, 26, 15, 4, 0, 0, time.Local)
 	workspace := a.home + "/.codex/worktrees/task/site"
 	d.result.Entries = []scan.Entry{
-		{Path: workspace, Name: "site", Size: 4_000_000_000, Directory: true, AI: &scan.AIInfo{Tool: "Codex", Project: a.home + "/Projects/site", Kind: scan.AIWorkspace, Evidence: "Git worktree 注册信息与工具存储位置", Impact: "包含项目源码与工作成果"}},
-		{Path: workspace + "/node_modules", Name: "node_modules", Size: 2_000_000_000, Directory: true, Removable: true, AI: &scan.AIInfo{Tool: "Codex", Project: a.home + "/Projects/site", Kind: scan.AIArtifact, IncludedIn: workspace, Evidence: "package.json 与项目产物规则", Impact: "下次运行需要重新安装依赖"}},
-		{Path: workspace + "/.next", Name: ".next", Size: 500_000_000, Directory: true, Removable: true, AI: &scan.AIInfo{Tool: "Codex", Project: a.home + "/Projects/site", Kind: scan.AIArtifact, IncludedIn: workspace, Evidence: "Next.js 项目配置", Impact: "下次构建将重新生成缓存"}},
-		{Path: a.home + "/.claude/projects/site/session.jsonl", Name: "会话记录", Size: 80_000_000, AI: &scan.AIInfo{Tool: "Claude Code", Project: a.home + "/Projects/site", Kind: scan.AISession, Evidence: "会话存储布局", Impact: "包含可继续的会话历史"}},
-		{Path: a.home + "/.cache/huggingface/hub/models--example--model", Name: "example/model", Size: 9_000_000_000, Directory: true, AI: &scan.AIInfo{Tool: "Hugging Face", Kind: scan.AIModel, Evidence: "模型 revision 与 blob 索引", Impact: "模型需重新下载，共享文件需要引用检查"}},
-		{Path: a.home + "/Library/Caches/ms-playwright/chromium", Name: "Chromium", Size: 600_000_000, Directory: true, AI: &scan.AIInfo{Tool: "Playwright", Kind: scan.AIRuntime, Evidence: "浏览器安装记录", Impact: "自动化测试使用的浏览器环境"}},
-		{Path: a.home + "/.cursor/worktrees/editor", Name: "editor", Size: 1_000_000_000, Directory: true, AI: &scan.AIInfo{Tool: "Cursor", Project: a.home + "/Projects/editor", Kind: scan.AIWorkspace, Evidence: "工具工作目录", Impact: "包含项目代码与任务成果"}},
-		{Path: a.home + "/.claude/debug", Name: "调试日志", Size: 50_000_000, Directory: true, AI: &scan.AIInfo{Tool: "Claude Code", Kind: scan.AILog, Evidence: "工具日志存储位置", Impact: "历史运行诊断信息"}},
+		{Path: workspace, Name: "site", Size: 4_000_000_000, Directory: true, AI: &scan.AIInfo{Tool: "Codex", Project: a.home + "/Projects/site", Kind: scan.AIWorkspace, Evidence: "已核对工作目录", Impact: "项目工作目录"}},
+		{Path: workspace + "/node_modules", Name: "node_modules", Size: 2_000_000_000, Directory: true, Removable: true, AI: &scan.AIInfo{Tool: "Codex", Project: a.home + "/Projects/site", Kind: scan.AIArtifact, IncludedIn: workspace, Evidence: "Node 依赖目录", Impact: "可重新安装"}},
+		{Path: workspace + "/.next", Name: ".next", Size: 500_000_000, Directory: true, Removable: true, AI: &scan.AIInfo{Tool: "Codex", Project: a.home + "/Projects/site", Kind: scan.AIArtifact, IncludedIn: workspace, Evidence: "Next.js 构建缓存", Impact: "可重新生成"}},
+		{Path: a.home + "/.claude/projects/site/session.jsonl", Name: "会话记录", Size: 80_000_000, AI: &scan.AIInfo{Tool: "Claude Code", Project: a.home + "/Projects/site", Kind: scan.AISession, Evidence: "已验证会话", Impact: "移除后无法继续"}},
+		{Path: a.home + "/.cache/huggingface/hub/models--example--model", Name: "example/model", Size: 9_000_000_000, Directory: true, AI: &scan.AIInfo{Tool: "Hugging Face", Kind: scan.AIModel, Evidence: "Hugging Face 模型", Impact: "需重新下载"}},
+		{Path: a.home + "/Library/Caches/ms-playwright/chromium", Name: "Chromium", Size: 600_000_000, Directory: true, AI: &scan.AIInfo{Tool: "Playwright", Kind: scan.AIRuntime, Evidence: "Playwright 浏览器安装目录", Impact: "需重新安装"}},
+		{Path: a.home + "/.cursor/worktrees/editor", Name: "editor", Size: 1_000_000_000, Directory: true, AI: &scan.AIInfo{Tool: "Cursor", Project: a.home + "/Projects/editor", Kind: scan.AIWorkspace, Evidence: "已核对工作目录", Impact: "项目工作目录"}},
+		{Path: a.home + "/.claude/debug", Name: "调试日志", Size: 50_000_000, Directory: true, AI: &scan.AIInfo{Tool: "Claude Code", Kind: scan.AILog, Evidence: "Claude Code debug 目录", Impact: "调试日志"}},
 	}
 	d.selected = make([]bool, len(d.result.Entries))
 	d.filter()
@@ -68,7 +68,7 @@ func TestAIInventoryTotalsAvoidDoubleCountingAndKeepReviewData(t *testing.T) {
 	if err := v.Click("目录信息"); err != nil {
 		t.Fatal(err)
 	}
-	for _, text := range []string{"node_modules", ".next", "用途说明", "所属项目", "来源", "Git worktree 注册信息与工具存储位置"} {
+	for _, text := range []string{"node_modules", ".next", "用途", "所属项目", "来源", "已核对工作目录"} {
 		if !v.HasText(text) {
 			t.Fatalf("folder view is missing %q", text)
 		}
@@ -172,7 +172,7 @@ func TestAIInventoryRefreshAndFailureStates(t *testing.T) {
 	}
 	a.operation.open = false
 	v := native.NewTester(a.view, 960, 680)
-	if !v.HasText("容量已过期，刷新后再清理") {
+	if !v.HasText("容量已过期") {
 		t.Fatal("AI parent total did not request a refresh")
 	}
 	if state, _ := v.Access("选择可重建产物"); !state.Disabled {
@@ -207,7 +207,7 @@ func TestAIInventoryRefreshAndFailureStates(t *testing.T) {
 				t.Fatal("missing empty inventory state")
 			}
 		case "unscanned":
-			if !v.HasText("整理 AI 工具与项目空间") || !v.HasText("开始扫描") {
+			if !v.HasText("AI 工具与项目") || !v.HasText("开始扫描") {
 				t.Fatal("missing first-use AI entry point")
 			}
 		}
@@ -237,11 +237,11 @@ func TestAIFolderReviewKeepsDirectoryContextAndSelection(t *testing.T) {
 		held := d.result.Entries[0]
 		held.Name = "preserved-workspace"
 		held.Path = a.home + "/.codex/worktrees/" + strings.Repeat("long-project-path/", 7) + "site"
-		held.Note = "工作目录包含源码与未提交内容，保留并通过原工具管理"
-		held.AI.Evidence = strings.Repeat("已核对工作目录归属与只读清单。", 16)
+		held.Note = "工作目录，已保留"
+		held.AI.Evidence = strings.Repeat("已核对工作目录。", 16)
 		next := d.result.Entries[1]
 		next.Name = "next-artifact"
-		next.AI.Impact = "再次构建时重新生成依赖"
+		next.AI.Impact = "可重新生成"
 		d.result.Entries = []scan.Entry{held, next}
 		d.selected = make([]bool, 2)
 		d.filter()
@@ -394,7 +394,7 @@ func TestAIFolderKeyboardReturnAndInlineDetails(t *testing.T) {
 	if err := v.Click("查看 node_modules"); err != nil {
 		t.Fatal(err)
 	}
-	if state, ok := v.Access("查看 node_modules"); !ok || !state.Expanded || !v.HasText("package.json 与项目产物规则") {
+	if state, ok := v.Access("查看 node_modules"); !ok || !state.Expanded || !v.HasText("Node 依赖目录") {
 		t.Fatal("inline details did not open")
 	}
 	if scrolls() != before {
@@ -415,7 +415,7 @@ func TestAIFolderKeyboardReturnAndInlineDetails(t *testing.T) {
 	if err := v.Click("目录信息"); err != nil {
 		t.Fatal(err)
 	}
-	if !v.HasText("Git worktree 注册信息与工具存储位置") || scrolls() != before {
+	if !v.HasText("已核对工作目录") || scrolls() != before {
 		t.Fatal("directory information is missing or has a separate scrollbar")
 	}
 	v.Key(native.Cmd, native.KeyLeft)

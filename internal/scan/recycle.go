@@ -42,7 +42,7 @@ func Recycle(ctx context.Context, entries []Entry, trash func(string) error) Rec
 		clear(checks.owners)
 		checks.bundles = nil
 		if e.trash {
-			err = errors.New("废纸篓条目必须使用独立的永久删除确认")
+			err = errors.New("请使用永久删除确认")
 		}
 		if err == nil {
 			err = validate(ctx, e, checks)

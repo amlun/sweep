@@ -19,7 +19,7 @@ func TestTrashConfirmationIsExplicitAndDefaultsToCancel(t *testing.T) {
 		if options.DefaultButton != 0 || options.CancelButton != 0 || options.Buttons[0] != "取消" || options.Buttons[1] != "永久删除" || len(options.DestructiveButtons) != 1 || options.DestructiveButtons[0] != 1 {
 			t.Fatal("unsafe confirmation defaults")
 		}
-		if !strings.Contains(options.Detail, "删除后无法恢复") || (len(options.Items) != 1 || options.Items[0].path != entries[0].Path) || !strings.Contains(options.Message, "1 项") {
+		if !strings.Contains(options.Detail, "无法恢复") || (len(options.Items) != 1 || options.Items[0].path != entries[0].Path) || !strings.Contains(options.Message, "1 项") {
 			t.Fatal("missing deletion disclosure", options)
 		}
 		if all && !strings.Contains(options.Message, "本次扫描的全部") {
@@ -91,7 +91,7 @@ func TestTrashPageSnapshotsAndSelection(t *testing.T) {
 			d.selected = make([]bool, 2)
 			d.filter()
 			v := native.NewTester(a.view, width, 680)
-			if !v.HasText("当前用户废纸篓 · 删除后无法恢复") || v.HasText("移入废纸篓…") {
+			if !v.HasText("当前用户废纸篓") || v.HasText("移入废纸篓…") {
 				t.Fatal("trash action appears recoverable")
 			}
 			if err := v.Click("全选"); err != nil {

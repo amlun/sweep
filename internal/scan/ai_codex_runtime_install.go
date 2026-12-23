@@ -29,11 +29,11 @@ var (
 )
 
 const (
-	codexRuntimeInstallImpact   = "Codex 运行环境安装残留。需要时会重新下载"
+	codexRuntimeInstallImpact   = "安装残留"
 	codexRuntimeInstallEvidence = "Codex 桌面版运行环境安装残留"
 	codexRuntimeInstallChanged  = "临时安装目录在准备期间变化，已保留"
 	codexRuntimeInstallBusy     = "临时安装目录正在使用或占用状态未知，已保留"
-	codexRuntimeInstallOwner    = "无法确认 Codex 运行状态，已保留"
+	codexRuntimeInstallOwner    = "Codex 状态未知，已保留"
 	codexRuntimeInstallMismatch = "临时安装目录归属已变化，重新扫描"
 )
 

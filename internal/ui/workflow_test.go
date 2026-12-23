@@ -200,7 +200,7 @@ func TestCleanupSoftInvalidatesSpaceMeasurement(t *testing.T) {
 	}
 	a.navigate(page(scan.Space))
 	v := native.NewTester(a.view, 960, 680)
-	if !v.HasText("清理后容量可能已变化，可刷新") || v.HasText("重新扫描后再清理") || !v.HasText("Downloads") {
+	if !v.HasText("容量可能已变化") || v.HasText("重新扫描后再清理") || !v.HasText("Downloads") {
 		t.Fatal("space measurement should stay browsable with a soft refresh hint")
 	}
 
@@ -214,7 +214,7 @@ func TestCleanupSoftInvalidatesSpaceMeasurement(t *testing.T) {
 	d.filter()
 	a.openSpace(a.home)
 	v.Frame()
-	if !v.HasText("refreshed") || v.HasText("清理后容量可能已变化，可刷新") || a.pages[page(scan.Space)].stale {
+	if !v.HasText("refreshed") || v.HasText("容量可能已变化") || a.pages[page(scan.Space)].stale {
 		t.Fatal("fresh space measurement was not shown without a stale notice")
 	}
 }

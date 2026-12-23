@@ -123,7 +123,7 @@ func TestSpaceSnapshotFailedRefreshPreservesTreeAndCleanupInvalidatesIt(t *testi
 	}
 	a.openSpace(root)
 	view := native.NewTester(a.view, 960, 680)
-	if a.busy || a.pages[a.page].spaceDetailsMissing || !a.pages[a.page].stale || a.pages[a.page].scope != root || !view.HasText("清理后容量可能已变化，可刷新") {
+	if a.busy || a.pages[a.page].spaceDetailsMissing || !a.pages[a.page].stale || a.pages[a.page].scope != root || !view.HasText("容量可能已变化") {
 		t.Fatal("stale navigation should reuse the snapshot and keep the refresh hint")
 	}
 	a.openSpace(child)
@@ -145,8 +145,8 @@ func TestRepeatedUnreadableRefreshAdoptsNewHierarchy(t *testing.T) {
 	if !a.acceptSpaceResult(a.pages[a.page], unreadable(), time.Now()) || a.spaceSnapshot.result.Space != original.Space {
 		t.Fatal("a single refresh with unreadable items replaced the complete hierarchy")
 	}
-	if !strings.Contains(a.message, "再刷新") {
-		t.Fatalf("kept result did not explain how to adopt the new one: %s", a.message)
+	if !strings.Contains(a.message, "仍显示上次结果") {
+		t.Fatalf("kept result did not say the previous result is still shown: %s", a.message)
 	}
 	second := unreadable()
 	a.acceptSpaceResult(a.pages[a.page], second, time.Now())

@@ -18,7 +18,7 @@ import (
 
 const (
 	MaxUpdateBytes  = 512 << 10
-	BuiltinSequence = 2026122301
+	BuiltinSequence = 2026122302
 	updateDomain    = "Sweep rules v1\n"
 )
 

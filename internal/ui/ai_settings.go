@@ -83,7 +83,7 @@ func (a *app) setAIStorage(key, path string) {
 	}
 	info, err := os.Lstat(path)
 	if err != nil || !info.IsDir() || info.Mode()&os.ModeSymlink != 0 {
-		a.message = "请选择真实存在的工具存储目录"
+		a.message = "请选择已有目录"
 		a.logAIStorage(key, path, err)
 		return
 	}

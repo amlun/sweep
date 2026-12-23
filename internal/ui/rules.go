@@ -45,7 +45,7 @@ func (a *app) loadRuleStore() {
 
 func (a *app) ruleSettings(c *native.Context) {
 	label := ruleStatus(a.ruleSnapshot, a.ruleLoading)
-	detail := "仅接受可信签名规则\n" + a.ruleSnapshot.Summary
+	detail := "仅接受签名规则\n" + a.ruleSnapshot.Summary
 	if a.ruleURL == "" {
 		detail += "\n在线更新渠道未配置"
 	}
@@ -55,7 +55,7 @@ func (a *app) ruleSettings(c *native.Context) {
 	if a.ruleProblem != "" {
 		detail += "\n" + a.ruleProblem
 	}
-	a.preferenceSectionHeader(c, "rules", "清理规则", "更新后需重新扫描")
+	a.preferenceSectionHeader(c, "rules", "清理规则", "")
 	p := a.palette
 	a.settingsGroup(c, native.Column(c), func() {
 		a.settingsDivider(native.Row(c).FillWidth().MinHeight(64).PaddingY(12).Shrink(0)).Gap(12).AlignItems(native.Center).Children(func() {

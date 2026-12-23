@@ -16,7 +16,7 @@ const fullDiskAccessURL = "x-apple.systempreferences:com.apple.preference.securi
 
 func (a *app) trashPermissionNotice(c *native.Context, d *pageData) {
 	native.Row(c).FillWidth().Gap(12).AlignItems(native.Center).Children(func() {
-		native.Text(c, i18n.T("privacy_security_full_disk_access")).Grow(1).MinWidth(0).MaxLines(1).FontSize(11).TextColor(a.palette.muted).Tooltip(i18n.Text(strings.Join(d.result.Warnings, "\n") + "\n用 go run 或开发模式启动时，也要授权终端或开发工具。"))
+		native.Text(c, i18n.T("privacy_security_full_disk_access")).Grow(1).MinWidth(0).MaxLines(1).FontSize(11).TextColor(a.palette.muted).Tooltip(i18n.Text(strings.Join(d.result.Warnings, "\n")))
 		if native.Button(c, i18n.T("open_permission_settings")).FontSize(12).Disabled(a.busy).Clicked() {
 			if err := mygo.Shell.OpenExternal(fullDiskAccessURL); err != nil {
 				a.message = "无法打开系统设置：" + err.Error()
@@ -81,7 +81,7 @@ func trashConfirmation(entries []scan.Entry, all bool) confirmationOptions {
 	for _, e := range entries {
 		bytes += e.Size
 	}
-	detail := i18n.T("trash_delete_keeps_current_user_scope_and_cannot_be_undone")
+	detail := i18n.T("deletion_cannot_be_undone")
 	message := i18n.T("permanently_delete_the_selected_d_items_s", len(entries), system.Bytes(bytes))
 	if all {
 		message = i18n.T("permanently_delete_all_d_items_from_this_scan_s", len(entries), system.Bytes(bytes))

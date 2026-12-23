@@ -106,7 +106,7 @@ func TestAIHFSnapshotPreservesSharedBlobsAndReferencedRevisions(t *testing.T) {
 			t.Fatalf("referenced revision should be kept: %+v", entry)
 		}
 	}
-	if !candidate.Removable || candidate.Size != 0 || candidate.AI.IncludedIn != root || !strings.Contains(candidate.AI.Evidence, "引用模型数据 20 字节") {
+	if !candidate.Removable || candidate.Size != 0 || candidate.AI.IncludedIn != root || !strings.Contains(candidate.AI.Evidence, "引用 20 字节") {
 		t.Fatalf("snapshot should report only independently recycled bytes: %+v", candidate)
 	}
 	if err := Revalidate(context.Background(), candidate); err != nil {
@@ -374,7 +374,7 @@ func TestAIOllamaReferenceInventoryIsReadOnly(t *testing.T) {
 	writeFile(t, filepath.Join(root, "manifests/registry.ollama.ai/library/model/latest"), string(data))
 	ageTree(t, home)
 	entries := modelChildren(Run(context.Background(), aiWorktreeOptions(home), nil), "Ollama")
-	if len(entries) != 1 || entries[0].Removable || !strings.Contains(entries[0].AI.Evidence, "1 个唯一") || !strings.Contains(entries[0].AI.Evidence, "5 字节") {
+	if len(entries) != 1 || entries[0].Removable || !strings.Contains(entries[0].AI.Evidence, "1 个引用") || !strings.Contains(entries[0].AI.Evidence, "5 字节") {
 		t.Fatalf("incorrect shared reference inventory: %+v", entries)
 	}
 	if err := Revalidate(context.Background(), entries[0]); err == nil {

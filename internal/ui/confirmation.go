@@ -62,7 +62,7 @@ func uninstallConfirmation(plan apps.Plan) confirmationOptions {
 	}
 	return confirmationOptions{Items: uninstallOperationTargets(plan), GroupNames: names, MessageOptions: mygo.MessageOptions{
 		Title: i18n.T("confirm_uninstall"), Message: i18n.T("uninstall_d_apps_and_the_selected_related_files", len(plan.Groups)),
-		Detail:  i18n.T("quit_these_apps_first_selected_items_move_to_trash_and_can_be_re"),
+		Detail:  i18n.T("quit_the_app_first"),
 		Buttons: []string{i18n.T("cancel"), i18n.T("uninstall")}, DefaultButton: 0, CancelButton: 0, DestructiveButtons: []int{1},
 	}}
 }
@@ -261,9 +261,9 @@ func (a *app) confirmationView(c *native.Context) {
 					s.rebuildRows()
 				}
 			}
-			native.Scroll(c.Key("confirmation-safety")).FillWidth().MaxHeight(140).Children(func() {
+			if s.options.Detail != "" {
 				native.Text(c, i18n.Text(s.options.Detail)).FillWidth().FontSize(12).TextColor(p.muted)
-			})
+			}
 			native.Row(c).FillWidth().Gap(10).AlignItems(native.Center).Children(func() {
 				native.Spacer(c)
 				cancel := native.Button(c.Key("confirmation-cancel"), i18n.T("cancel")).Height(36)

@@ -45,7 +45,7 @@ func TestMonitorAndSpaceSnapshots(t *testing.T) {
 			if r, ok := v.Find("可清除"); !ok || r.Y < 0 || r.Y+r.H > float32(height) {
 				t.Fatal("memory breakdown does not fit in the minimum window")
 			}
-			for _, label := range []string{"充电中", "WindowServer", "2%", "电池", "进程", "8 项 · 按 CPU 排序，可滚动"} {
+			for _, label := range []string{"充电中", "WindowServer", "2%", "电池", "进程", "8 项 · 按 CPU 排序"} {
 				if r, ok := v.Find(label); !ok || r.Y+r.H > float32(height) {
 					t.Fatalf("%s outside the minimum window", label)
 				}

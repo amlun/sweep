@@ -34,6 +34,20 @@ func TestApplicationCacheAndUninstallReview(t *testing.T) {
 			if !v.HasText("缓存于 11-12 10:30") || !v.HasText("刷新列表") || !v.HasText("卸载…") {
 				t.Fatal("missing cached application actions")
 			}
+			if dir := os.Getenv("SWEEP_SNAPSHOT_DIR"); dir != "" {
+				if err := os.MkdirAll(dir, 0700); err != nil {
+					t.Fatal(err)
+				}
+				f, err := os.Create(filepath.Join(dir, fmt.Sprintf("applications-%s-%d.png", appearance, width)))
+				if err != nil {
+					t.Fatal(err)
+				}
+				err = png.Encode(f, v.Image())
+				f.Close()
+				if err != nil {
+					t.Fatal(err)
+				}
+			}
 			assertStableName := func() {
 				t.Helper()
 				runningRect, ok := v.Find("编辑器")

@@ -189,7 +189,7 @@ func deepTree(ctx context.Context, root, path, category string, depth int, rootI
 				return snap, entries, nil
 			}
 		}
-		entries = []Entry{withRule(Entry{Path: path, Root: root, Name: fi.Name(), Category: category, Note: "已超过保留期限 · 请先退出相关应用", Size: snap.size, Modified: fi.ModTime(), Directory: fi.IsDir(), Removable: true, info: fi, fingerprint: snap.fingerprint}, o.policy)}
+		entries = []Entry{withRule(Entry{Path: path, Root: root, Name: fi.Name(), Category: category, Note: "已超过保留期限", Size: snap.size, Modified: fi.ModTime(), Directory: fi.IsDir(), Removable: true, info: fi, fingerprint: snap.fingerprint}, o.policy)}
 	}
 	return snap, entries, nil
 }

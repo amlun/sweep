@@ -45,7 +45,7 @@ func TestSpaceFailedRefreshPreservesFreshness(t *testing.T) {
 							t.Fatal("navigation lost retained measurement freshness")
 						}
 						v := native.NewTester(a.view, 960, 680)
-						if stale && !v.HasText("清理后容量可能已变化，可刷新") {
+						if stale && !v.HasText("容量可能已变化") {
 							t.Fatal("clearing the temporary message hid the stale warning")
 						}
 					}
@@ -190,7 +190,7 @@ func TestSpaceReselectedScopeRestoresSnapshotFreshness(t *testing.T) {
 				}
 				a.message = ""
 				v := native.NewTester(a.view, 960, 680)
-				if stale && !v.HasText("清理后容量可能已变化，可刷新") {
+				if stale && !v.HasText("容量可能已变化") {
 					t.Fatal("restoring an invalidated snapshot hid the refresh warning")
 				}
 				d = a.pages[page(scan.Space)]

@@ -144,7 +144,7 @@ func (a *app) installSoftwareUpdate() {
 			answer, err := mygo.Dialog.Message(mygo.MessageOptions{
 				Parent: a.win, Type: mygo.MessageQuestion, Title: i18n.T("update_sweep"),
 				Message: i18n.T("download_sweep_s", candidate.version),
-				Detail:  i18n.T("after_download_and_verification_you_can_restart_into_the_new_ver"),
+				Detail:  i18n.T("restart_after_download"),
 				Buttons: []string{i18n.T("cancel"), i18n.T("download_update")}, DefaultButton: 0, CancelButton: 0,
 			})
 			if err == nil && answer.Button == 1 && ctx.Err() == nil {

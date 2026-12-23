@@ -23,14 +23,14 @@ func TestAIReferenceDetailsUseScanEvidence(t *testing.T) {
 					if err := v.Click("打开 example/model"); err != nil {
 						t.Fatal(err)
 					}
-					for _, text := range []string{"模型来源", "引用状态", "引用名称", "main、refs/pr/12", "引用大小", "20 B", "共享数据保留；引用大小已计入上级，不计入可回收容量"} {
+					for _, text := range []string{"模型来源", "引用状态", "引用名称", "main、refs/pr/12", "引用大小", "20 B", "共享数据已保留"} {
 						if !v.HasText(text) {
 							t.Fatalf("missing structured model evidence %q: %v", text, v.Texts())
 						}
 					}
-					status := "本地引用已确认（布局与文件大小）"
+					status := "已确认"
 					if !complete {
-						status = "未完整确认；已确认大小仅为可核对的部分"
+						status = "未完整确认"
 					}
 					if !v.HasText(status) {
 						t.Fatalf("missing reference status: %v", v.Texts())

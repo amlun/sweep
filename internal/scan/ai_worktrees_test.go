@@ -57,7 +57,7 @@ func TestAIWorktreeInventoriesParentAndRebuildableArtifacts(t *testing.T) {
 	if parent.Path != path || parent.Removable || parent.AI.Project != filepath.Base(source) || parent.AI.Tool != "Codex" || parent.State != Complete {
 		t.Fatalf("incorrect read-only workspace: %+v", parent)
 	}
-	if !strings.Contains(parent.AI.Evidence, "分支 feature-site") || !strings.Contains(parent.AI.Evidence, "反向归属") {
+	if !strings.Contains(parent.AI.Evidence, "分支 feature-site") || !strings.Contains(parent.AI.Evidence, "已核对工作目录") {
 		t.Fatalf("workspace evidence missing: %+v", parent.AI)
 	}
 	if child.Path != filepath.Join(path, "node_modules") || !child.Removable || child.AI.IncludedIn != parent.Path || child.policy.project.workspace == nil {
@@ -82,7 +82,7 @@ func TestAIWorktreePreservesDirtySourceAndShowsLock(t *testing.T) {
 	projectGit(t, source, "worktree", "lock", path)
 	ageTree(t, home)
 	workspaces, artifacts := aiWorkspaceEntries(Run(context.Background(), aiWorktreeOptions(home), nil))
-	if len(workspaces) != 1 || workspaces[0].Removable || !strings.Contains(workspaces[0].AI.Evidence, "未检查文件修改状态") || !strings.Contains(workspaces[0].AI.Evidence, "Git 已锁定") {
+	if len(workspaces) != 1 || workspaces[0].Removable || !strings.Contains(workspaces[0].AI.Evidence, "未检查修改状态") || !strings.Contains(workspaces[0].AI.Evidence, "Git 已锁定") {
 		t.Fatalf("dirty/locked workspace should be explained: %+v", workspaces)
 	}
 	if len(artifacts) != 1 || artifacts[0].Path != filepath.Join(path, "node_modules") {

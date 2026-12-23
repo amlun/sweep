@@ -320,7 +320,7 @@ func (a *app) aiView(c *native.Context) {
 			a.scanActivity(c)
 			return
 		}
-		a.emptyState(c, "整理 AI 工具与项目空间", "查看工作目录和运行环境，审阅产物、旧会话和模型")
+		a.emptyState(c, "AI 工具与项目", "工作目录、会话和模型")
 		a.workflowNotice(c, d)
 		return
 	}
@@ -339,11 +339,11 @@ func (a *app) aiView(c *native.Context) {
 			native.Progress(c, -1).FillWidth().Height(2)
 		}
 		if len(d.result.Entries) == 0 {
-			title, detail := "暂无已识别的工具数据", "扫描常用 AI 工具位置和登记的项目目录"
+			title, detail := "暂无已识别的工具数据", "扫描 AI 工具和项目目录"
 			if d.result.Canceled {
-				title, detail = "扫描已取消", "重新扫描以完成工具数据盘点"
+				title, detail = "扫描已取消", "重新扫描"
 			} else if d.result.Skipped > 0 {
-				title, detail = "部分工具数据无法读取", "查看下方提示，修好权限或位置后再扫描"
+				title, detail = "部分工具数据无法读取", "查看下方提示"
 			}
 			a.emptyState(c, title, detail)
 			return
@@ -611,23 +611,23 @@ func (a *app) aiEntryInfo(c *native.Context, e scan.Entry) {
 		if !aiCanRecycle(e) && e.Note != "" {
 			a.aiDetailField(c, "保留原因", e.Note)
 		}
-		label := "用途说明"
+		label := "用途"
 		if aiCanRecycle(e) {
-			label = "清理后影响"
+			label = "影响"
 		}
 		if e.AI.Impact != "" {
 			a.aiDetailField(c, label, e.AI.Impact)
 		}
 		if e.AI.Kind == scan.AISession {
-			a.aiDetailField(c, "会话保留", fmt.Sprintf("至少保留 %d 天，按会话和文件时间复核", max(90, a.config.CacheDays)))
+			a.aiDetailField(c, "会话保留", fmt.Sprintf("至少保留 %d 天", max(90, a.config.CacheDays)))
 		}
 		if refs := e.AI.References; refs != nil {
 			if refs.WholeRepository {
 				a.aiDetailField(c, "清理范围", "全部缓存版本与权重")
 			}
-			status := "未完整确认；已确认大小仅为可核对的部分"
+			status := "未完整确认"
 			if refs.Complete {
-				status = "本地引用已确认（布局与文件大小）"
+				status = "已确认"
 			}
 			a.aiDetailField(c, "引用状态", status)
 			names := strings.Join(refs.Names, "、")
@@ -644,9 +644,9 @@ func (a *app) aiEntryInfo(c *native.Context, e scan.Entry) {
 			a.aiDetailField(c, nameLabel, names)
 			a.aiDetailField(c, sizeLabel, system.Bytes(refs.ConfirmedBytes))
 			if refs.Shared {
-				a.aiDetailField(c, "共享数据", "共享数据保留；引用大小已计入上级，不计入可回收容量")
+				a.aiDetailField(c, "共享数据", "共享数据已保留")
 			}
-			a.aiDetailField(c, "使用情况", "只核对了本地工具引用，未检查外部项目")
+			a.aiDetailField(c, "使用情况", "仅本地引用")
 		}
 		if !e.Modified.IsZero() {
 			a.aiDetailField(c, "最后修改", e.Modified.Local().Format("2006-01-02 15:04"))

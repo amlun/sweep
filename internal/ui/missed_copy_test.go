@@ -181,14 +181,14 @@ func TestSoftwareStatusLanguages(t *testing.T) {
 func TestRecycleConfirmationLanguages(t *testing.T) {
 	previous := i18n.Current()
 	t.Cleanup(func() { i18n.Set(previous) })
-	entries := []scan.Entry{{Path: "/model.gguf", Size: 2048, AI: &scan.AIInfo{Tool: "LM Studio", Action: scan.AIActionModel, Impact: "移除该 GGUF 模型。再次使用需重新下载或导入。"}}}
+	entries := []scan.Entry{{Path: "/model.gguf", Size: 2048, AI: &scan.AIInfo{Tool: "LM Studio", Action: scan.AIActionModel, Impact: "需重新下载"}}}
 	for _, lang := range []i18n.Lang{i18n.English, i18n.Chinese} {
 		i18n.Set(lang)
 		got := recycleConfirmation(entries)
 		if lang == i18n.English {
 			assertNoChineseCopy(t, got.Title+got.Message+got.Detail+strings.Join(got.Buttons, " "))
-		} else if !strings.Contains(got.Detail, entries[0].AI.Impact) {
-			t.Fatal("Chinese model impact changed")
+		} else if got.Detail != "" {
+			t.Fatal("Chinese recycle confirmation still shows extra notes")
 		}
 	}
 }

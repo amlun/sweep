@@ -120,11 +120,11 @@ func aiPaths(o Options) (map[string]string, error) {
 // still verify the tool's layout, links and filesystem boundaries when used.
 func ValidAIStoragePath(path, home string) error {
 	if !filepath.IsAbs(path) || filepath.Clean(path) != path || path == string(filepath.Separator) || strings.EqualFold(path, home) || pathBelow(path, home) {
-		return errors.New("请选择具体的 AI 工具存储目录")
+		return errors.New("请选择工具目录")
 	}
 	for _, broad := range []string{"/System", "/Library", "/Applications", "/Users", "/usr", "/bin", "/sbin", "/Volumes"} {
 		if strings.EqualFold(path, broad) {
-			return errors.New("请选择具体的 AI 工具存储目录")
+			return errors.New("请选择工具目录")
 		}
 	}
 	return nil

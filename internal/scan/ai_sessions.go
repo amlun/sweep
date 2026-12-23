@@ -137,7 +137,7 @@ func (s *aiSessionScan) discover(tool, toolRoot, root, dir, projectRoot string, 
 		}
 		if s.parsed > maxAISessionParse-info.Size() {
 			s.r.Truncated = true
-			s.r.warn("会话元数据解析已达到字节上限，其他历史保留在目录盘点中")
+			s.r.warn("会话元数据未读完")
 			return errAISessionParseBudget
 		}
 		s.parsed += info.Size()
@@ -188,7 +188,7 @@ func (s *aiSessionScan) session(tool, toolRoot, root, projectRoot, path string) 
 		cutoff: s.o.Now.AddDate(0, 0, -max(90, s.o.CacheDays)), protected: append([]string(nil), s.o.ProtectedPaths...), process: s.o.Process, openFile: s.o.OpenFile}
 	e := Entry{Path: path, Root: root, Name: "会话 " + meta.ID, Category: "会话历史", Size: info.Size(), Modified: info.ModTime(), State: Complete,
 		AI: &AIInfo{Tool: tool, Project: project, Kind: AISession, IncludedIn: parent, SessionID: meta.ID,
-			Impact: "移入废纸篓后无法继续该会话，可在 Finder 恢复", Evidence: "已验证会话元数据、会话标识和所属目录"}}
+			Impact: "移除后无法继续", Evidence: "已验证会话"}}
 	e.Allocated, e.AllocatedKnown = fileAllocation(info)
 	if err := policy.safety(s.ctx); err != nil {
 		e.Note = err.Error()
@@ -237,7 +237,7 @@ func (s *aiSessionScan) session(tool, toolRoot, root, projectRoot, path string) 
 		captured.Note = captured.PolicyHold
 		return s.add(captured)
 	}
-	captured.Note = "已超过会话保留期限 · 将移除本地历史"
+	captured.Note = "已超过保留期限"
 	return s.add(captured)
 }
 
@@ -304,7 +304,7 @@ func (p *aiSessionPolicy) policyHolds(ctx context.Context) error {
 	} else {
 		for _, path := range p.sidecars() {
 			if _, err := os.Lstat(path); !errors.Is(err, os.ErrNotExist) {
-				reasons = append(reasons, "有关联快照、子代理或索引，由原工具管理")
+				reasons = append(reasons, "有关联数据")
 				break
 			}
 		}
@@ -349,7 +349,7 @@ func (p *aiSessionPolicy) claudeTodos(ctx context.Context) error {
 		name := strings.ToLower(de.Name())
 		id := strings.ToLower(p.meta.ID)
 		if name == id+".json" || strings.HasPrefix(name, id+"-agent-") && strings.HasSuffix(name, ".json") {
-			return PolicyHold("有关联待办，由 Claude Code 管理")
+			return PolicyHold("有关联待办")
 		}
 		return nil
 	})
@@ -399,7 +399,7 @@ func (p *aiSessionPolicy) owner(ctx context.Context) error {
 // Codex root and in cache/. A session with no state database, and no reference
 // from either fully read index, follows the normal session rules.
 func (p *aiSessionPolicy) codexLinkage(ctx context.Context) error {
-	const reason = "可能被 Codex 索引或其他 rollout 引用"
+	const reason = "可能被索引引用"
 	if err := ctx.Err(); err != nil {
 		return err
 	}

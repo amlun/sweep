@@ -87,11 +87,11 @@ func prepareWithRules(ctx context.Context, home string, selected []scan.Entry, r
 			return plan, fmt.Errorf("%s：%w", cached.Name, err)
 		}
 		if !app.Directory {
-			return plan, errors.New("应用包已变化，请刷新列表")
+			return plan, errors.New("应用包已变化")
 		}
 		m, metaErr := readMetadata(ctx, app.Path)
 		if cached.BundleID != "" && (metaErr != nil || m.ID != cached.BundleID) {
-			return plan, errors.New("应用标识已变化，请刷新列表")
+			return plan, errors.New("应用标识已变化")
 		}
 		if strings.HasPrefix(strings.ToLower(m.ID), "com.apple.") || m.ID == "app.amlun.sweep" {
 			return plan, errors.New("不支持卸载系统应用或 Sweep 自身")
@@ -113,7 +113,7 @@ func prepareWithRules(ctx context.Context, home string, selected []scan.Entry, r
 		}
 		group := Group{Application: app, BundleID: m.ID, Targets: []Target{{Entry: app, Selected: true}}}
 		if metaErr != nil {
-			group.Warnings = append(group.Warnings, "读不到应用标识，只卸载本体")
+			group.Warnings = append(group.Warnings, "只卸载应用本体")
 		} else if ownershipErr != nil {
 			group.Warnings = append(group.Warnings, "无法确认唯一副本，关联文件保留："+ownershipErr.Error())
 		} else if len(owners[strings.ToLower(m.ID)]) != 1 || owners[strings.ToLower(m.ID)][0] != app.Path {
@@ -128,7 +128,7 @@ func prepareWithRules(ctx context.Context, home string, selected []scan.Entry, r
 			related = append(related, userPersonalAssociations(ctx, home, m.ID, owners)...)
 			related = append(related, userBundleResiduals(ctx, home, m.ID, owners)...)
 			if len(agents) > 0 {
-				group.Warnings = append(group.Warnings, "启动项移入废纸篓后，注销或重启才会停止")
+				group.Warnings = append(group.Warnings, "注销或重启后停止")
 			}
 			seen := map[string]struct{}{app.Path: {}}
 			for _, rule := range related {
@@ -170,11 +170,11 @@ func prepareWithRules(ctx context.Context, home string, selected []scan.Entry, r
 		// System-wide services stay in place. Mention them; do not remove them.
 		for _, dir := range []string{"/Library/LaunchAgents", "/Library/LaunchDaemons"} {
 			if systemHelperExists(ctx, dir, m.ID) {
-				group.Warnings = append(group.Warnings, "还有系统级启动项，需要厂商卸载器")
+				group.Warnings = append(group.Warnings, "还有系统级启动项")
 			}
 		}
 		if privilegedHelperExists(ctx, m.ID) {
-			group.Warnings = append(group.Warnings, "还有系统级辅助工具，需要厂商卸载器")
+			group.Warnings = append(group.Warnings, "还有系统级辅助工具")
 		}
 		plan.Groups = append(plan.Groups, group)
 	}

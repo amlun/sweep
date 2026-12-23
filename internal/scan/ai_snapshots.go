@@ -65,7 +65,7 @@ func scanAISnapshots(ctx context.Context, o Options, paths map[string]string, r 
 			}
 			tick(info.Size())
 			e := Entry{Path: p.path, Root: root, Name: de.Name(), Category: "Agent 临时数据", Size: info.Size(), Modified: info.ModTime(), State: Complete,
-				AI: &AIInfo{Tool: p.tool, Kind: AIArtifact, Evidence: "已验证 " + p.tool + " shell snapshot 文件名与文件头", Impact: "下次运行命令时由 " + p.tool + " 重新生成"}}
+				AI: &AIInfo{Tool: p.tool, Kind: AIArtifact, Evidence: "已验证 " + p.tool + " shell snapshot 文件名与文件头", Impact: "下次由 " + p.tool + " 重建"}}
 			e.Allocated, e.AllocatedKnown = fileAllocation(info)
 			hold := p.check(ctx, info, owner, files)
 			if hold != nil {

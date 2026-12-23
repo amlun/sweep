@@ -30,11 +30,11 @@ var (
 )
 
 const (
-	claudeVersionImpact   = "Claude Code 旧版本。需要时会重新下载"
+	claudeVersionImpact   = "旧版本"
 	claudeVersionEvidence = "Claude Code 旧版本"
 	claudeVersionChanged  = "旧版本在准备期间变化，已保留"
 	claudeVersionBusy     = "旧版本正在使用或占用状态未知，已保留"
-	claudeVersionOwner    = "无法确认 Claude Code 运行状态，已保留"
+	claudeVersionOwner    = "Claude Code 状态未知，已保留"
 	claudeVersionMismatch = "旧版本归属已变化，重新扫描"
 )
 

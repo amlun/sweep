@@ -117,7 +117,7 @@ func Run(ctx context.Context, opts Options, progress func(Progress)) Result {
 
 func validScope(root, home string) error {
 	if root == "" || root == string(filepath.Separator) {
-		return errors.New("请选择具体目录，不能扫描根目录")
+		return errors.New("请选择具体目录")
 	}
 	if err := securePath(root); err != nil {
 		return err
@@ -130,18 +130,18 @@ func validScope(root, home string) error {
 		return errors.New("scope must be a directory")
 	}
 	if strings.HasPrefix(filepath.Base(root), ".") {
-		return errors.New("该位置受保护，请选择个人文件目录")
+		return errors.New("该位置受保护")
 	}
 	if h := filepath.Clean(home); home != "" && pathBelow(h, root) {
 		for _, part := range strings.Split(root[len(h)+1:], string(filepath.Separator)) {
 			if strings.HasPrefix(part, ".") {
-				return errors.New("该位置受保护，请选择个人文件目录")
+				return errors.New("该位置受保护")
 			}
 		}
 	}
 	for _, part := range strings.Split(strings.TrimPrefix(root, string(filepath.Separator)), string(filepath.Separator)) {
 		if strings.EqualFold(filepath.Ext(part), ".app") {
-			return errors.New("不能直接扫描应用包内部，请使用应用管理")
+			return errors.New("请使用应用管理")
 		}
 	}
 	blockedRoots := []string{"/System", "/bin", "/sbin", "/usr", "/Library", "/Applications"}
@@ -150,7 +150,7 @@ func validScope(root, home string) error {
 	}
 	for _, blocked := range blockedRoots {
 		if strings.EqualFold(root, blocked) || pathBelow(blocked, root) {
-			return errors.New("该位置受保护，请选择个人文件目录")
+			return errors.New("该位置受保护")
 		}
 	}
 	return nil
@@ -192,7 +192,7 @@ func scanChildren(ctx context.Context, root, category string, readOnly bool, o O
 		}
 		if fi.Mode()&os.ModeSymlink != 0 || differentDevice(rootInfo, fi) {
 			if o.Mode == Trash {
-				r.warn("链接或跨卷条目已保留，请在 Finder 处理：" + path)
+				r.warn("链接或跨卷条目已保留：" + path)
 			}
 			return nil
 		}
@@ -218,7 +218,7 @@ func scanChildren(ctx context.Context, root, category string, readOnly bool, o O
 		}
 		e := Entry{Path: path, Root: root, Name: de.Name(), Category: category, Size: snap.size, Modified: fi.ModTime(), Removable: !readOnly, Directory: fi.IsDir(), info: fi, fingerprint: snap.fingerprint}
 		if o.Mode == Smart {
-			e.Note = "近期无修改 · 请先退出相关应用"
+			e.Note = "近期无修改"
 		}
 		return add(withRule(e, o.policy))
 	})
