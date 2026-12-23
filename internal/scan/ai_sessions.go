@@ -33,6 +33,7 @@ type aiSessionPolicy struct {
 	protected                               []string
 	process                                 func(context.Context, []string) (bool, bool, error)
 	openFile                                func(context.Context, string) (bool, bool, error)
+	bundles                                 *bundleLookup
 }
 
 type aiSessionScan struct {
@@ -51,6 +52,7 @@ func scanAISessions(ctx context.Context, o Options, paths map[string]string, r *
 	if o.Now.IsZero() {
 		o.Now = time.Now()
 	}
+	o.bundles = &bundleLookup{fn: o.RunningBundles}
 	s := &aiSessionScan{ctx: ctx, o: o, r: r, add: add, processes: map[string]error{}, openFiles: &openFileLookup{}}
 	for _, tool := range []struct{ name, root, dir string }{
 		{"Claude Code", paths["claude"], "projects"},
@@ -123,7 +125,7 @@ func (s *aiSessionScan) discover(tool, toolRoot, root, dir, projectRoot string, 
 			return s.discover(tool, toolRoot, root, path, nextProject, depth+1)
 		}
 		matched := tool == "Claude Code" && depth == 1 && strings.HasSuffix(de.Name(), ".jsonl") ||
-			tool == "Gemini CLI" && depth == 2 && strings.HasPrefix(de.Name(), "session-") && strings.HasSuffix(de.Name(), ".json") ||
+			tool == "Gemini CLI" && depth == 2 && strings.HasPrefix(de.Name(), "session-") && (strings.HasSuffix(de.Name(), ".json") || strings.HasSuffix(de.Name(), ".jsonl")) ||
 			tool == "Codex" && strings.HasPrefix(de.Name(), "rollout-") && strings.HasSuffix(de.Name(), ".jsonl")
 		if !matched {
 			return nil
@@ -173,7 +175,9 @@ func (s *aiSessionScan) session(tool, toolRoot, root, projectRoot, path string) 
 	if tool == "Claude Code" && strings.TrimSuffix(filepath.Base(path), ".jsonl") != meta.ID {
 		return nil
 	}
-	if tool == "Gemini CLI" && meta.Project != filepath.Base(projectRoot) {
+	// JSONL projects can use a slug. Keep the hash for identity and the actual
+	// project directory for sidecar checks and inventory accounting.
+	if tool == "Gemini CLI" && filepath.Ext(path) == ".json" && meta.Project != filepath.Base(projectRoot) {
 		return nil
 	}
 	parent := root
@@ -185,7 +189,8 @@ func (s *aiSessionScan) session(tool, toolRoot, root, projectRoot, path string) 
 		project = filepath.Base(projectRoot)
 	}
 	policy := &aiSessionPolicy{tool: tool, root: root, path: path, projectRoot: projectRoot, toolRoot: toolRoot, meta: meta,
-		cutoff: s.o.Now.AddDate(0, 0, -max(90, s.o.CacheDays)), protected: append([]string(nil), s.o.ProtectedPaths...), process: s.o.Process, openFile: s.o.OpenFile}
+		cutoff: s.o.Now.AddDate(0, 0, -max(90, s.o.CacheDays)), protected: append([]string(nil), s.o.ProtectedPaths...),
+		bundles: s.o.bundles, process: s.o.Process, openFile: s.o.OpenFile}
 	e := Entry{Path: path, Root: root, Name: "会话 " + meta.ID, Category: "会话历史", Size: info.Size(), Modified: info.ModTime(), State: Complete,
 		AI: &AIInfo{Tool: tool, Project: project, Kind: AISession, IncludedIn: parent, SessionID: meta.ID,
 			Impact: "移除后无法继续", Evidence: "已验证会话"}}
@@ -241,9 +246,12 @@ func (s *aiSessionScan) session(tool, toolRoot, root, projectRoot, path string) 
 	return s.add(captured)
 }
 
-func (p *aiSessionPolicy) validate(ctx context.Context, e Entry) error {
+func (p aiSessionPolicy) validate(ctx context.Context, e Entry) error {
 	if e.Path != p.path || e.Root != p.root || e.AI == nil || e.AI.SessionID != p.meta.ID || e.AI.Action != AIActionSession {
 		return errors.New("会话归属已变化，重新扫描")
+	}
+	if p.tool == "Codex" {
+		p.bundles = &bundleLookup{fn: p.bundles.fn}
 	}
 	h := holdScan{entry: e}
 	for _, err := range []error{p.safety(ctx), p.policyHolds(ctx), p.owner(ctx), p.busy(ctx, nil)} {
@@ -382,7 +390,7 @@ func (p *aiSessionPolicy) owner(ctx context.Context) error {
 	case "Gemini CLI":
 		names = []string{"gemini"}
 	case "Codex":
-		names = []string{"codex"}
+		return codexOwner(ctx, p.process, p.bundles)
 	}
 	running, known, err := probe(ctx, names)
 	if err != nil || !known {
@@ -548,14 +556,23 @@ func readAISession(ctx context.Context, tool, path string) (aiSessionMetadata, o
 		return meta, nil, err
 	}
 	if tool == "Gemini CLI" {
+		header := data
+		var records []byte
+		jsonl := filepath.Ext(path) == ".jsonl"
+		if jsonl {
+			header, records, _ = bytes.Cut(data, []byte("\n"))
+		}
 		var record struct {
+			Kind     json.RawMessage `json:"kind"`
 			ID       string          `json:"sessionId"`
 			Project  string          `json:"projectHash"`
 			Start    string          `json:"startTime"`
 			Updated  string          `json:"lastUpdated"`
 			Messages json.RawMessage `json:"messages"`
 		}
-		if err := json.Unmarshal(data, &record); err != nil || !aiSessionID(record.ID) || !aiSessionID(record.Project) || len(record.Messages) == 0 || record.Messages[0] != '[' {
+		if err := json.Unmarshal(header, &record); err != nil || !aiSessionID(record.ID) || !aiSessionID(record.Project) ||
+			jsonl && (string(record.Kind) != `"main"` || record.Messages != nil) ||
+			!jsonl && (len(record.Messages) == 0 || record.Messages[0] != '[') {
 			return meta, nil, errors.New("未知 Gemini 会话格式")
 		}
 		start, err := time.Parse(time.RFC3339Nano, record.Start)
@@ -564,6 +581,11 @@ func readAISession(ctx context.Context, tool, path string) (aiSessionMetadata, o
 			return meta, nil, errors.New("Gemini 会话时间未验证")
 		}
 		meta.ID, meta.Project, meta.Updated = record.ID, record.Project, updated
+		if jsonl {
+			if err := readGeminiRecords(ctx, records, start, &meta); err != nil {
+				return meta, nil, err
+			}
+		}
 	} else {
 		reader := bufio.NewScanner(bytes.NewReader(data))
 		reader.Buffer(make([]byte, 64<<10), maxAISessionBytes)
@@ -646,4 +668,74 @@ func aiSessionID(id string) bool {
 		}
 	}
 	return !strings.EqualFold(id, "chats") && !strings.EqualFold(id, "logs") && !strings.EqualFold(id, "tool-outputs")
+}
+
+// Accept only main-session messages and known metadata updates. A later
+// timestamp can extend retention, but an update cannot shorten it or redirect
+// sidecar checks to another session.
+func readGeminiRecords(ctx context.Context, data []byte, start time.Time, meta *aiSessionMetadata) error {
+	invalid := errors.New("未知 Gemini 会话格式")
+	messages := 0
+	for line := range bytes.Lines(data) {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		var row struct {
+			ID        string                     `json:"id"`
+			Timestamp string                     `json:"timestamp"`
+			Type      string                     `json:"type"`
+			Content   json.RawMessage            `json:"content"`
+			Set       map[string]json.RawMessage `json:"$set"`
+		}
+		if json.Unmarshal(line, &row) != nil {
+			return invalid
+		}
+		if row.Set != nil {
+			if len(row.Set) == 0 || row.ID != "" || row.Type != "" || row.Content != nil || row.Timestamp != "" {
+				return invalid
+			}
+			for key, value := range row.Set {
+				switch key {
+				case "lastUpdated":
+					if json.Unmarshal(value, &row.Timestamp) != nil || row.Timestamp == "" {
+						return invalid
+					}
+				case "summary":
+					if value[0] != '"' {
+						return invalid
+					}
+				case "directories":
+					if value[0] != '[' {
+						return invalid
+					}
+				default:
+					return invalid
+				}
+			}
+			if row.Timestamp == "" {
+				continue
+			}
+		} else {
+			switch row.Type {
+			case "user", "gemini", "info", "error", "warning":
+			default:
+				return invalid
+			}
+			if !aiSessionID(row.ID) || len(row.Content) == 0 || (row.Content[0] != '"' && row.Content[0] != '[') {
+				return invalid
+			}
+			messages++
+		}
+		stamp, err := time.Parse(time.RFC3339Nano, row.Timestamp)
+		if err != nil || stamp.Before(start) {
+			return invalid
+		}
+		if stamp.After(meta.Updated) {
+			meta.Updated = stamp
+		}
+	}
+	if messages == 0 {
+		return invalid
+	}
+	return nil
 }

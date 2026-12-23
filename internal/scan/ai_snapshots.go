@@ -15,10 +15,9 @@ import (
 var snapshotLayouts = []struct {
 	key, tool, dir string
 	name           *regexp.Regexp
-	owners         []string
 }{
-	{"codex", "Codex", "shell_snapshots", regexp.MustCompile(`^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}\.[0-9]{19}\.sh$`), []string{"codex"}},
-	{"claude", "Claude Code", "shell-snapshots", regexp.MustCompile(`^snapshot-(bash|zsh|sh)-[0-9]{13}-[a-z0-9]{6}(-[a-zA-Z0-9_]+)?\.sh$`), []string{"claude", "Claude"}},
+	{"codex", "Codex", "shell_snapshots", regexp.MustCompile(`^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}\.[0-9]{19}\.sh$`)},
+	{"claude", "Claude Code", "shell-snapshots", regexp.MustCompile(`^snapshot-(bash|zsh|sh)-[0-9]{13}-[a-z0-9]{6}(-[a-zA-Z0-9_]+)?\.sh$`)},
 }
 
 type aiSnapshotPolicy struct {
@@ -26,9 +25,9 @@ type aiSnapshotPolicy struct {
 	name             *regexp.Regexp
 	cutoff           time.Time
 	protected        []string
-	owners           []string
 	process          func(context.Context, []string) (bool, bool, error)
 	openFile         func(context.Context, string) (bool, bool, error)
+	bundles          *bundleLookup
 }
 
 func scanAISnapshots(ctx context.Context, o Options, paths map[string]string, r *Result, tick func(int64), add func(Entry) error) error {
@@ -47,12 +46,12 @@ func scanAISnapshots(ctx context.Context, o Options, paths map[string]string, r 
 			continue
 		}
 		base := aiSnapshotPolicy{
-			root: root, tool: layout.tool, name: layout.name, owners: layout.owners,
+			root: root, tool: layout.tool, name: layout.name,
 			cutoff: o.Now.AddDate(0, 0, -max(7, o.CacheDays)), protected: protected,
-			process: o.Process, openFile: o.OpenFile,
+			bundles: &bundleLookup{fn: o.RunningBundles}, process: o.Process, openFile: o.OpenFile,
 		}
 		// Share the owner probe only during discovery. Recycle probes each file again.
-		owner := sync.OnceValue(func() error { return base.owner(ctx) })
+		owner := sync.OnceValue(func() error { return agentOwner(ctx, base.tool, base.process, base.bundles) })
 		err = eachDir(ctx, root, func(de os.DirEntry) error {
 			if err := aiBudget(ctx).take(r); err != nil {
 				return err
@@ -125,17 +124,6 @@ func (p *aiSnapshotPolicy) readHeader() (os.FileInfo, error) {
 	return opened, nil
 }
 
-func (p *aiSnapshotPolicy) owner(ctx context.Context) error {
-	hold, note, err := processHold(ctx, Options{Process: p.process}, p.owners)
-	if err != nil || hold && strings.Contains(note, "无法确认") {
-		return errors.New("无法确认工具运行状态，已保留")
-	}
-	if hold {
-		return PolicyHold(note)
-	}
-	return nil
-}
-
 func (p *aiSnapshotPolicy) check(ctx context.Context, info os.FileInfo, owner func() error, files *openFileLookup) error {
 	switch {
 	case IsProtected(p.path, p.protected):
@@ -163,7 +151,7 @@ func (p *aiSnapshotPolicy) check(ctx context.Context, info os.FileInfo, owner fu
 	return PolicyHold(strings.Join(reasons, "\n"))
 }
 
-func (p *aiSnapshotPolicy) validate(ctx context.Context, e Entry) error {
+func (p aiSnapshotPolicy) validate(ctx context.Context, e Entry) error {
 	if e.Path != p.path || e.Root != p.root || e.AI == nil || e.AI.Tool != p.tool || e.AI.Kind != AIArtifact {
 		return errors.New("命令行快照归属已变化，重新扫描")
 	}
@@ -171,8 +159,11 @@ func (p *aiSnapshotPolicy) validate(ctx context.Context, e Entry) error {
 	if err != nil || !unchanged(e.info, info) {
 		return errors.New("命令行快照已变化，重新扫描")
 	}
+	if p.tool == "Codex" {
+		p.bundles = &bundleLookup{fn: p.bundles.fn}
+	}
 	h := holdScan{entry: e}
-	if err := h.keep(p.check(ctx, info, func() error { return p.owner(ctx) }, nil)); err != nil {
+	if err := h.keep(p.check(ctx, info, func() error { return agentOwner(ctx, p.tool, p.process, p.bundles) }, nil)); err != nil {
 		return err
 	}
 	// The process and open-file probes can outlast a replacement or link change.

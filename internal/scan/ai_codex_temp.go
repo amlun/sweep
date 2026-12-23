@@ -28,7 +28,7 @@ const (
 )
 
 var (
-	codexDesktopTempOwners = []string{"codex", "Codex", "ChatGPT"}
+	codexOwners = []string{"codex", "Codex", "ChatGPT"}
 	// Tests replace this so they never read the real Darwin user temp dir.
 	codexDesktopTempDirHook func(context.Context) string
 )
@@ -185,7 +185,7 @@ func (p *codexDesktopTempPolicy) classify(ctx context.Context, info os.FileInfo,
 	if !newest.Before(p.cutoff) {
 		reasons = append(reasons, retentionHoldText)
 	}
-	if err := p.owner(ctx); err != nil {
+	if err := codexOwner(ctx, p.process, p.bundles); err != nil {
 		if reason, ok := holdReason(err); ok {
 			reasons = append(reasons, reason)
 		} else {
@@ -202,12 +202,15 @@ func (p *codexDesktopTempPolicy) classify(ctx context.Context, info os.FileInfo,
 	return PolicyHold(strings.Join(reasons, "\n"))
 }
 
-func (p *codexDesktopTempPolicy) owner(ctx context.Context) error {
-	hold, note, err := processHold(ctx, Options{Process: p.process}, codexDesktopTempOwners)
+func codexOwner(ctx context.Context, process func(context.Context, []string) (bool, bool, error), bundles *bundleLookup) error {
+	if bundles == nil {
+		bundles = &bundleLookup{}
+	}
+	hold, note, err := processHold(ctx, Options{Process: process}, codexOwners)
 	if err != nil || hold && strings.Contains(note, "无法确认") {
 		return errors.New(codexDesktopTempOwner)
 	}
-	ids, known, bundleErr := p.bundles.get(ctx)
+	ids, known, bundleErr := bundles.get(ctx)
 	if bundleErr != nil || !known {
 		return errors.New(codexDesktopTempOwner)
 	}

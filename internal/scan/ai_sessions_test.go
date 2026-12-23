@@ -368,3 +368,109 @@ func TestAISessionLocalBudgetStillAllowsWorktreeDiscovery(t *testing.T) {
 		t.Fatalf("local session budget prevented other detectors: %+v", r)
 	}
 }
+
+func TestGeminiJSONLSessions(t *testing.T) {
+	const header = `{"kind":"main","sessionId":"session-a","projectHash":"project-hash","startTime":"2024-01-01T00:00:00Z","lastUpdated":"2024-01-01T00:00:00Z"}` + "\n"
+	const message = `{"id":"msg-a","timestamp":"2024-01-02T00:00:00Z","type":"user","content":[{"text":"SECRET"}]}` + "\n"
+	const update = `{"$set":{"lastUpdated":"2024-01-03T00:00:00Z"}}` + "\n"
+	for _, scenario := range []string{"old", "recent-update", "recent-message", "sidecar", "running", "open", "protected", "changed", "subagent", "missing-header", "malformed", "redirect", "unknown", "unknown-message", "wrong-directory", "legacy-mismatch"} {
+		t.Run(scenario, func(t *testing.T) {
+			home := testDir(t)
+			o := sessionOptions(home)
+			root := filepath.Join(home, ".gemini/tmp/ai-detection")
+			path := filepath.Join(root, "chats/session-2026-12-03T03-40-d2c2730a.jsonl")
+			data := header + message + update
+			valid := true
+			switch scenario {
+			case "recent-update":
+				data = strings.Replace(data, "2024-01-03T00:00:00Z", time.Now().UTC().Format(time.RFC3339), 1)
+			case "recent-message":
+				data = strings.Replace(data, "2024-01-02T00:00:00Z", time.Now().UTC().Format(time.RFC3339), 1)
+			case "subagent":
+				data = strings.Replace(data, "main", "subagent", 1)
+				valid = false
+			case "missing-header":
+				data = message + update
+				valid = false
+			case "malformed":
+				data += "{"
+				valid = false
+			case "redirect":
+				data += `{"$set":{"sessionId":"other"}}`
+				valid = false
+			case "unknown":
+				data += `{"other":1}`
+				valid = false
+			case "unknown-message":
+				data = strings.Replace(data, "user", "unsupported", 1)
+				valid = false
+			case "wrong-directory":
+				path = filepath.Join(root, "other-chats", filepath.Base(path))
+				valid = false
+			case "legacy-mismatch":
+				path = strings.TrimSuffix(path, "l")
+				data = strings.TrimSuffix(strings.TrimSpace(header), "}") + `,"messages":[]}`
+				valid = false
+			case "protected":
+				o.ProtectedPaths = []string{path}
+			}
+			running, open := false, false
+			o.Process = func(context.Context, []string) (bool, bool, error) { return running, true, nil }
+			o.OpenFile = func(context.Context, string) (bool, bool, error) { return open, true, nil }
+			write := func(data string) {
+				writeFile(t, path, data)
+				old := time.Now().AddDate(0, 0, -120).Truncate(time.Second)
+				if err := os.Chtimes(path, old, old); err != nil {
+					t.Fatal(err)
+				}
+			}
+			write(data)
+			rows := sessionRows(Run(t.Context(), o, nil))
+			if !valid {
+				if len(rows) != 0 {
+					t.Fatalf("unexpected session: %+v", rows)
+				}
+				return
+			}
+			if len(rows) != 1 {
+				t.Fatalf("sessions: %+v", rows)
+			}
+			e := rows[0]
+			if e.AI.Kind != AISession || e.AI.IncludedIn != root || e.AI.Project != "project-hash" {
+				t.Fatalf("wrong history: %+v", e)
+			}
+			if scenario == "protected" {
+				if e.Removable || e.PolicyHold != "" {
+					t.Fatal("protection bypassed")
+				}
+				return
+			}
+			if e.AI.Action != AIActionSession {
+				t.Fatalf("wrong action: %+v", e)
+			}
+			if strings.HasPrefix(scenario, "recent") {
+				if e.Removable || e.PolicyHold == "" {
+					t.Fatal("missing retention hold")
+				}
+				return
+			}
+			if !e.Removable {
+				t.Fatalf("unexpected hold: %+v", e)
+			}
+			switch scenario {
+			case "sidecar":
+				writeFile(t, filepath.Join(root, "logs/session-session-a.jsonl"), "log")
+			case "running":
+				running = true
+			case "open":
+				open = true
+			case "changed":
+				write(strings.Replace(data, "SECRET", "CHANGE", 1))
+			}
+			report := Recycle(t.Context(), rows, func(string) error { return nil })
+			if (report.Moved == 1) != (scenario == "old") {
+				t.Fatalf("unexpected recycle: %+v", report)
+			}
+		})
+	}
+}
