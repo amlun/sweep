@@ -441,7 +441,7 @@ func (a *app) aiList(c *native.Context, d *pageData) {
 		if row.Selected() {
 			bg = p.wash(p.violet)
 		}
-		native.Row(c).Key("ai-row-"+aiEntryKey(e)).FillWidth().Height(70).Padding(0, 12).Gap(12).AlignItems(native.Center).Background(bg).BorderWidth(0, 0, 1, 0).BorderColor(p.border).Children(func() {
+		native.Row(c).Key("ai-row-"+aiEntryKey(e)).FillWidth().Height(60).Padding(0, 12).Gap(12).AlignItems(native.Center).Background(bg).BorderWidth(0, 0, 1, 0).BorderColor(p.border).Children(func() {
 			a.aiCheckbox(c, d, i)
 			label := "查看 " + e.Name
 			if e.Directory {
@@ -481,6 +481,9 @@ func (a *app) aiList(c *native.Context, d *pageData) {
 			})
 			if b.Clicked() {
 				d.openAIFolder(row.Index)
+			}
+			if native.Button(c.Key("ai-reveal-"+aiEntryKey(e)), i18n.T("show")).FontSize(11).Border(0, native.Transparent).Background(native.Transparent).Tooltip(i18n.T("show_in_finder")).Disabled(a.busy).Clicked() {
+				mygo.Shell.ShowItemInFolder(e.Path)
 			}
 		})
 	})
@@ -767,7 +770,7 @@ func (a *app) aiFolderChildRow(c *native.Context, d *pageData, index, row int) {
 		background = p.wash(p.violet)
 	}
 	native.Column(c).Key("ai-folder-child-"+e.Path).FillWidth().BorderWidth(0, 0, 1, 0).BorderColor(p.border).Children(func() {
-		native.Row(c).FillWidth().Height(70).PaddingX(12).Gap(12).AlignItems(native.Center).Background(background).Children(func() {
+		native.Row(c).FillWidth().Height(60).PaddingX(12).Gap(12).AlignItems(native.Center).Background(background).Children(func() {
 			if a.aiCheckbox(c, d, index) {
 				r.folderList.Choose(row)
 			}
@@ -817,6 +820,9 @@ func (a *app) aiFolderChildRow(c *native.Context, d *pageData, index, row int) {
 				if expanded {
 					r.expandedPath = ""
 				}
+			}
+			if native.Button(c.Key("ai-child-reveal-row-"+e.Path), i18n.T("show")).FontSize(11).Border(0, native.Transparent).Background(native.Transparent).Tooltip(i18n.T("show_in_finder")).Disabled(a.busy).Clicked() {
+				mygo.Shell.ShowItemInFolder(e.Path)
 			}
 		})
 		if expanded {

@@ -26,7 +26,7 @@ func TestKnownLocationsOnlyOfferViewing(t *testing.T) {
 					height = 760
 				}
 				v := native.NewTester(a.view, width, height)
-				for _, label := range []string{"常见大占用", "iOS 模拟器", "分析", "显示"} {
+				for _, label := range []string{"常见大占用", "iOS 模拟器", "分析", "定位"} {
 					if r, ok := v.Find(label); !ok || r.Y+r.H > float32(height) {
 						t.Fatalf("missing or clipped %s", label)
 					}

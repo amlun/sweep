@@ -136,7 +136,7 @@ func (a *app) preferenceSections(c *native.Context) {
 		a.softwareUpdateSettings(c)
 		a.feedbackSettings(c)
 	})
-	a.preferenceSectionHeader(c, "scan", "扫描条件", "修改条件后，已有结果需要重新扫描")
+	a.preferenceSectionHeader(c, "scan", "扫描条件", "修改条件后需重新扫描")
 	a.settingsGroup(c, native.Column(c).Disabled(a.busy || a.configProblem != ""), func() {
 		a.settingRow(c, "大型文件", "", func() {
 			for _, size := range []int{50, 100, 500} {

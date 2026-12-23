@@ -94,7 +94,7 @@ func (a *app) spaceDirectoryList(c *native.Context, d *pageData) {
 	d.list.Key = func(row int) any { return d.result.Entries[d.visible[row]].Path }
 	d.list.Label = func(row int) string { return d.result.Entries[d.visible[row]].Name }
 	d.list.Selected = &s.row
-	list := native.List(c, &d.list, len(d.visible)).Width(244).Shrink(0).FillHeight().MinHeight(0).
+	list := native.List(c, &d.list, len(d.visible)).Width(268).Shrink(0).FillHeight().MinHeight(0).
 		BorderWidth(0, 1, 0, 0).BorderColor(p.border).Disabled(a.busy).Rows(func(item native.ListRow) {
 		row := item.Index
 		e := d.result.Entries[d.visible[row]]
@@ -102,14 +102,14 @@ func (a *app) spaceDirectoryList(c *native.Context, d *pageData) {
 		if item.Selected() {
 			background = p.wash(p.blue)
 		}
-		native.Row(c).Key("space-row-"+e.Path).FillWidth().Height(58).Padding(9, 14).Gap(10).AlignItems(native.Center).Background(background).BorderWidth(0, 0, 1, 0).BorderColor(p.border).Transition(colorTransition).Children(func() {
+		native.Row(c).Key("space-row-"+e.Path).FillWidth().Height(58).Padding(8, 12).Gap(10).AlignItems(native.Center).Background(background).BorderWidth(0, 0, 1, 0).BorderColor(p.border).Transition(colorTransition).Children(func() {
 			symbol := "file"
 			if e.Directory {
 				symbol = "folder"
 			}
 			a.icon(c, symbol, 17, p.categoryColor(e.Category))
-			native.Column(c).Grow(1).MinWidth(0).Gap(5).Children(func() {
-				native.Text(c, i18n.Text(e.Name)).FontSize(12).TextColor(p.text).MaxLines(1).Tooltip(i18n.Text(e.Path))
+			native.Column(c).Grow(1).MinWidth(0).Gap(4).Children(func() {
+				native.Text(c, i18n.Text(e.Name)).FillWidth().FontSize(12).TextColor(p.text).MaxLines(1).Tooltip(i18n.Text(e.Path))
 				label := "未计量"
 				if e.State != scan.Unavailable {
 					label = "0%"
@@ -120,7 +120,7 @@ func (a *app) spaceDirectoryList(c *native.Context, d *pageData) {
 						label += " · 部分计量"
 					}
 				}
-				native.Text(c, i18n.Text(label)).FontSize(10).TextColor(p.muted)
+				native.Text(c, i18n.Text(displayPath(e.Path, a.home)+" · "+label)).FillWidth().FontSize(10).TextColor(p.muted).MaxLines(1).TruncateMiddle().Tooltip(i18n.Text(e.Path))
 			})
 			native.Text(c, i18n.Text(spaceSize(e))).FontSize(11).TextColor(p.muted).Shrink(0)
 		})

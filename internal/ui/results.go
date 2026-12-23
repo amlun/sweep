@@ -42,7 +42,7 @@ func (a *app) resultList(c *native.Context, d *pageData) {
 	native.List(c, &d.list, len(d.visible), func(row int) {
 		i := d.visible[row]
 		e := d.result.Entries[i]
-		native.Row(c).Key("result-row-"+e.Path).FillWidth().MinHeight(68).Padding(11, 14).Gap(12).AlignItems(native.Center).BorderWidth(0, 0, 1, 0).BorderColor(p.border).Transition(colorTransition).Children(func() {
+		native.Row(c).Key("result-row-"+e.Path).FillWidth().MinHeight(56).Padding(8, 14).Gap(12).AlignItems(native.Center).BorderWidth(0, 0, 1, 0).BorderColor(p.border).Transition(colorTransition).Children(func() {
 			if e.Removable || e.PolicyKept() || e.ConfirmedHold() {
 				if native.Checkbox(c.Key("select-"+e.Path), &d.selected[i], "").Label(i18n.Text("选择 " + e.Name)).Disabled(a.busy || d.needsRescan() || a.retention != nil).Changed() {
 					a.notePolicySelection(d, i)

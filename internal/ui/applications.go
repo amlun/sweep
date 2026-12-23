@@ -224,7 +224,7 @@ func (a *app) uninstallView(c *native.Context) {
 			return
 		}
 		target := &g.Targets[row.target]
-		native.Row(c).FillWidth().Padding(12, 16).Gap(12).AlignItems(native.Center).BorderWidth(0, 0, 1, 0).BorderColor(p.border).Children(func() {
+		native.Row(c).FillWidth().Padding(8, 16).Gap(12).AlignItems(native.Center).BorderWidth(0, 0, 1, 0).BorderColor(p.border).Children(func() {
 			native.Checkbox(c, &target.Selected, "").Label(i18n.Text("卸载选择 " + target.Entry.Path)).Disabled(a.busy || row.target == 0 || target.Protected)
 			native.Column(c).Grow(1).MinWidth(0).Gap(5).Children(func() {
 				native.Text(c, i18n.Text(target.Entry.Category)).FillWidth().FontSize(13).Bold().MaxLines(2)

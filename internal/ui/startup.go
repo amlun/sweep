@@ -102,7 +102,7 @@ func (a *app) startupList(c *native.Context, d *pageData) {
 			return
 		}
 		e := d.result.Entries[row.entry]
-		native.Row(c).FillWidth().MinHeight(68).Padding(11, 14).Gap(12).AlignItems(native.Center).BorderWidth(0, 0, 1, 0).BorderColor(p.border).Children(func() {
+		native.Row(c).FillWidth().MinHeight(56).Padding(8, 14).Gap(12).AlignItems(native.Center).BorderWidth(0, 0, 1, 0).BorderColor(p.border).Children(func() {
 			item := a.startupItems[e.Path]
 			if item.AppPath != "" {
 				if bitmap := a.cachedFileIcon("startup:"+item.AppPath, item.AppPath); bitmap != nil {

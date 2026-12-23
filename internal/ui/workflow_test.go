@@ -239,9 +239,6 @@ func TestProtectSelectedPrunesEntriesAndThresholdChangeMarksStale(t *testing.T) 
 	if len(a.config.ProtectedPaths) != 1 || a.config.ProtectedPaths[0] != "/Users/demo/Library/Caches/Alpha" {
 		t.Fatalf("unexpected protected paths: %+v", a.config.ProtectedPaths)
 	}
-	if err := v.Click("展开分类 应用缓存"); err != nil {
-		t.Fatal(err)
-	}
 	if v.HasText("Alpha") || !v.HasText("Beta") {
 		t.Fatal("protected entry remained in cleanup list or sibling disappeared")
 	}

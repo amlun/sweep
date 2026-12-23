@@ -90,10 +90,10 @@ func (a *app) workflowHeader(c *native.Context, d *pageData) {
 					break
 				}
 			}
-			label := fmt.Sprintf("常用缓存与日志 · 最近 %d 天修改的会留下", a.config.CacheDays)
+			label := fmt.Sprintf("常用缓存与日志 · 近 %d 天修改的会留下", a.config.CacheDays)
 			switch a.page {
 			case page(scan.Deep):
-				label = fmt.Sprintf("缓存与日志保留最近 %d 天 · 开发缓存、默认与登记项目、应用残留、旧安装包", a.config.CacheDays)
+				label = fmt.Sprintf("缓存与日志保留 %d 天 · 开发缓存、项目、应用残留、旧安装包", a.config.CacheDays)
 			case page(scan.AI):
 				label = "工具数据与项目工作目录"
 				if d.scanned && !d.scannedAt.IsZero() {

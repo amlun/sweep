@@ -104,7 +104,7 @@ func TestDesignSnapshotsStartup(t *testing.T) {
 					v := native.NewTester(a.view, size[0], size[1])
 					v.SetVibrancy(glass)
 					v.Frame()
-					labels := []string{"用户启动项", "系统启动项", "系统守护进程", "2 项", "1 项", "显示", "管理登录项…", "定时备份"}
+					labels := []string{"用户启动项", "系统启动项", "系统守护进程", "2 项", "1 项", "定位", "管理登录项…", "定时备份"}
 					for _, e := range d.result.Entries {
 						labels = append(labels, e.Name, displayPath(e.Path, a.home), "启用 "+e.Name)
 					}
@@ -181,7 +181,7 @@ func TestStartupUnknownStateHidesSwitch(t *testing.T) {
 			t.Fatal("unknown state shows switch")
 		}
 	}
-	if !v.HasText("显示") || !v.HasText("管理登录项…") {
+	if !v.HasText("定位") || !v.HasText("管理登录项…") {
 		t.Fatal("missing actions")
 	}
 }

@@ -216,20 +216,20 @@ func (a *app) emptyState(c *native.Context, title, detail string) {
 func initialDescription(p page) string {
 	switch p {
 	case page(scan.Smart):
-		return "查找常用应用缓存、日志和 Xcode 构建缓存。近期修改的按设置留下。"
+		return "常用应用缓存、日志和 Xcode 构建缓存。近期修改的按设置留下。"
 	case page(scan.Deep):
-		return "检查开发工具缓存、默认和登记项目的产物、应用残留，以及下载和桌面的旧安装包"
+		return "开发工具缓存、默认和登记项目的产物、应用残留，以及下载和桌面的旧安装包"
 	case page(scan.Applications):
-		return "查看本机应用，卸载时可一并整理关联文件"
+		return "查看本机应用，卸载时可整理关联文件"
 	case page(scan.Startup):
-		return "管理启动配置。系统项在系统设置中更改。"
+		return "管理启动项。系统项请在系统设置中更改。"
 	case page(scan.Duplicates):
-		return "查找内容相同的文件，每组保留一份"
+		return "查找相同文件，每组保留一份"
 	case page(scan.Space):
-		return "按文件与文件夹查看占用空间"
+		return "按文件和文件夹查看占用"
 	case page(scan.Trash):
-		return "查看当前用户废纸篓里的文件。永久删除需要再次确认。"
+		return "当前用户废纸篓。永久删除需再次确认。"
 	default:
-		return "选择目录，查找需要整理的文件"
+		return "选择目录，查找可整理的文件"
 	}
 }

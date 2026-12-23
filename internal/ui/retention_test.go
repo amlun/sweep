@@ -76,9 +76,6 @@ func TestPolicyHoldAsksBeforeSelection(t *testing.T) {
 	if err := v.Click("取消"); err != nil {
 		t.Fatal(err)
 	}
-	if err := v.Click("展开分类 应用缓存"); err != nil {
-		t.Fatal(err)
-	}
 	if _, ok := v.Access("选择 Blocked"); ok {
 		t.Fatal("a safety hold became selectable")
 	}

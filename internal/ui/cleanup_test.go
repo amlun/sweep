@@ -83,9 +83,6 @@ func TestCleanupCountsSeparateKeptEntries(t *testing.T) {
 	if v.HasText("8 个项目") {
 		t.Fatal("footer repeated a count that mixes kept and cleanable entries")
 	}
-	if err := v.Click("展开分类 构建产物"); err != nil {
-		t.Fatal(err)
-	}
 	if !v.HasText("cargo 正在运行，已保留") || v.HasText("64 B") {
 		t.Fatalf("kept entry hides its reason or shows a directory node size: %v", v.Texts())
 	}
@@ -102,8 +99,8 @@ func TestCleanupCountsSeparateKeptEntries(t *testing.T) {
 func TestCleanupGroupSelectionAndDisclosure(t *testing.T) {
 	a, d := cleanupFixture()
 	v := native.NewTester(a.view, 960, 680)
-	if d.count != 0 || v.HasText("com.example.editor") {
-		t.Fatal("cleanup should start collapsed and unselected")
+	if d.count != 0 || !v.HasText("Editor") || !v.HasText("Browser") {
+		t.Fatal("cleanup should start expanded and unselected")
 	}
 	if err := v.Click("选择分类 应用缓存"); err != nil {
 		t.Fatal(err)
@@ -111,11 +108,8 @@ func TestCleanupGroupSelectionAndDisclosure(t *testing.T) {
 	if d.count != 2 || d.bytes != 940_000_000 {
 		t.Fatalf("group selection crossed its category: count=%d bytes=%d", d.count, d.bytes)
 	}
-	if err := v.Click("展开分类 应用缓存"); err != nil {
-		t.Fatal(err)
-	}
 	if !v.HasText("Editor") || !v.HasText("Browser") {
-		t.Fatal("disclosure did not reveal group entries")
+		t.Fatal("expanded group did not show its entries")
 	}
 	if err := v.Click("选择 Editor"); err != nil {
 		t.Fatal(err)
@@ -172,8 +166,8 @@ func TestCleanupSearchKeepsSelectionScopeAndExpansion(t *testing.T) {
 	d.query = ""
 	d.filter()
 	v.Frame()
-	if v.HasText("Browser") || d.count != 2 {
-		t.Fatal("clearing search changed manual expansion state or selection")
+	if !v.HasText("Browser") || d.count != 2 {
+		t.Fatal("clearing search hid default expanded entries or changed selection")
 	}
 	d.query = "no-such-result"
 	d.filter()
@@ -210,16 +204,13 @@ func TestCleanupLargeGroupRemainsVirtualAndIdle(t *testing.T) {
 	d.selected = make([]bool, len(d.result.Entries))
 	d.filter()
 	v := native.NewTester(a.view, 960, 680)
-	if err := v.Click("展开分类 应用缓存"); err != nil {
-		t.Fatal(err)
-	}
 	visibleChecks := 0
 	for _, node := range v.AccessAll() {
 		if strings.HasPrefix(node.Name, "选择 cache-") {
 			visibleChecks++
 		}
 	}
-	if visibleChecks == 0 || visibleChecks > 30 {
+	if visibleChecks == 0 || visibleChecks > 60 {
 		t.Fatalf("large group is not rendering a bounded viewport: %d checks", visibleChecks)
 	}
 	v.Advance(time.Second)
@@ -237,8 +228,8 @@ func TestCleanupReviewSnapshots(t *testing.T) {
 				d.selected[0] = true
 				d.selected[3] = true
 				d.recount()
-				if expanded {
-					d.cleanup.expanded = map[string]bool{"应用缓存": true}
+				if !expanded {
+					d.cleanup.collapsed = map[string]bool{"应用缓存": true, "日志文件": true, "开发缓存": true, "安装包": true}
 				}
 				v := native.NewTester(a.view, width, 680)
 				for _, label := range []string{"搜索扫描结果", "移入废纸篓…", "选择分类 应用缓存"} {

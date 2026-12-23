@@ -30,7 +30,7 @@ type cleanupReview struct {
 	selectionDirty  bool
 	groups          []cleanupGroup
 	rows            []cleanupRow
-	expanded        map[string]bool
+	collapsed       map[string]bool
 	searchQuery     string
 	searchCollapsed map[string]bool
 	candidateBytes  int64
@@ -130,7 +130,7 @@ func (d *pageData) cleanupOpen(category string) bool {
 	if strings.TrimSpace(d.query) != "" {
 		return !d.cleanup.searchCollapsed[category]
 	}
-	return d.cleanup.expanded[category]
+	return !d.cleanup.collapsed[category]
 }
 
 func (d *pageData) cleanupRows() {
@@ -239,7 +239,7 @@ func (a *app) cleanupGroupHeader(c *native.Context, d *pageData, group cleanupGr
 		}
 	}
 	open := d.cleanupOpen(group.category)
-	native.Row(c).Key("cleanup-group-"+group.category).FillWidth().MinHeight(70).Padding(8, 12).Gap(12).AlignItems(native.Center).BorderWidth(0, 0, 1, 0).BorderColor(p.border).Transition(colorTransition).Children(func() {
+	native.Row(c).Key("cleanup-group-"+group.category).FillWidth().MinHeight(58).Padding(6, 12).Gap(12).AlignItems(native.Center).BorderWidth(0, 0, 1, 0).BorderColor(p.border).Transition(colorTransition).Children(func() {
 		if native.CheckboxState(c.Key("group-select-"+group.category), &state, "").Label(i18n.Text("选择分类 " + group.category)).Disabled(a.busy || d.needsRescan() || a.retention != nil || group.selectable == 0).Changed() {
 			a.selectCleanupGroup(d, group, state == native.CheckOn)
 		}
@@ -255,7 +255,7 @@ func (a *app) cleanupGroupHeader(c *native.Context, d *pageData, group cleanupGr
 			symbol = "package"
 		}
 		a.icon(c, symbol, 22, p.categoryColor(group.category))
-		b := native.ButtonBase(c.Key("group-open-" + group.category)).Grow(1).MinWidth(0).Height(54).Background(native.Transparent).Label(i18n.Text("展开分类 " + group.category)).Expanded(open)
+		b := native.ButtonBase(c.Key("group-open-" + group.category)).Grow(1).MinWidth(0).Height(46).Background(native.Transparent).Label(i18n.Text("展开分类 " + group.category)).Expanded(open)
 		b.Children(func() {
 			native.Row(c).FillWidth().Gap(12).AlignItems(native.Center).Children(func() {
 				native.Column(c).Grow(1).MinWidth(0).Gap(6).Children(func() {
@@ -277,11 +277,11 @@ func (a *app) cleanupGroupHeader(c *native.Context, d *pageData, group cleanupGr
 						label = "已保留"
 					}
 					native.Text(c, i18n.Text(label)).FontSize(13).Bold().Tooltip(i18n.T("selected_size_current_filter_candidate_size"))
-					label = "查看明细"
+					label = i18n.T("view_details")
 					if open {
-						label = "收起明细"
+						label = i18n.T("hide_details")
 					}
-					native.Text(c, i18n.Text(label)).FontSize(10).TextColor(p.muted)
+					native.Text(c, label).FontSize(10).TextColor(p.muted)
 				})
 				angle := float32(0)
 				if open {
@@ -301,10 +301,10 @@ func (a *app) cleanupGroupHeader(c *native.Context, d *pageData, group cleanupGr
 				}
 				d.cleanup.searchCollapsed[group.category] = open
 			} else {
-				if d.cleanup.expanded == nil {
-					d.cleanup.expanded = make(map[string]bool)
+				if d.cleanup.collapsed == nil {
+					d.cleanup.collapsed = make(map[string]bool)
 				}
-				d.cleanup.expanded[group.category] = !open
+				d.cleanup.collapsed[group.category] = open
 			}
 			d.cleanupRows()
 		}
@@ -313,7 +313,7 @@ func (a *app) cleanupGroupHeader(c *native.Context, d *pageData, group cleanupGr
 
 func (a *app) cleanupEntry(c *native.Context, d *pageData, i int) {
 	e, p := d.result.Entries[i], a.palette
-	native.Row(c).Key("cleanup-entry-"+e.Path).FillWidth().MinHeight(66).Padding(10, 12, 10, 28).Gap(12).AlignItems(native.Center).BorderWidth(0, 0, 1, 0).BorderColor(p.border).Transition(colorTransition).Children(func() {
+	native.Row(c).Key("cleanup-entry-"+e.Path).FillWidth().MinHeight(52).Padding(8, 12, 8, 28).Gap(12).AlignItems(native.Center).BorderWidth(0, 0, 1, 0).BorderColor(p.border).Transition(colorTransition).Children(func() {
 		if e.Removable || e.PolicyKept() || e.ConfirmedHold() {
 			if native.Checkbox(c.Key("select-"+e.Path), &d.selected[i], "").Label(i18n.Text("选择 " + e.Name)).Disabled(a.busy || d.needsRescan() || a.retention != nil).Changed() {
 				a.notePolicySelection(d, i)
