@@ -314,7 +314,6 @@ func BrowserLeaves(root string) (profile, shared []string) {
 		strings.HasSuffix(root, "/fsCachedData"), strings.HasSuffix(root, "/Caches/com.apple.WebKit.Networking"),
 		strings.HasSuffix(root, "/Crashpad/completed"), strings.HasSuffix(root, "/OptGuideOnDeviceModel"),
 		strings.HasSuffix(root, "/OptGuideOnDeviceClassifierModel"), strings.HasSuffix(root, "/optimization_guide_model_store"),
-		strings.HasSuffix(root, "/Caches/LarkShell"), strings.HasSuffix(root, "/Caches/LarkInternational"),
 		strings.HasSuffix(root, "/Caches/com.tencent.xinWeChat"):
 		return nil, nil
 	default:

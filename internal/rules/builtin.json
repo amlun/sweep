@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "version": "2026.12.23.5",
+  "version": "2026.12.23.6",
   "rules": [
     {"id":"browser.arc-support","name":"Arc 缓存","kind":"cleanup","modes":["smart","deep"],"target":{"base":"browser_cache","path":"Application Support/Arc/User Data"},"category":"应用缓存","reason":"可重新生成","processes":["Arc","Arc Helper"],"idleFile":true},
     {"id":"browser.arc-direct","name":"Arc 缓存","kind":"cleanup","modes":["smart","deep"],"target":{"base":"browser_cache","path":"Application Support/Arc"},"category":"应用缓存","reason":"可重新生成","processes":["Arc","Arc Helper"],"idleFile":true},
@@ -213,6 +213,11 @@
     {"id":"uv.preserve-cache.macos","name":"uv 缓存完整性保护","kind":"preserve","modes":["smart","deep","uninstall"],"target":{"base":"user_caches","path":"uv"},"reason":"请用 uv 清理"},
     {"id":"poetry.preserve-virtualenvs","name":"Poetry 虚拟环境保护","kind":"preserve","modes":["smart","deep"],"target":{"base":"user_caches","path":"pypoetry/virtualenvs"},"reason":"项目环境，不当作缓存"},
     {"id":"codex.preserve-cache","name":"Codex 桌面版缓存保护","kind":"preserve","modes":["smart","deep"],"target":{"base":"user_caches","path":"Codex"},"reason":"不作为通用缓存"},
+    {"id":"feishu.preserve-security","name":"飞书设备密钥","kind":"preserve","modes":["smart","deep","uninstall"],"target":{"base":"user_caches","path":"LarkShell/security"},"reason":"设备密钥，保留"},
+    {"id":"lark.preserve-security","name":"Lark 设备密钥","kind":"preserve","modes":["smart","deep","uninstall"],"target":{"base":"user_caches","path":"LarkInternational/security"},"reason":"设备密钥，保留"},
+    {"id":"feishu.preserve-sandbox-security","name":"飞书设备密钥","kind":"preserve","modes":["smart","deep","uninstall"],"target":{"base":"container_cache","path":"com.bytedance.macos.feishu/Data/Library/Caches/security"},"reason":"设备密钥，保留"},
+    {"id":"feishu.preserve-sandbox-larkshell-security","name":"飞书设备密钥","kind":"preserve","modes":["smart","deep","uninstall"],"target":{"base":"container_cache","path":"com.bytedance.macos.feishu/Data/Library/Caches/LarkShell/security"},"reason":"设备密钥，保留"},
+    {"id":"feishu.preserve-sandbox-larkinternational-security","name":"飞书设备密钥","kind":"preserve","modes":["smart","deep","uninstall"],"target":{"base":"container_cache","path":"com.bytedance.macos.feishu/Data/Library/Caches/LarkInternational/security"},"reason":"设备密钥，保留"},
     {"id":"poetry.preserve-virtualenvs.xdg","name":"Poetry 虚拟环境保护","kind":"preserve","modes":["smart","deep"],"target":{"base":"developer_cache","path":"pypoetry/virtualenvs"},"reason":"项目环境，不当作缓存"},
     {"id":"spotify.preserve-offline","name":"Spotify 离线内容保护","kind":"preserve","modes":["smart","deep","uninstall"],"target":{"base":"user_caches","path":"{bundle_id}"},"bundleIDs":["com.spotify.client"],"reason":"请在应用内管理"},
     {"id":"raycast.preserve-history","name":"Raycast 历史内容保护","kind":"preserve","modes":["smart","deep","uninstall"],"target":{"base":"user_caches","path":"{bundle_id}"},"bundleIDs":["com.raycast.macos"],"reason":"请在应用内管理"},

@@ -14,9 +14,9 @@ func TestBuiltinPreservesSensitiveCachesAndPersonalDefaults(t *testing.T) {
 	}
 	for _, mode := range []string{"smart", "deep", "uninstall"} {
 		items, err := set.Protected("/Users/demo", mode)
-		want := 4
+		want := 9
 		if mode != "uninstall" {
-			want = 7
+			want = 12
 		}
 		if err != nil || len(items) != want {
 			t.Fatalf("missing sensitive cache protection in %s: %+v %v", mode, items, err)

@@ -8,7 +8,7 @@ import (
 )
 
 func TestPermissionErrorContinuesLaterCleanup(t *testing.T) {
-	laterCache := "Library/Caches/LarkShell"
+	laterCache := "Library/Caches/LarkShell/aha"
 	cases := []struct {
 		name    string
 		mode    Mode
@@ -171,8 +171,8 @@ func TestPermissionErrorStillHonorsCancelAndLimit(t *testing.T) {
 	home := testDir(t)
 	blocked := filepath.Join(home, "Library/Caches/com.apple.Safari")
 	writeFile(t, filepath.Join(blocked, "other/data"), "safari")
-	writeFile(t, filepath.Join(home, "Library/Caches/LarkShell/data"), "feishu")
-	writeFile(t, filepath.Join(home, "Library/Caches/LarkInternational/data"), "lark")
+	writeFile(t, filepath.Join(home, "Library/Caches/LarkShell/aha/data"), "feishu")
+	writeFile(t, filepath.Join(home, "Library/Caches/LarkInternational/aha/data"), "lark")
 	ageTree(t, home)
 	if err := os.Chmod(blocked, 0); err != nil {
 		t.Fatal(err)

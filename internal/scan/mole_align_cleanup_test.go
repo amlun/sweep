@@ -90,7 +90,7 @@ func TestMoleAlignedBrowserWeChatFeishuAndSandboxCaches(t *testing.T) {
 	add("Library/Containers/com.tencent.xinWeChat/Data/Documents/app_data/log", "app.wechat.logs")
 	add("Library/Containers/com.tencent.xinWeChat/Data/.wxapplet/WMPF", "app.wechat.wmpf")
 	add("Library/Containers/com.tencent.xinWeChat/Data/Documents/app_data/radium/web/profiles/tab/Cache", "app.wechat.web-cache")
-	add("Library/Containers/com.bytedance.macos.feishu/Data/Library/Caches", "app.feishu.sandbox-cache")
+	add("Library/Containers/com.bytedance.macos.feishu/Data/Library/Caches/aha", "app.feishu.sandbox-cache")
 	add("Library/Containers/com.example.notes/Data/Library/Caches/images", "macos.sandbox-caches")
 	add("Library/Group Containers/group.com.example.notes/Library/Caches/thumbs", "macos.group-container-caches")
 	add("Library/Logs/DiagnosticReports", "macos.diagnostic-reports")

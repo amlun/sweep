@@ -83,6 +83,7 @@ Sweep 会在这台 Mac 上记下自己的工作：启动、扫描、清理和错
   - Service Worker 只清理可核对来源的 CacheStorage。保留 Cookie、历史、密码、Local Storage、IndexedDB 和 ScriptCache。
   - 进程或文件占用状态未知时保留缓存。应用正在运行时，确认后仍可选。
 - **微信缓存**检查用户缓存、容器日志、小程序缓存和网页 Cache / CacheStorage，不进入聊天记录、下载文件或整个容器。
+- **飞书 / Lark 缓存**按 `Library/Caches/LarkShell`、`Library/Caches/LarkInternational` 和沙盒缓存的子目录列出。`security` 和其中的设备密钥保留。
 - **uv 缓存**由 uv 自己管理。
   - Sweep 会保护 `~/.cache/uv` 和 `~/Library/Caches/uv`。
   - 请改用 [uv 官方缓存命令](https://docs.astral.sh/uv/concepts/cache/#cache-safety)。

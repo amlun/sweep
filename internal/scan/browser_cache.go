@@ -76,6 +76,9 @@ func scanBrowserProfiles(ctx context.Context, scope rules.Cleanup, o Options, r 
 	if strings.HasSuffix(scope.Root, "/Caches/com.apple.Safari") {
 		return scanSafariCacheChildren(ctx, scope, o, r, tick, add)
 	}
+	if feishuUserCacheRoot(scope.Root) {
+		return scanFeishuCacheChildren(ctx, scope, o, r, tick, add, scan)
+	}
 	profiles, shared := rules.BrowserLeaves(scope.Root)
 	if len(profiles) == 0 {
 		return scan(scope.Root)
@@ -110,6 +113,51 @@ func scanBrowserProfiles(ctx context.Context, scope rules.Cleanup, o Options, r 
 		r.warnError(err)
 	}
 	return nil
+}
+
+func feishuUserCacheRoot(root string) bool {
+	return strings.HasSuffix(root, "/Caches/LarkShell") || strings.HasSuffix(root, "/Caches/LarkInternational")
+}
+
+func feishuSandboxCacheRoot(root string) bool {
+	return strings.HasSuffix(root, "/Containers/com.bytedance.macos.feishu/Data/Library/Caches")
+}
+
+func skipFeishuSecurity(name string) bool {
+	return strings.EqualFold(name, "security")
+}
+
+func feishuSecurityKept(path string) bool {
+	for _, root := range []string{"/Caches/LarkShell/", "/Caches/LarkInternational/", "/Containers/com.bytedance.macos.feishu/Data/Library/Caches/"} {
+		i := strings.Index(path, root)
+		if i < 0 {
+			continue
+		}
+		for _, part := range strings.Split(path[i+len(root):], "/") {
+			if skipFeishuSecurity(part) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+func scanFeishuCacheChildren(ctx context.Context, scope rules.Cleanup, o Options, r *Result, tick func(int64), add func(Entry) error, scan func(string) error) error {
+	return continueScan(ctx, r, eachDir(ctx, scope.Root, func(de os.DirEntry) error {
+		if skipFeishuSecurity(de.Name()) {
+			return nil
+		}
+		path := filepath.Join(scope.Root, de.Name())
+		if de.IsDir() && (de.Name() == "LarkShell" || de.Name() == "LarkInternational") {
+			return eachDir(ctx, path, func(child os.DirEntry) error {
+				if skipFeishuSecurity(child.Name()) {
+					return nil
+				}
+				return scan(filepath.Join(path, child.Name()))
+			})
+		}
+		return scan(path)
+	}))
 }
 
 func scanSafariCacheChildren(ctx context.Context, scope rules.Cleanup, o Options, r *Result, tick func(int64), add func(Entry) error) error {
@@ -216,6 +264,30 @@ func serviceWorkerOriginKept(originPath string) bool {
 func validateBrowserCachePath(scope rules.Cleanup, path string) error {
 	if browserCacheMetadataFragment(scope, path) {
 		return errors.New("缓存索引和共享数据不能单独清理，已保留")
+	}
+	if feishuUserCacheRoot(path) || feishuSecurityKept(path) {
+		return errors.New("飞书缓存路径已变化，已保留")
+	}
+	if feishuUserCacheRoot(scope.Root) {
+		rel, err := filepath.Rel(scope.Root, path)
+		if err != nil {
+			return err
+		}
+		parts := strings.Split(rel, string(filepath.Separator))
+		if len(parts) == 1 && oneDirectoryName(parts[0]) && !skipFeishuSecurity(parts[0]) {
+			return nil
+		}
+		if len(parts) == 2 && (parts[0] == "LarkShell" || parts[0] == "LarkInternational") && oneDirectoryName(parts[1]) && !skipFeishuSecurity(parts[1]) {
+			return nil
+		}
+		return errors.New("飞书缓存路径已变化，已保留")
+	}
+	if feishuUserCacheRoot(filepath.Dir(scope.Root)) {
+		rel, err := filepath.Rel(scope.Root, path)
+		if err == nil && oneDirectoryName(rel) && !skipFeishuSecurity(rel) {
+			return nil
+		}
+		return errors.New("飞书缓存路径已变化，已保留")
 	}
 	if !scope.BrowserProfiles {
 		return nil

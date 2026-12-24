@@ -57,6 +57,11 @@ func scanContainerCache(ctx context.Context, scope rules.Cleanup, o Options, r *
 	if appleContainerLeaf(scope.Root) {
 		return scanCacheChildren(ctx, scope, o, r, tick, add, scope.Root, containerBundleID(scope.Root))
 	}
+	if feishuSandboxCacheRoot(scope.Root) {
+		return scanFeishuCacheChildren(ctx, scope, o, r, tick, add, func(path string) error {
+			return offerCleanupPath(ctx, scope, o, r, tick, add, scope.Root, path)
+		})
+	}
 	return offerCleanupPath(ctx, scope, o, r, tick, add, scope.Root, scope.Root)
 }
 
@@ -358,6 +363,23 @@ func validateAlignedCachePath(scope rules.Cleanup, path string) error {
 			return nil
 		}
 		return errors.New("沙盒缓存路径已变化，已保留")
+	}
+	if feishuSandboxCacheRoot(scope.Root) {
+		if feishuSecurityKept(path) {
+			return errors.New("飞书缓存路径已变化，已保留")
+		}
+		rel, err := filepath.Rel(scope.Root, path)
+		if err != nil {
+			return err
+		}
+		parts := strings.Split(rel, string(filepath.Separator))
+		if len(parts) == 1 && oneDirectoryName(parts[0]) && !skipFeishuSecurity(parts[0]) && parts[0] != "LarkShell" && parts[0] != "LarkInternational" {
+			return nil
+		}
+		if len(parts) == 2 && (parts[0] == "LarkShell" || parts[0] == "LarkInternational") && oneDirectoryName(parts[1]) && !skipFeishuSecurity(parts[1]) {
+			return nil
+		}
+		return errors.New("飞书缓存路径已变化，已保留")
 	}
 	if path != scope.Root {
 		return errors.New("容器缓存必须整项清理")

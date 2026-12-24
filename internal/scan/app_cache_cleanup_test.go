@@ -57,8 +57,8 @@ func TestChromeSafariFeishuWeChatCachesStayOnConfirmedLeaves(t *testing.T) {
 		"Library/Application Support/LarkShell/Code Cache":                                      "app.feishu.code-cache",
 		"Library/Application Support/LarkShell/GPUCache":                                        "app.feishu.gpu-cache",
 		"Library/Application Support/LarkInternational/Cache":                                   "app.lark.cache",
-		"Library/Caches/LarkShell":                                                              "app.feishu.user-cache",
-		"Library/Caches/LarkInternational":                                                      "app.lark.user-cache",
+		"Library/Caches/LarkShell/aha":                                                          "app.feishu.user-cache",
+		"Library/Caches/LarkInternational/aha":                                                  "app.lark.user-cache",
 		"Library/Caches/com.tencent.xinWeChat":                                                  "app.wechat.user-cache",
 		"Library/Containers/com.tencent.xinWeChat/Data/Library/Caches/WebKit/NetworkCache":      "app.wechat.network-cache",
 	} {
@@ -109,7 +109,7 @@ func TestWeChatAndFeishuCachesHoldRunningOwners(t *testing.T) {
 	home := testDir(t)
 	paths := []string{
 		"Library/Application Support/LarkShell/Cache",
-		"Library/Caches/LarkShell",
+		"Library/Caches/LarkShell/aha",
 		"Library/Caches/com.tencent.xinWeChat",
 		"Library/Containers/com.tencent.xinWeChat/Data/Library/Caches/WebKit/NetworkCache",
 	}
