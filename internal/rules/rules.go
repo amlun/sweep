@@ -109,26 +109,36 @@ var bases = map[string]capability{
 // Application Support contains settings, sessions and extension data alongside
 // caches. Only these exact application-owned cache leaves may enter cleanup rules.
 var appSupportCacheOwners = map[string][]string{
-	"obsidian/Cache":                    {"Obsidian", "Electron"},
-	"obsidian/Code Cache":               {"Obsidian", "Electron"},
-	"Microsoft/Teams/Application Cache": {"Microsoft Teams", "Teams", "Electron"},
-	"discord/Cache":                     {"Discord", "Electron"},
-	"discord/Code Cache":                {"Discord", "Electron"},
-	"discord/GPUCache":                  {"Discord", "Electron"},
-	"Slack/Cache":                       {"Slack", "Electron"},
-	"Slack/Code Cache":                  {"Slack", "Electron"},
-	"Slack/GPUCache":                    {"Slack", "Electron"},
-	"Microsoft/Teams/Cache":             {"Microsoft Teams", "Teams", "Electron"},
-	"Microsoft/Teams/Code Cache":        {"Microsoft Teams", "Teams", "Electron"},
-	"Microsoft/Teams/GPUCache":          {"Microsoft Teams", "Teams", "Electron"},
-	"Microsoft/Teams/logs":              {"Microsoft Teams", "Teams", "Electron"},
-	"iDingTalk/log":                     {"DingTalk"},
-	"iDingTalk/holmeslogs":              {"DingTalk"},
-	"legcord/Cache":                     {"Legcord", "Electron"},
-	"legcord/Code Cache":                {"Legcord", "Electron"},
-	"legcord/GPUCache":                  {"Legcord", "Electron"},
-	"vesktop/sessionData/Cache":         {"vesktop", "Electron"},
-	"vesktop/sessionData/Code Cache":    {"vesktop", "Electron"},
+	"obsidian/Cache":                      {"Obsidian", "Electron"},
+	"obsidian/Code Cache":                 {"Obsidian", "Electron"},
+	"Microsoft/Teams/Application Cache":   {"Microsoft Teams", "Teams", "Electron"},
+	"discord/Cache":                       {"Discord", "Electron"},
+	"discord/Code Cache":                  {"Discord", "Electron"},
+	"discord/GPUCache":                    {"Discord", "Electron"},
+	"Slack/Cache":                         {"Slack", "Electron"},
+	"Slack/Code Cache":                    {"Slack", "Electron"},
+	"Slack/GPUCache":                      {"Slack", "Electron"},
+	"Microsoft/Teams/Cache":               {"Microsoft Teams", "Teams", "Electron"},
+	"Microsoft/Teams/Code Cache":          {"Microsoft Teams", "Teams", "Electron"},
+	"Microsoft/Teams/GPUCache":            {"Microsoft Teams", "Teams", "Electron"},
+	"Microsoft/Teams/logs":                {"Microsoft Teams", "Teams", "Electron"},
+	"iDingTalk/log":                       {"DingTalk"},
+	"iDingTalk/holmeslogs":                {"DingTalk"},
+	"legcord/Cache":                       {"Legcord", "Electron"},
+	"legcord/Code Cache":                  {"Legcord", "Electron"},
+	"legcord/GPUCache":                    {"Legcord", "Electron"},
+	"vesktop/sessionData/Cache":           {"vesktop", "Electron"},
+	"vesktop/sessionData/Code Cache":      {"vesktop", "Electron"},
+	"LarkShell/Cache":                     {"Feishu", "Lark"},
+	"LarkShell/Code Cache":                {"Feishu", "Lark"},
+	"LarkShell/GPUCache":                  {"Feishu", "Lark"},
+	"LarkShell/DawnGraphiteCache":         {"Feishu", "Lark"},
+	"LarkShell/DawnWebGPUCache":           {"Feishu", "Lark"},
+	"LarkInternational/Cache":             {"Feishu", "Lark"},
+	"LarkInternational/Code Cache":        {"Feishu", "Lark"},
+	"LarkInternational/GPUCache":          {"Feishu", "Lark"},
+	"LarkInternational/DawnGraphiteCache": {"Feishu", "Lark"},
+	"LarkInternational/DawnWebGPUCache":   {"Feishu", "Lark"},
 
 	"Code/Cache":                           {"Code", "Electron"},
 	"Code/CachedData":                      {"Code", "Electron"},
@@ -230,20 +240,26 @@ var profileLayouts = map[string]profileLayout{
 // Browser data and caches often share a parent. Keep this capability limited
 // to known network/code cache layouts, never arbitrary Library or container data.
 var browserCacheOwners = map[string][]string{
-	"Application Support/Arc":                                             {"Arc", "Arc Helper"},
-	"Application Support/Arc/User Data":                                   {"Arc", "Arc Helper"},
-	"Application Support/Vivaldi":                                         {"Vivaldi", "Vivaldi Helper"},
-	"Caches/Google/Chrome":                                                {"Google Chrome", "Google Chrome Helper"},
-	"Application Support/Google/Chrome":                                   {"Google Chrome", "Google Chrome Helper"},
-	"Caches/Microsoft Edge":                                               {"Microsoft Edge", "Microsoft Edge Helper"},
-	"Application Support/Microsoft Edge":                                  {"Microsoft Edge", "Microsoft Edge Helper"},
-	"Caches/BraveSoftware/Brave-Browser":                                  {"Brave Browser", "Brave Browser Helper"},
-	"Application Support/BraveSoftware/Brave-Browser":                     {"Brave Browser", "Brave Browser Helper"},
-	"Caches/Firefox":                                                      {"firefox", "plugin-container"},
-	"Application Support/Firefox/Profiles":                                {"firefox", "plugin-container"},
-	"Caches/Firefox/Profiles":                                             {"firefox", "plugin-container"},
-	"Caches/com.apple.Safari/WebKit/NetworkCache":                         {"Safari"},
-	"Containers/com.apple.Safari/Data/Library/Caches/WebKit/NetworkCache": {"Safari"},
+	"Application Support/Arc":                                                      {"Arc", "Arc Helper"},
+	"Application Support/Arc/User Data":                                            {"Arc", "Arc Helper"},
+	"Application Support/Vivaldi":                                                  {"Vivaldi", "Vivaldi Helper"},
+	"Caches/Google/Chrome":                                                         {"Google Chrome", "Google Chrome Helper"},
+	"Application Support/Google/Chrome":                                            {"Google Chrome", "Google Chrome Helper"},
+	"Caches/Microsoft Edge":                                                        {"Microsoft Edge", "Microsoft Edge Helper"},
+	"Application Support/Microsoft Edge":                                           {"Microsoft Edge", "Microsoft Edge Helper"},
+	"Caches/BraveSoftware/Brave-Browser":                                           {"Brave Browser", "Brave Browser Helper"},
+	"Application Support/BraveSoftware/Brave-Browser":                              {"Brave Browser", "Brave Browser Helper"},
+	"Caches/Firefox":                                                               {"firefox", "plugin-container"},
+	"Application Support/Firefox/Profiles":                                         {"firefox", "plugin-container"},
+	"Caches/Firefox/Profiles":                                                      {"firefox", "plugin-container"},
+	"Caches/com.apple.Safari/WebKit/NetworkCache":                                  {"Safari"},
+	"Caches/com.apple.Safari/WebKitCache":                                          {"Safari"},
+	"Containers/com.apple.Safari/Data/Library/Caches/WebKit/NetworkCache":          {"Safari"},
+	"Containers/com.apple.Safari/Data/Library/Caches/com.apple.Safari/WebKitCache": {"Safari"},
+	"Caches/LarkShell":                                                             {"Feishu", "Lark"},
+	"Caches/LarkInternational":                                                     {"Feishu", "Lark"},
+	"Caches/com.tencent.xinWeChat":                                                 {"WeChat", "Weixin", "WeChatAppEx"},
+	"Containers/com.tencent.xinWeChat/Data/Library/Caches/WebKit/NetworkCache":     {"WeChat", "Weixin", "WeChatAppEx"},
 }
 
 // BrowserLeaves defines the engine's exact cache units. Empty means the root
@@ -254,12 +270,17 @@ func BrowserLeaves(root string) (profile, shared []string) {
 		return []string{"Code Cache", "GPUCache", "DawnCache", "GrShaderCache", "GraphiteDawnCache"}, []string{"ShaderCache", "GrShaderCache", "GraphiteDawnCache"}
 	case strings.HasSuffix(root, "/Firefox/Profiles"), strings.HasSuffix(root, "/Caches/Firefox"):
 		return []string{"cache2"}, nil
-	case strings.HasSuffix(root, "/NetworkCache"):
+	case strings.HasSuffix(root, "/NetworkCache"), strings.HasSuffix(root, "/WebKitCache"),
+		strings.HasSuffix(root, "/Caches/LarkShell"), strings.HasSuffix(root, "/Caches/LarkInternational"),
+		strings.HasSuffix(root, "/Caches/com.tencent.xinWeChat"):
 		return nil, nil
 	default:
 		profile = []string{"Cache", "Code Cache", "GPUCache", "ShaderCache", "DawnCache", "DawnGraphiteCache", "DawnWebGPUCache", "GrShaderCache", "GraphiteDawnCache"}
 		if strings.Contains(root, "/Application Support/") {
 			shared = []string{"ShaderCache", "GrShaderCache", "GraphiteDawnCache", "DawnCache", "component_crx_cache"}
+			if strings.HasSuffix(root, "/Application Support/Google/Chrome") {
+				shared = append(shared, "GPUPersistentCache", "extensions_crx_cache")
+			}
 		}
 		return profile, shared
 	}

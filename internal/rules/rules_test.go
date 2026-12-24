@@ -156,6 +156,30 @@ func TestBrowserRulesStayWithinKnownCaches(t *testing.T) {
 			r.Target.Path = "Containers/com.apple.Safari/Data/Library/Caches/WebKit/NetworkCache"
 			r.Processes = []string{"Safari"}
 		}, true},
+		{"safari-webkit-cache", func(r *rule) {
+			r.Target.Path = "Caches/com.apple.Safari/WebKitCache"
+			r.Processes = []string{"Safari"}
+		}, true},
+		{"safari-cache-parent", func(r *rule) {
+			r.Target.Path = "Caches/com.apple.Safari"
+			r.Processes = []string{"Safari"}
+		}, false},
+		{"wechat-container", func(r *rule) {
+			r.Target.Path = "Containers/com.tencent.xinWeChat"
+			r.Processes = []string{"WeChat", "Weixin", "WeChatAppEx"}
+		}, false},
+		{"wechat-network-cache", func(r *rule) {
+			r.Target.Path = "Containers/com.tencent.xinWeChat/Data/Library/Caches/WebKit/NetworkCache"
+			r.Processes = []string{"WeChat", "Weixin", "WeChatAppEx"}
+		}, true},
+		{"wechat-weakened-owner", func(r *rule) {
+			r.Target.Path = "Containers/com.tencent.xinWeChat/Data/Library/Caches/WebKit/NetworkCache"
+			r.Processes = []string{"WeChat"}
+		}, false},
+		{"wechat-mixed-container-caches", func(r *rule) {
+			r.Target.Path = "Containers/com.tencent.xinWeChat/Data/Library/Caches"
+			r.Processes = []string{"WeChat", "Weixin", "WeChatAppEx"}
+		}, false},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			r := base
@@ -398,7 +422,7 @@ func TestRuleResolutionIsImmutableAndBounded(t *testing.T) {
 		t.Fatal(err)
 	}
 	items, err := set.Cleanup("/Users/demo", "deep", 30)
-	if err != nil || len(items) != 153 {
+	if err != nil || len(items) != 169 {
 		t.Fatalf("unexpected cleanup rules: %+v %v", items, err)
 	}
 	roots := map[string]bool{}

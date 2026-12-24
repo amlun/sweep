@@ -17,7 +17,9 @@ var browserCacheFixtures = []string{
 	"Library/Caches/Google/Chrome/Default/Cache/Cache_Data",
 	"Library/Caches/Google/Chrome/Profile 1/Code Cache/js",
 	"Library/Caches/com.apple.Safari/WebKit/NetworkCache/Version 16/Records/partition/type",
+	"Library/Caches/com.apple.Safari/WebKitCache/Version 17/Blobs/body",
 	"Library/Containers/com.apple.Safari/Data/Library/Caches/WebKit/NetworkCache/Version 16/Records/partition/type",
+	"Library/Containers/com.apple.Safari/Data/Library/Caches/com.apple.Safari/WebKitCache/Version 17/Blobs/body",
 }
 
 func closedBrowserFiles(context.Context, string) (bool, bool, error)          { return false, true, nil }
@@ -253,7 +255,7 @@ func TestBrowserSharedStoresAreWholeEvenWhenRecent(t *testing.T) {
 
 func browserFixtureLeaf(home, rel string) string {
 	path := filepath.Join(home, rel)
-	for filepath.Base(path) != "Cache" && filepath.Base(path) != "Code Cache" && filepath.Base(path) != "NetworkCache" && filepath.Base(path) != "cache2" {
+	for filepath.Base(path) != "Cache" && filepath.Base(path) != "Code Cache" && filepath.Base(path) != "NetworkCache" && filepath.Base(path) != "WebKitCache" && filepath.Base(path) != "cache2" {
 		path = filepath.Dir(path)
 	}
 	return path
@@ -277,6 +279,8 @@ func TestExpandedBrowserCacheLeavesExcludePersonalData(t *testing.T) {
 			"Application Support/Vivaldi/Profile 1/Code Cache",
 			"Application Support/Vivaldi/ShaderCache",
 			"Application Support/Google/Chrome/ShaderCache",
+			"Application Support/Google/Chrome/GPUPersistentCache",
+			"Application Support/Google/Chrome/extensions_crx_cache",
 			"Application Support/Microsoft Edge/Profile 1/Code Cache",
 			"Caches/Microsoft Edge/Default/Cache",
 			"Application Support/BraveSoftware/Brave-Browser/Default/DawnCache",
