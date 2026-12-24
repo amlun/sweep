@@ -44,7 +44,7 @@ func scanProfileCaches(ctx context.Context, scope rules.Cleanup, o Options, r *R
 	if err != nil {
 		return err
 	}
-	return eachDir(ctx, scope.Root, func(profile os.DirEntry) error {
+	return continueScan(ctx, r, eachDir(ctx, scope.Root, func(profile os.DirEntry) error {
 		if err := ctx.Err(); err != nil {
 			return err
 		}
@@ -104,7 +104,7 @@ func scanProfileCaches(ctx context.Context, scope rules.Cleanup, o Options, r *R
 			}
 		}
 		return nil
-	})
+	}))
 }
 
 func addHeldCandidate(ctx context.Context, scope rules.Cleanup, o Options, path, note string, tick func(int64), add func(Entry) error) error {

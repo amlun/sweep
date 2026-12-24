@@ -14,6 +14,24 @@ const maxDuplicateCandidates = 200000
 
 var errLimit = errors.New("result limit reached")
 
+// continueScan records a local scan error and keeps later work going.
+// Cancellation and the result limit still stop the scan.
+func continueScan(ctx context.Context, r *Result, err error) error {
+	if err == nil {
+		return nil
+	}
+	if ctx.Err() != nil {
+		return ctx.Err()
+	}
+	if errors.Is(err, errLimit) {
+		return err
+	}
+	if r != nil {
+		r.warnError(err)
+	}
+	return nil
+}
+
 // Run performs bounded, cancellable discovery. No files are modified.
 func Run(ctx context.Context, opts Options, progress func(Progress)) Result {
 	start := time.Now()

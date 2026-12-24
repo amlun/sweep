@@ -111,37 +111,37 @@ func scanRuleScopes(ctx context.Context, o Options, r *Result, tick func(int64),
 		}
 		options.policy = &cleanupPolicy{scope: scope, version: set.Version(), cutoff: o.Now.AddDate(0, 0, -scope.MinAgeDays), protected: options.ProtectedPaths, processes: scope.Processes, probe: o.Process, bundles: o.RunningBundles, idle: scope.Idle, openFile: o.OpenFile}
 		if scope.Obsolete {
-			if err := scanObsoleteExtensions(ctx, scope, options, r, add); err != nil {
+			if err := continueScan(ctx, r, scanObsoleteExtensions(ctx, scope, options, r, add)); err != nil {
 				return err
 			}
 			continue
 		}
 		if scope.ProfileCache {
-			if err := scanProfileCaches(ctx, scope, options, r, tick, add); err != nil {
+			if err := continueScan(ctx, r, scanProfileCaches(ctx, scope, options, r, tick, add)); err != nil {
 				return err
 			}
 			continue
 		}
 		if scope.SandboxCaches {
-			if err := scanSandboxCaches(ctx, scope, options, r, tick, add); err != nil {
+			if err := continueScan(ctx, r, scanSandboxCaches(ctx, scope, options, r, tick, add)); err != nil {
 				return err
 			}
 			continue
 		}
 		if scope.GroupCaches {
-			if err := scanGroupContainerCaches(ctx, scope, options, r, tick, add); err != nil {
+			if err := continueScan(ctx, r, scanGroupContainerCaches(ctx, scope, options, r, tick, add)); err != nil {
 				return err
 			}
 			continue
 		}
 		if scope.ContainerCache {
-			if err := scanContainerCache(ctx, scope, options, r, tick, add); err != nil {
+			if err := continueScan(ctx, r, scanContainerCache(ctx, scope, options, r, tick, add)); err != nil {
 				return err
 			}
 			continue
 		}
 		if scope.DiagnosticReports {
-			if err := scanDiagnosticReports(ctx, scope, options, r, tick, add); err != nil {
+			if err := continueScan(ctx, r, scanDiagnosticReports(ctx, scope, options, r, tick, add)); err != nil {
 				return err
 			}
 			continue
@@ -156,14 +156,14 @@ func scanRuleScopes(ctx context.Context, o Options, r *Result, tick func(int64),
 			}
 			if held {
 				if scope.BrowserCache {
-					if err := scanBrowserProfiles(ctx, scope, options, r, tick, func(e Entry) error {
+					if err := continueScan(ctx, r, scanBrowserProfiles(ctx, scope, options, r, tick, func(e Entry) error {
 						e.Removable = false
 						e.Note = note
 						if e.info != nil && knownRunningHold(note) && !containsProtectedDescendant(e.Path, options.policy.protected) {
 							e.PolicyHold = note
 						}
 						return add(e)
-					}); err != nil {
+					})); err != nil {
 						return err
 					}
 					continue
@@ -183,13 +183,13 @@ func scanRuleScopes(ctx context.Context, o Options, r *Result, tick func(int64),
 			}
 		}
 		if scope.Installers {
-			if err := scanInstallers(ctx, scope, options, r, tick, add); err != nil {
+			if err := continueScan(ctx, r, scanInstallers(ctx, scope, options, r, tick, add)); err != nil {
 				return err
 			}
 			continue
 		}
 		if scope.BrowserCache {
-			if err := scanBrowserProfiles(ctx, scope, options, r, tick, add); err != nil {
+			if err := continueScan(ctx, r, scanBrowserProfiles(ctx, scope, options, r, tick, add)); err != nil {
 				return err
 			}
 			continue
@@ -213,14 +213,14 @@ func scanRuleScopes(ctx context.Context, o Options, r *Result, tick func(int64),
 				policy.scope.Root = filepath.Dir(scope.Root)
 				policy.exact = scope.Root
 				options.policy = &policy
-				if err := deepCandidate(ctx, policy.scope.Root, scope.Root, scope.Category, maxCleanupCandidateDepth, options, r, tick, add); err != nil {
+				if err := continueScan(ctx, r, deepCandidate(ctx, policy.scope.Root, scope.Root, scope.Category, maxCleanupCandidateDepth, options, r, tick, add)); err != nil {
 					return err
 				}
 				continue
 			}
 		}
 		if o.Mode == Smart && !scope.BrowserCache {
-			if err := scanChildren(ctx, scope.Root, scope.Category, false, options, r, tick, add); err != nil {
+			if err := continueScan(ctx, r, scanChildren(ctx, scope.Root, scope.Category, false, options, r, tick, add)); err != nil {
 				return err
 			}
 			continue
@@ -272,7 +272,7 @@ func scanRuleScopes(ctx context.Context, o Options, r *Result, tick func(int64),
 		}
 	}
 	if o.Mode == Deep {
-		return scanProjects(ctx, o, set, r, tick, add)
+		return continueScan(ctx, r, scanProjects(ctx, o, set, r, tick, add))
 	}
 	return nil
 }

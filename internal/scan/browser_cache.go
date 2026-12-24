@@ -113,7 +113,7 @@ func scanBrowserProfiles(ctx context.Context, scope rules.Cleanup, o Options, r 
 }
 
 func scanSafariCacheChildren(ctx context.Context, scope rules.Cleanup, o Options, r *Result, tick func(int64), add func(Entry) error) error {
-	return eachDir(ctx, scope.Root, func(de os.DirEntry) error {
+	return continueScan(ctx, r, eachDir(ctx, scope.Root, func(de os.DirEntry) error {
 		name := de.Name()
 		switch strings.ToLower(name) {
 		case "webkitcache", "webkit", "tabsnapshots", "cache.db", "cache.db-shm", "cache.db-wal":
@@ -133,14 +133,14 @@ func scanSafariCacheChildren(ctx context.Context, scope rules.Cleanup, o Options
 		}
 		e = withRule(e, &policy)
 		return add(e)
-	})
+	}))
 }
 
 func scanServiceWorkerCache(ctx context.Context, cachePath string, scope rules.Cleanup, o Options, r *Result, tick func(int64), add func(Entry) error) error {
 	if err := securePath(cachePath); err != nil {
 		return nil
 	}
-	return eachDir(ctx, cachePath, func(origin os.DirEntry) error {
+	return continueScan(ctx, r, eachDir(ctx, cachePath, func(origin os.DirEntry) error {
 		if !origin.IsDir() || !oneDirectoryName(origin.Name()) {
 			return nil
 		}
@@ -180,7 +180,7 @@ func scanServiceWorkerCache(ctx context.Context, cachePath string, scope rules.C
 			}
 			return offerCleanupPath(ctx, scope, o, r, tick, add, scope.Root, path)
 		})
-	})
+	}))
 }
 
 func serviceWorkerOriginKept(originPath string) bool {

@@ -80,7 +80,7 @@ func scanDiagnosticReports(ctx context.Context, scope rules.Cleanup, o Options, 
 }
 
 func scanWeChatWebProfiles(ctx context.Context, scope rules.Cleanup, o Options, r *Result, tick func(int64), add func(Entry) error) error {
-	return eachDir(ctx, scope.Root, func(profile os.DirEntry) error {
+	return continueScan(ctx, r, eachDir(ctx, scope.Root, func(profile os.DirEntry) error {
 		if !profile.IsDir() || !oneDirectoryName(profile.Name()) {
 			return nil
 		}
@@ -89,7 +89,7 @@ func scanWeChatWebProfiles(ctx context.Context, scope rules.Cleanup, o Options, 
 			return err
 		}
 		return scanServiceWorkerCache(ctx, filepath.Join(base, "Service Worker/CacheStorage"), scope, o, r, tick, add)
-	})
+	}))
 }
 
 func scanFeishuSandboxProfiles(ctx context.Context, scope rules.Cleanup, o Options, r *Result, tick func(int64), add func(Entry) error) error {
@@ -97,16 +97,16 @@ func scanFeishuSandboxProfiles(ctx context.Context, scope rules.Cleanup, o Optio
 	if strings.HasSuffix(scope.Root, "/iron/users") {
 		leaf = "profile_main/Service Worker/CacheStorage"
 	}
-	return eachDir(ctx, scope.Root, func(user os.DirEntry) error {
+	return continueScan(ctx, r, eachDir(ctx, scope.Root, func(user os.DirEntry) error {
 		if !user.IsDir() || !oneDirectoryName(user.Name()) {
 			return nil
 		}
 		return offerCleanupPath(ctx, scope, o, r, tick, add, scope.Root, filepath.Join(scope.Root, user.Name(), leaf))
-	})
+	}))
 }
 
 func scanWeComCefCache(ctx context.Context, scope rules.Cleanup, o Options, r *Result, tick func(int64), add func(Entry) error) error {
-	return eachDir(ctx, scope.Root, func(profile os.DirEntry) error {
+	return continueScan(ctx, r, eachDir(ctx, scope.Root, func(profile os.DirEntry) error {
 		name := profile.Name()
 		if !profile.IsDir() || name != "Default" && !strings.HasPrefix(name, "wew_") {
 			return nil
@@ -118,7 +118,7 @@ func scanWeComCefCache(ctx context.Context, scope rules.Cleanup, o Options, r *R
 			}
 		}
 		return scanServiceWorkerCache(ctx, filepath.Join(base, "Service Worker/CacheStorage"), scope, o, r, tick, add)
-	})
+	}))
 }
 
 func eachContainer(ctx context.Context, root string, r *Result, fn func(id, dir string) error) error {
@@ -164,7 +164,7 @@ func scanCacheChildren(ctx context.Context, scope rules.Cleanup, o Options, r *R
 		}
 		return nil
 	}
-	return eachDir(ctx, root, func(de os.DirEntry) error {
+	return continueScan(ctx, r, eachDir(ctx, root, func(de os.DirEntry) error {
 		path := filepath.Join(root, de.Name())
 		if bundle != "" {
 			if hold, note, err := o.holdRunningBundle(ctx, bundle); err != nil {
@@ -174,7 +174,7 @@ func scanCacheChildren(ctx context.Context, scope rules.Cleanup, o Options, r *R
 			}
 		}
 		return offerCleanupPath(ctx, scope, o, r, tick, add, root, path)
-	})
+	}))
 }
 
 func offerCleanupPath(ctx context.Context, scope rules.Cleanup, o Options, r *Result, tick func(int64), add func(Entry) error, root, path string) error {

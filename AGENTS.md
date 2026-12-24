@@ -47,11 +47,11 @@
 - npx 还需精确匹配已知元数据键、已知版本且依赖一致的锁文件、固定根目录布局，并拒绝嵌套 Git 标记及祖先仓库已跟踪的内容；规则不得改为子目录或绕过占用检查。
 - 已知项目缓存的最小属主与文件占用检查由引擎强制执行。
 - 浏览器缓存的索引、共享块、Simple Cache 伴随文件和 Safari blob 随完整缓存叶目录回收，不能单独列为候选。编辑器缓存仍保留期限与片段复核：共享块只随完整过期目录回收，关联流与未知伴随文件保留；Cache、Code Cache、GPUCache、DawnGraphiteCache、DawnWebGPUCache 的占用检查由引擎强制执行。
-- 普通清理仅在真实权限错误时显示权限入口。
+- 普通清理仅在真实权限错误时显示权限入口。某个目录没有读取权限时，只跳过这一处并记下警告，继续扫描后面的规则；取消和扫描上限仍然停止扫描。
 - AI 与开发已盘点 Codex、Claude Code、Gemini CLI、Cursor、Hugging Face、Ollama、LM Studio 和 Playwright 的已知布局，支持自定义存储位置。可清理项显示可选容量，筛选可切换“可清理”和“仅查看”。结果按目录聚合，点击进入后通过面包屑返回；目录信息与子项详情在同一虚拟列表中按需展开。
 - 可清理项支持行内复选框和详情选择，汇总候选包含通过校验的产物、会话和模型；批选仍仅限可重建产物，批选和取消选择只影响当前列表，其他目录或筛选外的已有选择继续显示并保留。策略保留项默认不选，勾选、全选或分类选择时先说明原因，确认后才加入选择，且不进入批选。
 - 空间分析提供用户触发的“常见大占用”盘点，列出备份、模拟器、归档、容器数据、依赖缓存、系统日志及 90 天以上旧下载；不提供选择和清理。旧下载期限检查读取失败或预算耗尽时标为部分计量。目录可能重叠，不合计为可回收容量。
-- 空间整理按 Bundle ID 检查用户资源库 `Caches`、`Application Support`、`Containers`、`Logs` 中的应用归属，默认不选。安装目录与 Spotlight 只证明已发现的安装，Finder 探针不能证明全局索引完整；覆盖未知时 `Application Support` 和 `Containers` 中归属不明的数据只展示、不清理，并阻止通用规则绕过；`Caches` 和 `Logs` 仍按常规期限、进程及文件占用检查处理，不保护整个 Caches 根目录。Apple、共享命名空间和已知保护项不列为残留。枚举上限 20,000 个节点，耗尽时保护未完成范围，其他扫描继续。
+- 空间整理按 Bundle ID 检查用户资源库 `Caches`、`Application Support`、`Containers`、`Logs` 中的应用归属，默认不选。安装目录与 Spotlight 只证明已发现的安装，Finder 探针不能证明全局索引完整；覆盖未知时 `Application Support` 和 `Containers` 中归属不明的数据只展示、不清理，并阻止通用规则绕过；`Caches` 和 `Logs` 仍按常规期限、进程及文件占用检查处理，不保护整个 Caches 根目录。Apple、共享命名空间和已知保护项不列为残留。枚举上限 20,000 个节点，耗尽或目录无法读取时保护未完成范围，其他扫描继续。
 - 扩展项目产物类型要求明确的顶层 Git 忽略项和项目标记，vendor 还验证依赖安装元数据；执行前重新读取证据。
 - 应用管理有真实图标、版本、大小和持久展示缓存。卸载按 Bundle ID 审阅本体及关联文件，支持用户 LaunchAgents 精确及点分隔辅助项匹配（排除其他已安装应用标识）；能按 Bundle ID 归到该应用的关联文件默认一起选中，受保护路径不选，执行时额外发现失败则保留关联文件。归属合并安装目录与 Spotlight 发现的外部应用路径，标识忽略大小写，外部同标识副本视为共享；Spotlight 仅提供存在证据，ByHost、Cookies、WebKit WebContent、Application Scripts / Containers / FileProvider 关联数据按完整 Bundle ID 或点分隔后缀纳入，发现与执行均排除其他已安装应用归属。Group Containers 仅匹配完整 Bundle ID 目录，不匹配共享或团队前缀容器。另按 Bundle ID 纳入更新缓存、崩溃报告目录、自动保存、同步偏好，以及输入法、插件、偏好面板、快速查看、服务、聚焦、屏幕保护、框架和音频组件；不按应用显示名猜测，不删除系统级启动项、特权辅助工具、安装收据或符号链接。VS Code、VS Code Insiders、VSCodium、Cursor、CodeBuddy CN、Google Antigravity、Antigravity IDE、Trae、Trae CN、Windsurf、Kiro、GitHub Desktop、Claude Desktop、Postman、Notion、Figma、飞书、Lark、Arc、Vivaldi、Obsidian、Legcord 和 Vesktop 等支持目录按已知 Bundle ID 关联。Homebrew 仅只读检查 Caskroom 应用链接并提示 cask，不执行 brew、launchctl 或厂商卸载器。能按 Bundle ID 或已知支持目录归到该应用的数据随应用移入废纸篓；共享安装、归属无法确认、符号链接和受保护路径保留。
 - 重复文件先按大小筛选；至少 1 MiB 的文件用头/中/尾各 4 KiB 样本排除不同内容，匹配后仍流式 SHA-256 校验，小文件保持单遍完整哈希。同一 inode 仅在完整哈希成功后去重，以保留硬链接别名失败回退，不重复计为可回收副本。保留副本在回收前再次完整校验。
