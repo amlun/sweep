@@ -137,7 +137,7 @@ go mod download
 make dev                         # go tool mygo dev，原生桌面开发
 go run .                         # 直接启动
 go test ./internal/ui -count=1    # UI 定向回归示例
-make test                        # go test -race -count=1 ./...
+make test                        # go test -race -timeout 15m -count=1 ./...
 make check                       # go vet + gofmt 检查
 make build                       # build/sweep，CGO_ENABLED=0
 make release                     # 本地 darwin/arm64 .app，跳过 dmg 与公证

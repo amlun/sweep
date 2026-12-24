@@ -48,24 +48,30 @@ func scanRuleScopes(ctx context.Context, o Options, r *Result, tick func(int64),
 			return err
 		}
 	}
-	scopes, err := set.Cleanup(o.Home, string(o.Mode), o.CacheDays)
-	if err != nil {
-		return err
-	}
 	preserved, err := set.Protected(o.Home, string(o.Mode))
 	if err != nil {
 		return err
 	}
 	// Narrower scopes from every mode own their subtree, so a smart scan never
 	// offers a tool cache whose owner check exists only in deep cleanup.
+	var scopes []rules.Cleanup
 	var owned []string
 	for _, mode := range []Mode{Smart, Deep} {
 		all, err := set.Cleanup(o.Home, string(mode), o.CacheDays)
 		if err != nil {
 			return err
 		}
+		if mode == o.Mode {
+			scopes = all
+		}
 		for _, scope := range all {
 			owned = append(owned, scope.Root)
+		}
+	}
+	if scopes == nil {
+		scopes, err = set.Cleanup(o.Home, string(o.Mode), o.CacheDays)
+		if err != nil {
+			return err
 		}
 	}
 	var residuals []string
@@ -83,6 +89,9 @@ func scanRuleScopes(ctx context.Context, o Options, r *Result, tick func(int64),
 	for _, scope := range scopes {
 		if err := ctx.Err(); err != nil {
 			return err
+		}
+		if _, err := os.Lstat(scope.Root); errors.Is(err, os.ErrNotExist) {
+			continue
 		}
 		options := o
 		options.CacheDays = scope.MinAgeDays
