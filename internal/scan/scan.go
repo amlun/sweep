@@ -204,23 +204,26 @@ func scanChildren(ctx context.Context, root, category string, readOnly bool, o O
 			r.warnError(err)
 			return nil
 		}
-		if o.Mode == Smart && (snap.size == 0 || snap.newest.After(o.Now.AddDate(0, 0, -o.CacheDays))) {
+		if snap.size == 0 {
 			return nil
 		}
+		e := Entry{Path: path, Root: root, Name: de.Name(), Category: category, Size: snap.size, Modified: fi.ModTime(), Removable: !readOnly, Directory: fi.IsDir(), info: fi, fingerprint: snap.fingerprint}
+		e = withRule(e, o.policy)
 		if o.policy != nil && o.policy.idle {
 			busy, err := fileBusy(ctx, o.policy, o.openFiles, path)
 			if err != nil {
 				return err
 			}
 			if busy {
-				return nil
+				e.Removable = false
+				e.Note = "文件仍在使用或无法确认，已保留"
+				return add(e)
 			}
 		}
-		e := Entry{Path: path, Root: root, Name: de.Name(), Category: category, Size: snap.size, Modified: fi.ModTime(), Removable: !readOnly, Directory: fi.IsDir(), info: fi, fingerprint: snap.fingerprint}
-		if o.Mode == Smart {
-			e.Note = "近期无修改"
+		if o.policy != nil && !readOnly && snap.newest.After(o.Now.AddDate(0, 0, -o.CacheDays)) {
+			e = holdRecent(e)
 		}
-		return add(withRule(e, o.policy))
+		return add(e)
 	})
 	if err != nil && !errors.Is(err, errLimit) && ctx.Err() == nil {
 		r.warnError(err)

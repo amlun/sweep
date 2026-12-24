@@ -163,7 +163,7 @@ func TestBrowserRulesStayWithinKnownCaches(t *testing.T) {
 		{"safari-cache-parent", func(r *rule) {
 			r.Target.Path = "Caches/com.apple.Safari"
 			r.Processes = []string{"Safari"}
-		}, false},
+		}, true},
 		{"wechat-container", func(r *rule) {
 			r.Target.Path = "Containers/com.tencent.xinWeChat"
 			r.Processes = []string{"WeChat", "Weixin", "WeChatAppEx"}
@@ -422,7 +422,7 @@ func TestRuleResolutionIsImmutableAndBounded(t *testing.T) {
 		t.Fatal(err)
 	}
 	items, err := set.Cleanup("/Users/demo", "deep", 30)
-	if err != nil || len(items) != 169 {
+	if err != nil || len(items) != 204 {
 		t.Fatalf("unexpected cleanup rules: %+v %v", items, err)
 	}
 	roots := map[string]bool{}

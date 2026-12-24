@@ -72,7 +72,16 @@ func TestCacheProtectsRecentContentsAndRejectsNewChild(t *testing.T) {
 		}
 	}
 	r := Run(context.Background(), Options{Mode: Smart, Home: home}, nil)
-	if len(r.Entries) != 1 || r.Entries[0].Path != stale {
+	var staleEntry *Entry
+	for i := range r.Entries {
+		if r.Entries[i].Path == stale {
+			staleEntry = &r.Entries[i]
+		}
+		if r.Entries[i].Path == recent && (r.Entries[i].Removable || !r.Entries[i].PolicyKept()) {
+			t.Fatalf("recent cache was not held: %+v", r.Entries[i])
+		}
+	}
+	if staleEntry == nil || !staleEntry.Removable {
 		t.Fatalf("unexpected cache candidates: %+v", r)
 	}
 	writeFile(t, filepath.Join(stale, "new-child"), "must keep")
@@ -81,7 +90,7 @@ func TestCacheProtectsRecentContentsAndRejectsNewChild(t *testing.T) {
 		t.Fatal(err)
 	}
 	called := false
-	report := Recycle(context.Background(), r.Entries, func(string) error { called = true; return nil })
+	report := Recycle(context.Background(), []Entry{*staleEntry}, func(string) error { called = true; return nil })
 	if called || len(report.Failed) != 1 {
 		t.Fatalf("changed directory accepted: %+v", report)
 	}

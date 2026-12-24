@@ -40,10 +40,9 @@ func scanProfileCaches(ctx context.Context, scope rules.Cleanup, o Options, r *R
 		r.warn("应用缓存目录结构不符合预期")
 		return nil
 	}
-	if held, _, err := processHold(ctx, o, scope.Processes); err != nil {
+	held, note, err := processHold(ctx, o, scope.Processes)
+	if err != nil {
 		return err
-	} else if held {
-		return nil
 	}
 	return eachDir(ctx, scope.Root, func(profile os.DirEntry) error {
 		if err := ctx.Err(); err != nil {
@@ -94,12 +93,42 @@ func scanProfileCaches(ctx context.Context, scope rules.Cleanup, o Options, r *R
 			if !info.IsDir() {
 				continue
 			}
+			if held {
+				if err := addHeldCandidate(ctx, scope, o, path, note, tick, add); err != nil {
+					return err
+				}
+				continue
+			}
 			if err := deepCandidate(ctx, scope.Root, path, scope.Category, depth, o, r, tick, add); err != nil {
 				return err
 			}
 		}
 		return nil
 	})
+}
+
+func addHeldCandidate(ctx context.Context, scope rules.Cleanup, o Options, path, note string, tick func(int64), add func(Entry) error) error {
+	if err := securePath(path); err != nil {
+		return nil
+	}
+	e, err := captureInScope(ctx, scope.Root, path, scope.Category, tick)
+	if err != nil {
+		if ctx.Err() != nil {
+			return ctx.Err()
+		}
+		return nil
+	}
+	if e.Size == 0 {
+		return nil
+	}
+	e = withRule(e, o.policy)
+	e.Removable = false
+	e.Note = note
+	e = withHoldSnapshot(ctx, scope.Root, path, e, o.policy, tick)
+	if e.PolicyHold == "" && knownRunningHold(note) {
+		e.PolicyHold = note
+	}
+	return add(e)
 }
 
 func validateProfileCachePath(scope rules.Cleanup, path string) error {

@@ -122,6 +122,30 @@ func scanRuleScopes(ctx context.Context, o Options, r *Result, tick func(int64),
 			}
 			continue
 		}
+		if scope.SandboxCaches {
+			if err := scanSandboxCaches(ctx, scope, options, r, tick, add); err != nil {
+				return err
+			}
+			continue
+		}
+		if scope.GroupCaches {
+			if err := scanGroupContainerCaches(ctx, scope, options, r, tick, add); err != nil {
+				return err
+			}
+			continue
+		}
+		if scope.ContainerCache {
+			if err := scanContainerCache(ctx, scope, options, r, tick, add); err != nil {
+				return err
+			}
+			continue
+		}
+		if scope.DiagnosticReports {
+			if err := scanDiagnosticReports(ctx, scope, options, r, tick, add); err != nil {
+				return err
+			}
+			continue
+		}
 		if len(scope.Processes) > 0 {
 			if _, err := os.Lstat(scope.Root); errors.Is(err, os.ErrNotExist) {
 				continue
@@ -274,6 +298,11 @@ func (p *cleanupPolicy) validate(ctx context.Context, e Entry, snap treeSnapshot
 			return errors.New("浏览器缓存必须整项清理")
 		}
 		if err := validateBrowserCachePath(p.scope, e.Path); err != nil {
+			return err
+		}
+	}
+	if p.scope.ContainerCache || p.scope.SandboxCaches || p.scope.GroupCaches || p.scope.DiagnosticReports {
+		if err := validateAlignedCachePath(p.scope, e.Path); err != nil {
 			return err
 		}
 	}

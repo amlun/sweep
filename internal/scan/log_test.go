@@ -31,17 +31,25 @@ func TestOpenLogsAndRunningBrewAreKept(t *testing.T) {
 		return filepath.Base(path) == "App", true, nil
 	}
 	r = Run(context.Background(), Options{Mode: Smart, Home: home, OpenFile: open, Process: idle}, nil)
-	for _, e := range r.Entries {
-		if e.Name == "App" {
-			t.Fatal("open log directory was offered")
+	var openLog *Entry
+	for i := range r.Entries {
+		if r.Entries[i].Name == "App" {
+			openLog = &r.Entries[i]
 		}
+	}
+	if openLog == nil || openLog.Removable || openLog.PolicyKept() {
+		t.Fatalf("open log was not listed as blocked: %+v", r.Entries)
 	}
 	unknown := func(context.Context, string) (bool, bool, error) { return false, false, nil }
 	r = Run(context.Background(), Options{Mode: Smart, Home: home, OpenFile: unknown, Process: idle}, nil)
-	for _, e := range r.Entries {
-		if e.RuleID == "macos.user-logs" {
-			t.Fatal("unknown open state still offered a log")
+	var unknownLog *Entry
+	for i := range r.Entries {
+		if r.Entries[i].RuleID == "macos.user-logs" {
+			unknownLog = &r.Entries[i]
 		}
+	}
+	if unknownLog == nil || unknownLog.Removable || unknownLog.PolicyKept() {
+		t.Fatalf("unknown open state still offered a log: %+v", r.Entries)
 	}
 	running := func(context.Context, []string) (bool, bool, error) { return true, true, nil }
 	r = Run(context.Background(), Options{Mode: Deep, Home: home, OpenFile: closed, Process: running}, nil)

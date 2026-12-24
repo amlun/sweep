@@ -23,7 +23,6 @@ func TestChromeSafariFeishuWeChatCachesStayOnConfirmedLeaves(t *testing.T) {
 		"Library/Containers/com.apple.Safari/Data/Library/Caches/WebKit/HSTS/data",
 		"Library/Containers/com.apple.Safari/Data/Library/Caches/com.apple.Safari/TabSnapshots/Metadata.db",
 		"Library/Containers/com.apple.Safari/Data/Library/Caches/com.apple.Safari/Cache.db",
-		"Library/Containers/com.apple.Safari/Data/Library/Caches/com.apple.Safari/fsCachedData/blob",
 		"Library/Containers/com.apple.Safari/Data/Library/Safari/History.db",
 		"Library/Containers/com.apple.Safari/Data/Library/WebKit/WebsiteData/LocalStorage/data",
 		"Library/Safari/History.db",
@@ -43,24 +42,25 @@ func TestChromeSafariFeishuWeChatCachesStayOnConfirmedLeaves(t *testing.T) {
 	}
 	want := map[string]string{}
 	for rel, ruleID := range map[string]string{
-		"Library/Caches/Google/Chrome/Default/Cache":                                           "browser.chrome-cache",
-		"Library/Caches/Google/Chrome/Default/Code Cache":                                      "browser.chrome-cache",
-		"Library/Application Support/Google/Chrome/Default/GPUCache":                           "browser.chrome-support",
-		"Library/Application Support/Google/Chrome/GPUPersistentCache":                         "browser.chrome-support",
-		"Library/Application Support/Google/Chrome/extensions_crx_cache":                       "browser.chrome-support",
-		"Library/Application Support/Google/Chrome/component_crx_cache":                        "browser.chrome-support",
-		"Library/Caches/com.apple.Safari/WebKit/NetworkCache":                                  "browser.safari-cache",
-		"Library/Caches/com.apple.Safari/WebKitCache":                                          "browser.safari-webkit-cache",
-		"Library/Containers/com.apple.Safari/Data/Library/Caches/WebKit/NetworkCache":          "browser.safari-sandbox-cache",
-		"Library/Containers/com.apple.Safari/Data/Library/Caches/com.apple.Safari/WebKitCache": "browser.safari-sandbox-webkit-cache",
-		"Library/Application Support/LarkShell/Cache":                                          "app.feishu.cache",
-		"Library/Application Support/LarkShell/Code Cache":                                     "app.feishu.code-cache",
-		"Library/Application Support/LarkShell/GPUCache":                                       "app.feishu.gpu-cache",
-		"Library/Application Support/LarkInternational/Cache":                                  "app.lark.cache",
-		"Library/Caches/LarkShell":                                                             "app.feishu.user-cache",
-		"Library/Caches/LarkInternational":                                                     "app.lark.user-cache",
-		"Library/Caches/com.tencent.xinWeChat":                                                 "app.wechat.user-cache",
-		"Library/Containers/com.tencent.xinWeChat/Data/Library/Caches/WebKit/NetworkCache":     "app.wechat.network-cache",
+		"Library/Caches/Google/Chrome/Default/Cache":                                            "browser.chrome-cache",
+		"Library/Caches/Google/Chrome/Default/Code Cache":                                       "browser.chrome-cache",
+		"Library/Application Support/Google/Chrome/Default/GPUCache":                            "browser.chrome-support",
+		"Library/Application Support/Google/Chrome/GPUPersistentCache":                          "browser.chrome-support",
+		"Library/Application Support/Google/Chrome/extensions_crx_cache":                        "browser.chrome-support",
+		"Library/Application Support/Google/Chrome/component_crx_cache":                         "browser.chrome-support",
+		"Library/Caches/com.apple.Safari/WebKit/NetworkCache":                                   "browser.safari-cache",
+		"Library/Caches/com.apple.Safari/WebKitCache":                                           "browser.safari-webkit-cache",
+		"Library/Containers/com.apple.Safari/Data/Library/Caches/WebKit/NetworkCache":           "browser.safari-sandbox-cache",
+		"Library/Containers/com.apple.Safari/Data/Library/Caches/com.apple.Safari/WebKitCache":  "browser.safari-sandbox-webkit-cache",
+		"Library/Containers/com.apple.Safari/Data/Library/Caches/com.apple.Safari/fsCachedData": "browser.safari-sandbox-fs-cache",
+		"Library/Application Support/LarkShell/Cache":                                           "app.feishu.cache",
+		"Library/Application Support/LarkShell/Code Cache":                                      "app.feishu.code-cache",
+		"Library/Application Support/LarkShell/GPUCache":                                        "app.feishu.gpu-cache",
+		"Library/Application Support/LarkInternational/Cache":                                   "app.lark.cache",
+		"Library/Caches/LarkShell":                                                              "app.feishu.user-cache",
+		"Library/Caches/LarkInternational":                                                      "app.lark.user-cache",
+		"Library/Caches/com.tencent.xinWeChat":                                                  "app.wechat.user-cache",
+		"Library/Containers/com.tencent.xinWeChat/Data/Library/Caches/WebKit/NetworkCache":      "app.wechat.network-cache",
 	} {
 		path := filepath.Join(home, rel)
 		want[path] = ruleID
@@ -186,11 +186,9 @@ func TestWeChatContainerRootAndChatDataStayOutOfCleanup(t *testing.T) {
 	ageTree(t, home)
 	result := Run(context.Background(), Options{Mode: Deep, Home: home, Process: idleOwners, OpenFile: closedBrowserFiles, RunningBundles: closedBrowserBundles}, nil)
 	for _, e := range result.Entries {
-		if e.Path == root || within(e.Path, filepath.Join(root, "Data/Documents")) {
+		chat := filepath.Join(root, "Data/Documents/xwechat_files")
+		if e.Path == root || e.Path == chat || within(e.Path, chat) || within(chat, e.Path) {
 			t.Fatalf("WeChat container or chat data listed: %+v", e)
-		}
-		if e.Removable && e.Path != filepath.Join(root, "Data/Library/Caches/WebKit/NetworkCache") {
-			t.Fatalf("unexpected WeChat candidate: %+v", e)
 		}
 	}
 	if _, err := os.Lstat(filepath.Join(root, "Data/Documents/xwechat_files/account/db_storage/msg.db")); err != nil {

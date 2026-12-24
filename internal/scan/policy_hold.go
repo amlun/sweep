@@ -126,6 +126,13 @@ func HoldForPolicy(e Entry, reason string) Entry {
 
 const retentionHoldText = "仍在保留期限内，已保留"
 
+func holdRecent(e Entry) Entry {
+	e.Removable = false
+	e.Note = retentionHoldText
+	e.PolicyHold = retentionHoldText
+	return e
+}
+
 // withHoldSnapshot captures a removal snapshot for a known-running hold.
 // Unknown state, links, and protected descendants stay blocked.
 func withHoldSnapshot(ctx context.Context, root, path string, e Entry, p *cleanupPolicy, tick func(int64)) Entry {

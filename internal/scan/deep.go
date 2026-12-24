@@ -167,7 +167,8 @@ func deepTree(ctx context.Context, root, path, category string, depth int, rootI
 			return snap, nil, errors.New("file changed while scanning")
 		}
 	}
-	if snap.size > 0 && !IsProtected(path, o.ProtectedPaths) && !snap.newest.After(o.Now.AddDate(0, 0, -o.CacheDays)) {
+	recent := snap.newest.After(o.Now.AddDate(0, 0, -o.CacheDays))
+	if snap.size > 0 && !IsProtected(path, o.ProtectedPaths) && (!recent || len(entries) == 0) {
 		if o.policy != nil && browserCacheMetadataFragment(o.policy.scope, path) {
 			return snap, entries, nil
 		}
@@ -180,16 +181,23 @@ func deepTree(ctx context.Context, root, path, category string, depth int, rootI
 				return snap, entries, nil
 			}
 		}
+		entry := withRule(Entry{Path: path, Root: root, Name: fi.Name(), Category: category, Note: "已超过保留期限", Size: snap.size, Modified: fi.ModTime(), Directory: fi.IsDir(), Removable: true, info: fi, fingerprint: snap.fingerprint}, o.policy)
 		if o.policy != nil && o.policy.idle {
 			busy, err := fileBusy(ctx, o.policy, o.openFiles, path)
 			if err != nil {
 				return snap, nil, err
 			}
 			if busy {
+				entry.Removable = false
+				entry.Note = "文件仍在使用或无法确认，已保留"
+				entries = []Entry{entry}
 				return snap, entries, nil
 			}
 		}
-		entries = []Entry{withRule(Entry{Path: path, Root: root, Name: fi.Name(), Category: category, Note: "已超过保留期限", Size: snap.size, Modified: fi.ModTime(), Directory: fi.IsDir(), Removable: true, info: fi, fingerprint: snap.fingerprint}, o.policy)}
+		if recent {
+			entry = holdRecent(entry)
+		}
+		entries = []Entry{entry}
 	}
 	return snap, entries, nil
 }

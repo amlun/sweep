@@ -340,8 +340,15 @@ func TestCommonAppProfileLeaves(t *testing.T) {
 	}
 	opts := Options{Mode: Deep, Home: home, Process: idleOwners, OpenFile: closedBrowserFiles, ProtectedPaths: []string{filepath.Join(support, "Notion/Partitions/protected/Cache/index")}}
 	result := Run(context.Background(), opts, nil)
+	fresh := filepath.Join(support, "Notion/Partitions/fresh/Cache")
 	for _, e := range result.Entries {
-		if !want[e.Path] || !e.Removable || !e.Directory || !e.policy.idle {
+		if e.Path == fresh {
+			if e.Removable || !e.PolicyKept() {
+				t.Fatalf("fresh profile cache was not held: %+v", e)
+			}
+			continue
+		}
+		if !want[e.Path] || !e.Directory || !e.policy.idle || !e.Removable && !e.PolicyKept() {
 			t.Fatalf("unexpected candidate: %+v", e)
 		}
 		if validateProfileCachePath(e.policy.scope, filepath.Join(e.Path, "index")) == nil {
@@ -352,8 +359,14 @@ func TestCommonAppProfileLeaves(t *testing.T) {
 	if len(want) != 0 {
 		t.Fatalf("missing caches: %v", want)
 	}
-	report := Recycle(context.Background(), result.Entries, func(string) error { return nil })
-	if report.Moved != len(result.Entries) {
+	var selected []Entry
+	for _, e := range result.Entries {
+		if e.Removable {
+			selected = append(selected, e)
+		}
+	}
+	report := Recycle(context.Background(), selected, func(string) error { return nil })
+	if report.Moved != len(selected) {
 		t.Fatalf("revalidation failed: %+v", report)
 	}
 }
@@ -381,8 +394,12 @@ func testCommonAppProfileHolds(t *testing.T, app string) {
 		if state == "changed" {
 			writeFile(t, filepath.Join(path, "new"), "new")
 		}
-		if got := Run(ctx, opts, nil); len(got.Entries) != 0 {
+		got := Run(ctx, opts, nil)
+		if len(got.Entries) != 1 || got.Entries[0].Removable {
 			t.Fatalf("%s offered: %+v", state, got)
+		}
+		if (state == "running" || state == "changed") != got.Entries[0].PolicyKept() {
+			t.Fatalf("%s hold mismatch: %+v", state, got)
 		}
 		report := Recycle(ctx, result.Entries, func(string) error { t.Fatalf("recycled while %s", state); return nil })
 		if len(report.Failed) != 1 {

@@ -3,12 +3,19 @@ package scan
 import (
 	"context"
 	"errors"
+	"io"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"time"
 
 	"github.com/amlun/sweep/internal/rules"
+)
+
+var (
+	serviceWorkerHost  = regexp.MustCompile(`https?://[A-Za-z0-9.-]+`)
+	protectedSWDomains = []string{"capcut.com", "photopea.com", "pixlr.com", "docs.google.com", "sheets.google.com", "slides.google.com", "drive.google.com", "mail.google.com", "github.com", "gitlab.com", "codepen.io", "codesandbox.io", "replit.com", "stackblitz.com", "notion.so", "figma.com", "linear.app", "excalidraw.com"}
 )
 
 // Browser caches are indivisible leaves: index and shared blocks travel with
@@ -52,6 +59,11 @@ func scanBrowserProfiles(ctx context.Context, scope rules.Cleanup, o Options, r 
 		if err := policy.validate(ctx, e, treeSnapshot{}, checks); err != nil {
 			e.Removable = false
 			e.Note = err.Error()
+			if reason, ok := holdReason(err); ok {
+				e.PolicyHold = reason
+			} else if knownRunningHold(err.Error()) {
+				e.PolicyHold = err.Error()
+			}
 		}
 		return add(e)
 	}
@@ -60,6 +72,9 @@ func scanBrowserProfiles(ctx context.Context, scope rules.Cleanup, o Options, r 
 			r.warnError(err)
 		}
 		return nil
+	}
+	if strings.HasSuffix(scope.Root, "/Caches/com.apple.Safari") {
+		return scanSafariCacheChildren(ctx, scope, o, r, tick, add)
 	}
 	profiles, shared := rules.BrowserLeaves(scope.Root)
 	if len(profiles) == 0 {
@@ -75,7 +90,14 @@ func scanBrowserProfiles(ctx context.Context, scope rules.Cleanup, o Options, r 
 			return nil
 		}
 		for _, leaf := range profiles {
-			if err := scan(filepath.Join(scope.Root, profile.Name(), leaf)); err != nil {
+			path := filepath.Join(scope.Root, profile.Name(), leaf)
+			if leaf == "Service Worker/CacheStorage" {
+				if err := scanServiceWorkerCache(ctx, path, scope, o, r, tick, add); err != nil {
+					return err
+				}
+				continue
+			}
+			if err := scan(path); err != nil {
 				return err
 			}
 		}
@@ -88,6 +110,107 @@ func scanBrowserProfiles(ctx context.Context, scope rules.Cleanup, o Options, r 
 		r.warnError(err)
 	}
 	return nil
+}
+
+func scanSafariCacheChildren(ctx context.Context, scope rules.Cleanup, o Options, r *Result, tick func(int64), add func(Entry) error) error {
+	return eachDir(ctx, scope.Root, func(de os.DirEntry) error {
+		name := de.Name()
+		switch strings.ToLower(name) {
+		case "webkitcache", "webkit", "tabsnapshots", "cache.db", "cache.db-shm", "cache.db-wal":
+			return nil
+		}
+		path := filepath.Join(scope.Root, name)
+		policy := *o.policy
+		policy.scope.Root = scope.Root
+		policy.exact = path
+		policy.cutoff = time.Time{}
+		if err := securePath(path); err != nil {
+			return nil
+		}
+		e, err := capture(ctx, scope.Root, path, scope.Category, tick)
+		if err != nil || e.Size == 0 || IsProtected(path, o.ProtectedPaths) {
+			return nil
+		}
+		e = withRule(e, &policy)
+		return add(e)
+	})
+}
+
+func scanServiceWorkerCache(ctx context.Context, cachePath string, scope rules.Cleanup, o Options, r *Result, tick func(int64), add func(Entry) error) error {
+	if err := securePath(cachePath); err != nil {
+		return nil
+	}
+	return eachDir(ctx, cachePath, func(origin os.DirEntry) error {
+		if !origin.IsDir() || !oneDirectoryName(origin.Name()) {
+			return nil
+		}
+		originPath := filepath.Join(cachePath, origin.Name())
+		if serviceWorkerOriginKept(originPath) {
+			return nil
+		}
+		return eachDir(ctx, originPath, func(cache os.DirEntry) error {
+			if !cache.IsDir() || !oneDirectoryName(cache.Name()) || cache.Name() == "index.txt" {
+				return nil
+			}
+			path := filepath.Join(originPath, cache.Name())
+			if scope.BrowserCache {
+				policy := *o.policy
+				policy.scope.Root = filepath.Dir(path)
+				policy.scope.BrowserProfiles = false
+				policy.exact = path
+				policy.cutoff = time.Time{}
+				if err := securePath(path); err != nil {
+					return nil
+				}
+				e, err := capture(ctx, policy.scope.Root, path, scope.Category, tick)
+				if err != nil || e.Size == 0 || IsProtected(path, o.ProtectedPaths) {
+					return nil
+				}
+				e = withRule(e, &policy)
+				checks := newRecycleChecks()
+				checks.openFiles = o.openFiles
+				if err := policy.validate(ctx, e, treeSnapshot{}, checks); err != nil {
+					e.Removable = false
+					e.Note = err.Error()
+					if reason, ok := holdReason(err); ok {
+						e.PolicyHold = reason
+					}
+				}
+				return add(e)
+			}
+			return offerCleanupPath(ctx, scope, o, r, tick, add, scope.Root, path)
+		})
+	})
+}
+
+func serviceWorkerOriginKept(originPath string) bool {
+	index := filepath.Join(originPath, "index.txt")
+	info, err := os.Lstat(index)
+	if err != nil || info.Mode()&os.ModeSymlink != 0 || !info.Mode().IsRegular() {
+		return true
+	}
+	f, err := os.Open(index)
+	if err != nil {
+		return true
+	}
+	defer f.Close()
+	data, err := io.ReadAll(io.LimitReader(f, 1<<20))
+	if err != nil {
+		return true
+	}
+	hosts := serviceWorkerHost.FindAll(data, 32)
+	if len(hosts) == 0 {
+		return true
+	}
+	for _, host := range hosts {
+		name := strings.ToLower(strings.TrimPrefix(strings.TrimPrefix(string(host), "https://"), "http://"))
+		for _, domain := range protectedSWDomains {
+			if strings.Contains(name, domain) {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 func validateBrowserCachePath(scope rules.Cleanup, path string) error {
@@ -103,6 +226,9 @@ func validateBrowserCachePath(scope rules.Cleanup, path string) error {
 	}
 	parts := strings.Split(rel, string(filepath.Separator))
 	if len(parts) >= 2 && oneDirectoryName(parts[0]) && (parts[1] == "Cache" || parts[1] == "Code Cache") {
+		return nil
+	}
+	if len(parts) >= 5 && oneDirectoryName(parts[0]) && parts[1] == "Service Worker" && parts[2] == "CacheStorage" && oneDirectoryName(parts[3]) && oneDirectoryName(parts[4]) {
 		return nil
 	}
 	return errors.New("浏览器缓存路径已变化，已保留")
