@@ -25,6 +25,15 @@ func isCoveredByProtection(path string, protected []string) bool {
 	return false
 }
 
+func ownsNarrowerRoot(path string, owned []string) bool {
+	for _, root := range owned {
+		if pathBelow(path, root) {
+			return true
+		}
+	}
+	return false
+}
+
 // containsProtectedDescendant reports whether a protected path is strictly below path.
 func containsProtectedDescendant(path string, protected []string) bool {
 	for _, p := range protected {
@@ -167,7 +176,8 @@ func deepTree(ctx context.Context, root, path, category string, depth int, rootI
 			return snap, nil, errors.New("file changed while scanning")
 		}
 	}
-	if snap.size > 0 && !IsProtected(path, o.ProtectedPaths) && !snap.newest.After(o.Now.AddDate(0, 0, -o.CacheDays)) {
+	recent := snap.newest.After(o.Now.AddDate(0, 0, -o.CacheDays))
+	if snap.size > 0 && !IsProtected(path, o.ProtectedPaths) && (!recent || len(entries) == 0) {
 		if o.policy != nil && browserCacheMetadataFragment(o.policy.scope, path) {
 			return snap, entries, nil
 		}
@@ -180,16 +190,11 @@ func deepTree(ctx context.Context, root, path, category string, depth int, rootI
 				return snap, entries, nil
 			}
 		}
-		if o.policy != nil && o.policy.idle {
-			busy, err := fileBusy(ctx, o.policy, o.openFiles, path)
-			if err != nil {
-				return snap, nil, err
-			}
-			if busy {
-				return snap, entries, nil
-			}
+		entry := withRule(Entry{Path: path, Root: root, Name: fi.Name(), Category: category, Note: "已超过保留期限", Size: snap.size, Modified: fi.ModTime(), Directory: fi.IsDir(), Removable: true, info: fi, fingerprint: snap.fingerprint}, o.policy)
+		if recent {
+			entry = holdRecent(entry)
 		}
-		entries = []Entry{withRule(Entry{Path: path, Root: root, Name: fi.Name(), Category: category, Note: "已超过保留期限", Size: snap.size, Modified: fi.ModTime(), Directory: fi.IsDir(), Removable: true, info: fi, fingerprint: snap.fingerprint}, o.policy)}
+		entries = []Entry{checkOccupancy(ctx, entry, o.openFiles)}
 	}
 	return snap, entries, nil
 }

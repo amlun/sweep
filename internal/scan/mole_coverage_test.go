@@ -149,7 +149,7 @@ func TestMoleAlignedCachesAreFoundWithoutScanningEditorState(t *testing.T) {
 	for _, leaf := range []struct{ id, path string }{{"cache", "Cache/Cache_Data/index"}, {"code-cache", "Code Cache/js/index"}} {
 		fixtures["Library/Application Support/obsidian/"+leaf.path] = "app.obsidian." + leaf.id
 	}
-	for _, leaf := range []string{"Cookies", "Local Storage/db", "IndexedDB/db", "Service Worker/CacheStorage/data", "vault/note.md", "GPUCache/data"} {
+	for _, leaf := range []string{"Cookies", "Local Storage/db", "IndexedDB/db", "Service Worker/ScriptCache/data", "vault/note.md", "GPUCache/data"} {
 		fixtures["Library/Application Support/obsidian/"+leaf] = "durable"
 	}
 	fixtures["Library/Application Support/Microsoft/Teams/Application Cache/data"] = "app.teams.application-cache"
@@ -172,6 +172,10 @@ func TestMoleAlignedCachesAreFoundWithoutScanningEditorState(t *testing.T) {
 	for rel := range fixtures {
 		writeFile(t, filepath.Join(home, rel), "fixture")
 	}
+	obsidianSW := filepath.Join(home, "Library/Application Support/obsidian/Service Worker/CacheStorage/abcd1234")
+	writeFile(t, filepath.Join(obsidianSW, "index.txt"), "https://example.com/\n")
+	writeFile(t, filepath.Join(obsidianSW, "cache-uuid/index"), "cache")
+	fixtures["Library/Application Support/obsidian/Service Worker/CacheStorage/abcd1234/cache-uuid/index"] = "app.obsidian.cache-storage"
 	outside := testDir(t)
 	writeFile(t, filepath.Join(outside, "index"), "outside cache")
 	if err := os.MkdirAll(filepath.Join(home, "Library/Application Support/Code/WebStorage"), 0700); err != nil {
@@ -188,7 +192,7 @@ func TestMoleAlignedCachesAreFoundWithoutScanningEditorState(t *testing.T) {
 	}
 	ageTree(t, home)
 	closedFiles := func(context.Context, string) (bool, bool, error) { return false, true, nil }
-	r := Run(context.Background(), Options{Mode: Deep, Home: home, Process: idleOwners, OpenFile: closedFiles}, nil)
+	r := Run(context.Background(), Options{Mode: Deep, Home: home, Process: idleOwners, OpenFile: closedFiles, RunningBundles: closedBrowserBundles}, nil)
 	found := make(map[string]bool)
 	for _, entry := range r.Entries {
 		if entry.Removable {
@@ -340,8 +344,15 @@ func TestCommonAppProfileLeaves(t *testing.T) {
 	}
 	opts := Options{Mode: Deep, Home: home, Process: idleOwners, OpenFile: closedBrowserFiles, ProtectedPaths: []string{filepath.Join(support, "Notion/Partitions/protected/Cache/index")}}
 	result := Run(context.Background(), opts, nil)
+	fresh := filepath.Join(support, "Notion/Partitions/fresh/Cache")
 	for _, e := range result.Entries {
-		if !want[e.Path] || !e.Removable || !e.Directory || !e.policy.idle {
+		if e.Path == fresh {
+			if e.Removable || !e.PolicyKept() {
+				t.Fatalf("fresh profile cache was not held: %+v", e)
+			}
+			continue
+		}
+		if !want[e.Path] || !e.Directory || !e.policy.idle || !e.Removable && !e.PolicyKept() {
 			t.Fatalf("unexpected candidate: %+v", e)
 		}
 		if validateProfileCachePath(e.policy.scope, filepath.Join(e.Path, "index")) == nil {
@@ -352,8 +363,14 @@ func TestCommonAppProfileLeaves(t *testing.T) {
 	if len(want) != 0 {
 		t.Fatalf("missing caches: %v", want)
 	}
-	report := Recycle(context.Background(), result.Entries, func(string) error { return nil })
-	if report.Moved != len(result.Entries) {
+	var selected []Entry
+	for _, e := range result.Entries {
+		if e.Removable {
+			selected = append(selected, e)
+		}
+	}
+	report := Recycle(context.Background(), selected, func(string) error { return nil })
+	if report.Moved != len(selected) {
 		t.Fatalf("revalidation failed: %+v", report)
 	}
 }
@@ -381,8 +398,12 @@ func testCommonAppProfileHolds(t *testing.T, app string) {
 		if state == "changed" {
 			writeFile(t, filepath.Join(path, "new"), "new")
 		}
-		if got := Run(ctx, opts, nil); len(got.Entries) != 0 {
+		got := Run(ctx, opts, nil)
+		if len(got.Entries) != 1 || got.Entries[0].Removable {
 			t.Fatalf("%s offered: %+v", state, got)
+		}
+		if (state == "running" || state == "unknown" || state == "changed") != got.Entries[0].PolicyKept() {
+			t.Fatalf("%s hold mismatch: %+v", state, got)
 		}
 		report := Recycle(ctx, result.Entries, func(string) error { t.Fatalf("recycled while %s", state); return nil })
 		if len(report.Failed) != 1 {

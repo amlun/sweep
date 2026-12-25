@@ -40,12 +40,11 @@ func scanProfileCaches(ctx context.Context, scope rules.Cleanup, o Options, r *R
 		r.warn("应用缓存目录结构不符合预期")
 		return nil
 	}
-	if held, _, err := processHold(ctx, o, scope.Processes); err != nil {
+	held, _, err := processHold(ctx, o, scope.Processes)
+	if err != nil {
 		return err
-	} else if held {
-		return nil
 	}
-	return eachDir(ctx, scope.Root, func(profile os.DirEntry) error {
+	return continueScan(ctx, r, eachDir(ctx, scope.Root, func(profile os.DirEntry) error {
 		if err := ctx.Err(); err != nil {
 			return err
 		}
@@ -94,12 +93,18 @@ func scanProfileCaches(ctx context.Context, scope rules.Cleanup, o Options, r *R
 			if !info.IsDir() {
 				continue
 			}
+			if held {
+				if err := offerCleanupPath(ctx, scope, o, r, tick, add, path); err != nil {
+					return err
+				}
+				continue
+			}
 			if err := deepCandidate(ctx, scope.Root, path, scope.Category, depth, o, r, tick, add); err != nil {
 				return err
 			}
 		}
 		return nil
-	})
+	}))
 }
 
 func validateProfileCachePath(scope rules.Cleanup, path string) error {

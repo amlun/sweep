@@ -132,7 +132,14 @@ func scanResiduals(ctx context.Context, o Options, set *rules.Set, r *Result, ad
 			return owned, nil
 		}
 		if err != nil {
-			return owned, err
+			if ctx.Err() != nil || errors.Is(err, errLimit) {
+				return owned, err
+			}
+			// An unreadable residual root must not skip later cleanup rules.
+			// Protect the unfinished range so generic rules cannot bypass it.
+			r.warnError(err)
+			owned = append(owned, root)
+			continue
 		}
 	}
 	return owned, nil

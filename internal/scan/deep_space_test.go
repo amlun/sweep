@@ -65,17 +65,32 @@ func TestDeepRulesPreserveDataAndSelectOldChildren(t *testing.T) {
 		ageTree(t, filepath.Join(home, item))
 	}
 	r := Run(context.Background(), Options{Mode: Deep, Home: home, Process: idleOwners, OpenFile: closedBrowserFiles}, nil)
-	if len(r.Entries) != 3 || r.Skipped != 0 || r.Visited != 5 {
+	if r.Skipped != 0 {
 		t.Fatalf("wrong deep candidates: %+v", r)
 	}
+	var removable int
 	for _, e := range r.Entries {
-		if err := Revalidate(context.Background(), e); err != nil {
-			t.Fatal(err)
+		if e.Removable {
+			removable++
+			if err := Revalidate(context.Background(), e); err != nil {
+				t.Fatal(err)
+			}
+		} else if !e.PolicyKept() {
+			t.Fatalf("unexpected retained candidate: %+v", e)
 		}
+	}
+	if removable != 3 {
+		t.Fatalf("wrong deep candidates: %+v", r)
 	}
 	protected := filepath.Join(home, "Library/Caches/Editor/old/data")
 	r = Run(context.Background(), Options{Mode: Deep, Home: home, ProtectedPaths: []string{protected}, Process: idleOwners, OpenFile: closedBrowserFiles}, nil)
-	if len(r.Entries) != 2 {
+	var kept int
+	for _, e := range r.Entries {
+		if e.Removable {
+			kept++
+		}
+	}
+	if kept != 2 {
 		t.Fatalf("protected descendant was not retained: %+v", r)
 	}
 	for _, e := range r.Entries {
@@ -145,10 +160,22 @@ func TestDeepScanFindsOldNestedCacheBesideRecentData(t *testing.T) {
 	}
 
 	r := Run(context.Background(), Options{Mode: Deep, Home: home, Rules: set, Process: idleOwners}, nil)
-	if r.Skipped != 0 || len(r.Entries) != 1 || r.Entries[0].Path != old {
+	var oldEntry, recentEntry *Entry
+	for i := range r.Entries {
+		switch r.Entries[i].Path {
+		case old:
+			oldEntry = &r.Entries[i]
+		case recent:
+			recentEntry = &r.Entries[i]
+		}
+	}
+	if r.Skipped != 0 || oldEntry == nil || !oldEntry.Removable {
 		t.Fatalf("a recent sibling hid an old nested cache: %+v", r)
 	}
-	if err := Revalidate(context.Background(), r.Entries[0]); err != nil {
+	if recentEntry == nil || recentEntry.Removable || !recentEntry.PolicyKept() {
+		t.Fatalf("recent nested cache was not listed for confirmation: %+v", r)
+	}
+	if err := Revalidate(context.Background(), *oldEntry); err != nil {
 		t.Fatalf("nested cache lost its removal checks: %v", err)
 	}
 }
@@ -193,11 +220,12 @@ func TestRunningApplicationCacheIsKept(t *testing.T) {
 	}
 	unknown := func(context.Context) (map[string]struct{}, bool, error) { return nil, false, nil }
 	r = Run(context.Background(), Options{Mode: Smart, Home: home, RunningBundles: unknown}, nil)
-	for _, e := range r.Entries {
-		if e.Name == "com.example.editor" && !e.Removable {
-			t.Fatal("an unreadable process list hid an ordinary application cache")
-		}
+	cache := scanEntryAt(t, r, filepath.Join(home, "Library/Caches/com.example.editor"))
+	if !cache.PolicyKept() {
+		t.Fatalf("unknown application state was not confirmable: %+v", cache)
 	}
+	cache.Override = true
+	requireTrashOnce(t, cache)
 }
 
 func TestSmartModeAlsoHoldsDerivedDataWhileXcodeRuns(t *testing.T) {
@@ -229,10 +257,16 @@ func TestRecycleRechecksOwnerProcessAfterReview(t *testing.T) {
 		return true, true, nil
 	}
 	r := Run(context.Background(), Options{Mode: Deep, Home: home, Process: probe}, nil)
-	if len(r.Entries) != 2 || !r.Entries[0].Removable || !r.Entries[1].Removable {
+	var idle []Entry
+	for _, e := range r.Entries {
+		if e.Removable {
+			idle = append(idle, e)
+		}
+	}
+	if len(idle) != 2 {
 		t.Fatalf("idle owner still blocked cleanup: %+v", r.Entries)
 	}
-	report := Recycle(context.Background(), r.Entries, func(string) error {
+	report := Recycle(context.Background(), idle, func(string) error {
 		t.Fatal("cache removed after its owner started")
 		return nil
 	})

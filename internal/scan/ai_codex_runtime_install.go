@@ -32,7 +32,6 @@ const (
 	codexRuntimeInstallImpact   = "安装残留"
 	codexRuntimeInstallEvidence = "Codex 桌面版运行环境安装残留"
 	codexRuntimeInstallChanged  = "临时安装目录在准备期间变化，已保留"
-	codexRuntimeInstallBusy     = "临时安装目录正在使用或占用状态未知，已保留"
 	codexRuntimeInstallMismatch = "临时安装目录归属已变化，重新扫描"
 )
 
@@ -183,9 +182,9 @@ func (p *codexRuntimeInstallPolicy) classify(ctx context.Context, info os.FileIn
 			return err
 		}
 	}
-	busy, err := fileBusy(ctx, &cleanupPolicy{openFile: p.openFile}, files, p.path)
-	if err != nil || busy {
-		return errors.New(codexRuntimeInstallBusy)
+	reasons, err := appendAIOccupancy(ctx, p.openFile, files, p.path, fileInUseText, reasons)
+	if err != nil {
+		return err
 	}
 	if len(reasons) == 0 {
 		return nil

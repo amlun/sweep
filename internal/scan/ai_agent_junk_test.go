@@ -144,7 +144,7 @@ func TestAgentJunkPolicyCanBeConfirmedAndSafetyCannot(t *testing.T) {
 				t.Fatalf("missing file-history candidate: %+v", entry)
 			}
 			switch scenario {
-			case "recent", "running":
+			case "recent", "running", "unknown":
 				if entry.Removable || !entry.PolicyKept() {
 					t.Fatalf("policy hold was not selectable after confirmation: %+v", entry)
 				}

@@ -14,9 +14,9 @@ func TestBuiltinPreservesSensitiveCachesAndPersonalDefaults(t *testing.T) {
 	}
 	for _, mode := range []string{"smart", "deep", "uninstall"} {
 		items, err := set.Protected("/Users/demo", mode)
-		want := 4
+		want := 9
 		if mode != "uninstall" {
-			want = 7
+			want = 12
 		}
 		if err != nil || len(items) != want {
 			t.Fatalf("missing sensitive cache protection in %s: %+v %v", mode, items, err)
@@ -99,7 +99,7 @@ func TestApplicationSupportCleanupAllowsOnlyKnownEditorCaches(t *testing.T) {
 		{"unknown-cache", func(r *rule) { r.Target.Path = "Code/CacheStorage" }, false},
 		{"missing-owner", func(r *rule) { r.Processes = nil }, false},
 		{"weakened-owner", func(r *rule) { r.Processes = []string{"Code"} }, false},
-		{"smart-mode", func(r *rule) { r.Modes = []string{"smart"} }, false},
+		{"smart-mode", func(r *rule) { r.Modes = []string{"smart"} }, true},
 		{"valid-log", func(r *rule) { r.Target.Path, r.Category, r.Idle, r.MinAgeDays = "Code/logs", "日志文件", true, 7 }, true},
 		{"log-without-open-check", func(r *rule) { r.Target.Path, r.Category, r.MinAgeDays = "Code/logs", "日志文件", 7 }, false},
 		{"recent-log", func(r *rule) { r.Target.Path, r.Category, r.Idle, r.MinAgeDays = "Code/logs", "日志文件", true, 1 }, false},
@@ -156,6 +156,30 @@ func TestBrowserRulesStayWithinKnownCaches(t *testing.T) {
 			r.Target.Path = "Containers/com.apple.Safari/Data/Library/Caches/WebKit/NetworkCache"
 			r.Processes = []string{"Safari"}
 		}, true},
+		{"safari-webkit-cache", func(r *rule) {
+			r.Target.Path = "Caches/com.apple.Safari/WebKitCache"
+			r.Processes = []string{"Safari"}
+		}, true},
+		{"safari-cache-parent", func(r *rule) {
+			r.Target.Path = "Caches/com.apple.Safari"
+			r.Processes = []string{"Safari"}
+		}, true},
+		{"wechat-container", func(r *rule) {
+			r.Target.Path = "Containers/com.tencent.xinWeChat"
+			r.Processes = []string{"WeChat", "Weixin", "WeChatAppEx"}
+		}, false},
+		{"wechat-network-cache", func(r *rule) {
+			r.Target.Path = "Containers/com.tencent.xinWeChat/Data/Library/Caches/WebKit/NetworkCache"
+			r.Processes = []string{"WeChat", "Weixin", "WeChatAppEx"}
+		}, true},
+		{"wechat-weakened-owner", func(r *rule) {
+			r.Target.Path = "Containers/com.tencent.xinWeChat/Data/Library/Caches/WebKit/NetworkCache"
+			r.Processes = []string{"WeChat"}
+		}, false},
+		{"wechat-mixed-container-caches", func(r *rule) {
+			r.Target.Path = "Containers/com.tencent.xinWeChat/Data/Library/Caches"
+			r.Processes = []string{"WeChat", "Weixin", "WeChatAppEx"}
+		}, false},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			r := base
@@ -183,7 +207,7 @@ func TestProfileCacheRulesAreLimitedToKnownEditorRoots(t *testing.T) {
 		{"wrong-root", func(r *rule) { r.Target.Path = "Code/User" }, false},
 		{"cursor-with-wrong-owner", func(r *rule) { r.Target.Path = "Cursor/WebStorage" }, false},
 		{"missing-owner", func(r *rule) { r.Processes = nil }, false},
-		{"smart-mode", func(r *rule) { r.Modes = []string{"smart"} }, false},
+		{"smart-mode", func(r *rule) { r.Modes = []string{"smart"} }, true},
 		{"idle-file-policy", func(r *rule) { r.Idle = true }, false},
 		{"preserve-kind", func(r *rule) { r.Kind, r.ProfileCache, r.Processes = "preserve", true, nil }, false},
 	} {
@@ -398,7 +422,7 @@ func TestRuleResolutionIsImmutableAndBounded(t *testing.T) {
 		t.Fatal(err)
 	}
 	items, err := set.Cleanup("/Users/demo", "deep", 30)
-	if err != nil || len(items) != 153 {
+	if err != nil || len(items) != 221 {
 		t.Fatalf("unexpected cleanup rules: %+v %v", items, err)
 	}
 	roots := map[string]bool{}
@@ -891,7 +915,7 @@ func TestDailyAppCacheCapabilitiesCannotBroadenOrWeakenGuards(t *testing.T) {
 			case "root":
 				r.Target.Path = strings.Split(path, "/")[0]
 			case "mode":
-				r.Modes = []string{"smart"}
+				r.Modes = []string{"uninstall"}
 			case "idle":
 				if !appSupportLogPath(path) {
 					continue
@@ -1166,7 +1190,7 @@ func TestCommonAppProfileCapabilities(t *testing.T) {
 			func(r *rule) { r.Target.Path = strings.Split(r.Target.Path, "/")[0] },
 			func(r *rule) { r.MinAgeDays = 0 },
 			func(r *rule) { r.ProfileCache = false },
-			func(r *rule) { r.Modes = []string{"smart"} },
+			func(r *rule) { r.Modes = []string{"uninstall"} },
 		} {
 			changed := r
 			edit(&changed)

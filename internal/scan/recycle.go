@@ -76,6 +76,7 @@ func Recycle(ctx context.Context, entries []Entry, trash func(string) error) Rec
 // recycleChecks shares owner/application answers only within one candidate and
 // its retained duplicate. The open-file list has a short independent expiry.
 type recycleChecks struct {
+	discovery bool
 	owners    map[string]error
 	bundles   *bundleLookup
 	openFiles *openFileLookup
@@ -139,38 +140,43 @@ func Capture(ctx context.Context, root, path, category string) (Entry, error) {
 }
 
 func capture(ctx context.Context, root, path, category string, tick func(int64)) (Entry, error) {
+	e, _, err := captureSnapshot(ctx, root, path, category, tick)
+	return e, err
+}
+
+func captureSnapshot(ctx context.Context, root, path, category string, tick func(int64)) (Entry, treeSnapshot, error) {
 	if !within(root, path) {
-		return Entry{}, errors.New("path is outside the approved root")
+		return Entry{}, treeSnapshot{}, errors.New("path is outside the approved root")
 	}
 	if err := securePath(path); err != nil {
-		return Entry{}, err
+		return Entry{}, treeSnapshot{}, err
 	}
 	fi, err := os.Lstat(path)
 	if err != nil {
-		return Entry{}, err
+		return Entry{}, treeSnapshot{}, err
 	}
 	rootInfo, err := os.Stat(root)
 	if err != nil {
-		return Entry{}, err
+		return Entry{}, treeSnapshot{}, err
 	}
 	if differentDevice(rootInfo, fi) {
-		return Entry{}, errors.New("mount point excluded")
+		return Entry{}, treeSnapshot{}, errors.New("mount point excluded")
 	}
 	snap, err := snapshot(ctx, path, tick, 0)
 	if err != nil {
-		return Entry{}, err
+		return Entry{}, treeSnapshot{}, err
 	}
 	if err := securePath(path); err != nil {
-		return Entry{}, err
+		return Entry{}, treeSnapshot{}, err
 	}
 	after, err := os.Lstat(path)
 	if err != nil {
-		return Entry{}, err
+		return Entry{}, treeSnapshot{}, err
 	}
 	if !unchanged(fi, after) {
-		return Entry{}, errors.New("file changed while preparing removal")
+		return Entry{}, treeSnapshot{}, errors.New("file changed while preparing removal")
 	}
-	return Entry{Path: path, Root: root, Name: fi.Name(), Category: category, Size: snap.size, Modified: fi.ModTime(), Removable: true, Directory: fi.IsDir(), info: fi, fingerprint: snap.fingerprint}, nil
+	return Entry{Path: path, Root: root, Name: fi.Name(), Category: category, Size: snap.size, Modified: fi.ModTime(), Removable: true, Directory: fi.IsDir(), info: fi, fingerprint: snap.fingerprint}, snap, nil
 }
 
 // Revalidate verifies a live snapshot without performing a mutation.

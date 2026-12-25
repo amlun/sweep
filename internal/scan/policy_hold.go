@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"os"
+	"slices"
 	"strings"
 
 	"github.com/amlun/sweep/internal/rules"
@@ -34,6 +35,13 @@ func holdReason(err error) (string, bool) {
 func knownRunningHold(note string) bool {
 	running := strings.Contains(note, "正在运行") || strings.Contains(note, "运行中")
 	return running && !strings.Contains(note, "无法确认")
+}
+
+func confirmableHold(note string) bool {
+	if knownRunningHold(note) {
+		return true
+	}
+	return strings.Contains(note, "无法确认") && (strings.Contains(note, "是否在运行") || strings.Contains(note, "应用运行状态") || strings.Contains(note, "文件占用"))
 }
 
 // overrideAllows reports whether reason was included in the warning the user accepted.
@@ -68,8 +76,8 @@ func acceptHold(e Entry, err error) bool {
 
 // holdScan keeps walking after an accepted policy hold so later safety checks still run.
 type holdScan struct {
-	entry  Entry
-	policy error
+	entry   Entry
+	reasons []string
 }
 
 func (h *holdScan) keep(err error) error {
@@ -84,14 +92,19 @@ func (h *holdScan) keep(err error) error {
 		if line == "" || overrideAllows(h.entry, line) {
 			continue
 		}
-		if h.policy == nil {
-			h.policy = PolicyHold(line)
+		if !slices.Contains(h.reasons, line) {
+			h.reasons = append(h.reasons, line)
 		}
 	}
 	return nil
 }
 
-func (h *holdScan) err() error { return h.policy }
+func (h *holdScan) err() error {
+	if len(h.reasons) == 0 {
+		return nil
+	}
+	return PolicyHold(strings.Join(h.reasons, "\n"))
+}
 
 // PolicyKept is a policy retention with a removal snapshot. It stays unselected
 // until the user confirms. Safety blocks leave PolicyHold empty.
@@ -126,10 +139,17 @@ func HoldForPolicy(e Entry, reason string) Entry {
 
 const retentionHoldText = "仍在保留期限内，已保留"
 
-// withHoldSnapshot captures a removal snapshot for a known-running hold.
-// Unknown state, links, and protected descendants stay blocked.
-func withHoldSnapshot(ctx context.Context, root, path string, e Entry, p *cleanupPolicy, tick func(int64)) Entry {
-	if p == nil || !knownRunningHold(e.Note) || e.info != nil || !within(root, path) {
+func holdRecent(e Entry) Entry {
+	e.Removable = false
+	e.Note = retentionHoldText
+	e.PolicyHold = retentionHoldText
+	return e
+}
+
+// withHoldSnapshot captures a removal snapshot for a confirmable hold.
+// Open files, links, and protected descendants stay blocked.
+func withHoldSnapshot(ctx context.Context, root, path string, e Entry, p *cleanupPolicy, files *openFileLookup, tick func(int64)) Entry {
+	if p == nil || !confirmableHold(e.Note) || e.info != nil || path != root && !within(root, path) {
 		return e
 	}
 	if IsProtected(path, p.protected) || containsProtectedDescendant(path, p.protected) {
@@ -166,5 +186,5 @@ func withHoldSnapshot(ctx context.Context, root, path string, e Entry, p *cleanu
 		e.Note += "\n" + retentionHoldText
 	}
 	e.PolicyHold = e.Note
-	return e
+	return checkOccupancy(ctx, e, files)
 }

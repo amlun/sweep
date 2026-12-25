@@ -392,7 +392,7 @@ func (p *aiSessionPolicy) owner(ctx context.Context) error {
 	case "Gemini CLI":
 		names = []string{"gemini"}
 	case "Codex":
-		return codexOwner(ctx, p.process, p.bundles)
+		return codexOwnerForAction(ctx, p.process, p.bundles, AIActionSession)
 	}
 	running, known, err := probe(ctx, names)
 	if err != nil || !known {

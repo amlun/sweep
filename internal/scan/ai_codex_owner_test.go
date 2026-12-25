@@ -4,6 +4,7 @@ import (
 	"context"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 )
@@ -55,11 +56,47 @@ func TestCodexDesktopHoldsAndRefresh(t *testing.T) {
 			if probes != 3 {
 				t.Fatalf("recycle bundle probes = %d", probes)
 			}
-			for _, e := range scan() {
-				if e.Removable || (e.PolicyHold == "") != (state == "unknown") {
+			wantReason := "运行中"
+			if state == "unknown" {
+				wantReason = "Codex 状态未知，已保留"
+			}
+			held := scan()
+			for _, e := range held {
+				if state == "unknown" && e.Path == session {
+					if e.Removable || e.PolicyHold != "" || e.Note != wantReason {
+						t.Fatalf("session must be held without override: %+v", e)
+					}
+					continue
+				}
+				if e.Removable || !strings.Contains(e.PolicyHold, wantReason) {
 					t.Fatalf("wrong hold: %+v", e)
 				}
 			}
+			Recycle(t.Context(), held, func(path string) error { t.Fatalf("moved without confirmation: %s", path); return nil })
 		})
+	}
+}
+
+func TestCodexSessionUnknownProcessBlocksConfirmedRecycle(t *testing.T) {
+	home := testDir(t)
+	sessionFixture(t, home, "Codex", "session-a")
+	o := sessionOptions(home)
+	known := true
+	o.Process = func(context.Context, []string) (bool, bool, error) {
+		return false, known, nil
+	}
+	o.RunningBundles = func(context.Context) (map[string]struct{}, bool, error) {
+		return map[string]struct{}{"com.openai.codex": {}}, true, nil
+	}
+	rows := sessionRows(Run(t.Context(), o, nil))
+	if len(rows) != 1 || !strings.Contains(rows[0].PolicyHold, "运行中") {
+		t.Fatalf("expected confirmable running session: %+v", rows)
+	}
+	rows[0].Override = true
+	known = false
+	Recycle(t.Context(), rows, func(path string) error { t.Fatalf("moved %s", path); return nil })
+	rows = sessionRows(Run(t.Context(), o, nil))
+	if len(rows) != 1 || rows[0].Removable || rows[0].PolicyHold != "" || rows[0].AI.Action == AIActionSession || rows[0].Note != codexDesktopTempOwner {
+		t.Fatalf("unknown process must block selection even with a running bundle: %+v", rows)
 	}
 }

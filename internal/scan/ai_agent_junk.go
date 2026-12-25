@@ -37,7 +37,6 @@ const (
 	agentJunkEvidenceOutput  = "已验证的任务临时数据"
 	agentJunkEvidenceHistory = "已验证的文件历史目录"
 	agentJunkChanged         = "临时数据在准备期间变化，已保留"
-	agentJunkBusy            = "临时数据正在使用或占用状态未知，已保留"
 	agentJunkUnknownOwner    = "无法确认工具运行状态，已保留"
 	agentJunkChangedOwner    = "临时数据归属已变化，重新扫描"
 )
@@ -173,9 +172,9 @@ func (p *aiAgentPolicy) classify(ctx context.Context, info os.FileInfo, newest t
 			return err
 		}
 	}
-	busy, err := fileBusy(ctx, &cleanupPolicy{openFile: p.openFile}, files, p.path)
-	if err != nil || busy {
-		return errors.New(agentJunkBusy)
+	reasons, err := appendAIOccupancy(ctx, p.openFile, files, p.path, fileInUseText, reasons)
+	if err != nil {
+		return err
 	}
 	if len(reasons) == 0 {
 		return nil
@@ -189,8 +188,11 @@ func agentOwner(ctx context.Context, tool string, process func(context.Context, 
 		return codexOwner(ctx, process, bundles)
 	case "Claude Code":
 		hold, note, err := processHold(ctx, Options{Process: process}, []string{"claude", "Claude"})
-		if err != nil || hold && strings.Contains(note, "无法确认") {
-			return errors.New(agentJunkUnknownOwner)
+		if err != nil {
+			return err
+		}
+		if hold && strings.Contains(note, "无法确认") {
+			return PolicyHold(agentJunkUnknownOwner)
 		}
 		if hold {
 			return PolicyHold(note)

@@ -41,8 +41,8 @@ Sweep 是一款开源的 macOS 清理与空间整理工具，用 Go 和 [mygo](h
 
 | 功能 | 内容 |
 | --- | --- |
-| **日常清理** | 常用应用缓存、Chrome / Safari / Edge / Brave / Firefox 缓存、日志和 Xcode 构建缓存。<br>一般缓存和日志默认保留最近 7 天的内容。浏览器确认退出且缓存未被占用时，可整项清理已知缓存目录，不受该期限限制。<br>Firefox 覆盖 `Library/Caches/Firefox/{Profiles/*,*}/cache2` 和 `Library/Application Support/Firefox/Profiles/*/cache2`。 |
-| **空间整理** | 开发工具缓存，以及 VS Code、Cursor、CodeBuddy CN、VS Code Insiders、VSCodium、Trae、Trae CN、Windsurf、Kiro、Google Antigravity、Antigravity IDE、GitHub Desktop、Discord、Legcord、Vesktop、Slack、Teams、Obsidian 和钉钉的可再生成缓存或日志。Google Antigravity、Antigravity IDE 与 GitHub Desktop 仅检查 Cache、Code Cache、GPUCache、DawnGraphiteCache 和 DawnWebGPUCache。Postman 分区仅检查 Cache 和 Code Cache。另检查 Notion、Figma、飞书和 Lark 配置中的指定缓存目录。<br>Xcode 构建产物、默认项目目录与已登记项目里的构建产物。按 Bundle ID 盘点应用归属不明的数据。<br>下载和桌面中的旧安装包，可在子目录中查找。ZIP 只有在内容完整且确认为应用或安装包时才会列出。 |
+| **日常清理** | 常用应用缓存、Chrome / Safari / Edge / Brave / Chromium / Dia / Helium / QQ 浏览器 / Firefox / 微信 / 飞书缓存、日志、诊断报告、超过 30 天的崩溃报告、沙盒缓存、部分系统容器缓存和 Xcode 构建缓存。Obsidian、Discord 等 Application Support 里的可再生成缓存也会列出。<br>最近 7 天内修改的一般缓存和日志会列出，确认后可选。浏览器或微信的已知缓存目录可整项清理，不受该期限限制。<br>Firefox 覆盖 `Library/Caches/Firefox/{Profiles/*,*}/cache2` 和 `Library/Application Support/Firefox/Profiles/*/cache2`。 |
+| **空间整理** | 开发工具缓存，以及 VS Code、Cursor、CodeBuddy CN、VS Code Insiders、VSCodium、Trae、Trae CN、Windsurf、Kiro、Google Antigravity、Antigravity IDE、GitHub Desktop、Discord、Legcord、Vesktop、Slack、Teams、Obsidian 和钉钉的可再生成缓存或日志。Google Antigravity、Antigravity IDE 与 GitHub Desktop 仅检查 Cache、Code Cache、GPUCache、DawnGraphiteCache 和 DawnWebGPUCache。Postman 分区仅检查 Cache 和 Code Cache。另检查 Notion、Figma、飞书和 Lark 的指定缓存目录。<br>Xcode 构建产物、默认项目目录与已登记项目里的构建产物。按 Bundle ID 盘点应用归属不明的数据。<br>下载和桌面中的旧安装包，可在子目录中查找。ZIP 只有在内容完整且确认为应用或安装包时才会列出。 |
 | **AI 与开发** | Codex、Claude Code、Gemini CLI、Cursor、Ollama、LM Studio、Hugging Face 等工具的数据。<br>会话、模型、运行环境和项目产物分开列出。可清理项显示可选容量，筛选可切换“可清理”和“仅查看”。已验证的 Codex 日志，以及 Claude Code 日志和文件历史，在保留期后可以清理；只因策略保留的项目确认后才能勾选。 |
 | **空间分析** | 目录列表与矩形图联动，一层层看清空间去了哪里。已有明细的目录直接显示；打开还没有明细的子目录时，自动以它为新的分析起点。<br>“常见大占用”入口点击后计量设备备份、模拟器、归档、容器数据、依赖缓存、系统日志及旧下载，不提供清理操作。 |
 | **状态监控** | CPU、内存、磁盘、网络、电池和最活跃的进程；只在页面可见时每 2 秒采样。 |
@@ -76,11 +76,14 @@ Sweep 会在这台 Mac 上记下自己的工作：启动、扫描、清理和错
   - 只读或无法确认归属的数据交还给原工具管理，例如 Ollama 模型和 Playwright 浏览器。Codex 会话只有在根目录和 cache 下的会话索引都读完且都没有引用时才能清理；任一索引引用或读不完时要先确认。
 - **项目产物**在扫描和移入前都会检查源码活动、Git 已跟踪内容和嵌套仓库。
 - **保护清单**里的路径，以及包含它们的父目录，在扫描和移入时都会保留。
-- **浏览器缓存**覆盖 Chrome、Edge、Brave、Arc、Vivaldi、Firefox 和 Safari。
+- **浏览器缓存**覆盖 Chrome、Edge、Brave、Arc、Vivaldi、Chromium、Dia、Helium、QQ 浏览器、Firefox 和 Safari。
   - 按精确缓存目录整项列出，索引和共享数据不拆分清理。
+  - Safari 覆盖 NetworkCache、WebKitCache、fsCachedData 和 WebKit 网络缓存。Chrome 支持目录还覆盖 GPUPersistentCache、extensions_crx_cache、已完成的崩溃报告和机型模型缓存。
   - Arc 还覆盖支持目录直属及下一层目录中的固定可再生成缓存叶目录。
-  - 保留 Cookie、历史、密码、Local Storage、IndexedDB 和 Service Worker 数据。
-  - 进程或文件占用状态未知时保留缓存。
+  - Service Worker 只清理可核对来源的 CacheStorage。保留 Cookie、历史、密码、Local Storage、IndexedDB 和 ScriptCache。
+  - 文件正在使用时不可选。占用或运行状态无法确认时，确认后可选。
+- **微信缓存**检查用户缓存、容器日志、小程序缓存和网页 Cache / CacheStorage，不进入聊天记录、下载文件或整个容器。
+- **飞书 / Lark 缓存**按 `Library/Caches/LarkShell`、`Library/Caches/LarkInternational` 和沙盒缓存的子目录列出。`security` 和其中的设备密钥保留。
 - **uv 缓存**由 uv 自己管理。
   - Sweep 会保护 `~/.cache/uv` 和 `~/Library/Caches/uv`。
   - 请改用 [uv 官方缓存命令](https://docs.astral.sh/uv/concepts/cache/#cache-safety)。
@@ -95,7 +98,7 @@ Sweep 会在这台 Mac 上记下自己的工作：启动、扫描、清理和错
 
 ### 完全磁盘访问权限
 
-日常清理、空间整理或废纸篓提示权限不足时，可点击“打开权限设置”，在 **系统设置 → 隐私与安全性 → 完全磁盘访问权限** 中添加并开启实际运行的 `Sweep.app`，然后完全退出、重新打开并扫描。
+日常清理、空间整理或废纸篓提示权限不足时，可点击“打开权限设置”，在 **系统设置 → 隐私与安全性 → 完全磁盘访问权限** 中添加并开启实际运行的 `Sweep.app`，然后完全退出、重新打开并扫描。没有读取权限的位置会跳过，其余项目继续扫描。
 
 用 `go run` 启动时，还需检查启动它的终端或开发工具的权限。
 
@@ -202,7 +205,7 @@ macOS 用户临时目录里，仅列出 Codex 桌面版留下的直属普通文�
 
 `~/.cache/codex-runtimes` 里，仅列出 Codex 桌面版安装运行环境时留下的直属目录，名称须为 `codex-runtime-install-` 加至少一位字母、数字、`.`、`_` 或 `-`。候选目录本身以及 `~/.cache`、`~/.cache/codex-runtimes` 不能是符号链接。目录内部的运行时符号链接不跟随，但允许存在。单目录最多 50,000 个节点，全部此类残留另有独立的 200,000 节点扫描上限；超过上限时跳过并提示。过期、Codex 已退出、目录未占用且属主可确认的项可以清理；仍在保留期限内或 Codex 确知正在运行时要先确认。已安装的运行环境、备份目录、`manual-install-*`、文件、作为符号链接的候选目录和整个 `codex-runtimes` 不列入。这些项不进入“选择可重建产物”。
 
-`~/.local/share/claude/versions` 里，仅列出 Claude Code 留下的直属旧版本，名称须为带点的版本号，可带 `-` 后缀。`~/.local/bin/claude` 必须是指向该目录直属子项的符号链接；缺失、断链或指向目录外时保留全部版本。当前活跃版本和除它以外最新修改的 1 个版本不列入。过期、Claude Code 已退出、文件未占用且属主可确认的项可以清理；仍在保留期限内或 Claude Code 确知正在运行时要先确认。文件仍被占用或占用状态未知时不能靠确认清理。非版本号命名项、符号链接、套接字、整个 `versions` 目录，以及 `~/.claude/projects`、`~/.claude/settings.json`、`~/.claude/paste-cache` 不列入。这些项不进入“选择可重建产物”。
+`~/.local/share/claude/versions` 里，仅列出 Claude Code 留下的直属旧版本，名称须为带点的版本号，可带 `-` 后缀。`~/.local/bin/claude` 必须是指向该目录直属子项的符号链接；缺失、断链或指向目录外时保留全部版本。当前活跃版本和除它以外最新修改的 1 个版本不列入。过期、Claude Code 已退出、文件未占用且属主可确认的项可以清理；仍在保留期限内或 Claude Code 确知正在运行时要先确认。文件仍被占用时不能选。占用或运行状态无法确认时，确认后可选。非版本号命名项、符号链接、套接字、整个 `versions` 目录，以及 `~/.claude/projects`、`~/.claude/settings.json`、`~/.claude/paste-cache` 不列入。这些项不进入“选择可重建产物”。
 
 Gemini CLI 的 JSON 和 JSONL 会话均按历史记录处理。Codex 日志、会话和命令行快照同时检查命令行和桌面应用的运行状态。AI 会话和模型需逐项明确选择，不进入“选择可重建产物”。Claude Code、Gemini CLI，以及没有状态数据库且根目录和 cache 下的会话索引都未引用的 Codex 会话，只处理已验证、没有关联数据的独立旧会话，至少保留 90 天。任一会话索引仍可能引用、或索引读不完的会话要先确认。模型的共享、未知或仍在使用状态不能靠确认清理。LM Studio 只处理完整独立的 GGUF v2/v3 模型。Ollama 的 manifests/layers 和 Playwright 浏览器环境只读。
 

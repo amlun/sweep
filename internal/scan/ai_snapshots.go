@@ -142,8 +142,9 @@ func (p *aiSnapshotPolicy) check(ctx context.Context, info os.FileInfo, owner fu
 			return err
 		}
 	}
-	if busy, err := fileBusy(ctx, &cleanupPolicy{openFile: p.openFile}, files, p.path); err != nil || busy {
-		return errors.New("命令行快照正在使用或占用状态未知，已保留")
+	reasons, err := appendAIOccupancy(ctx, p.openFile, files, p.path, fileInUseText, reasons)
+	if err != nil {
+		return err
 	}
 	if len(reasons) == 0 {
 		return nil
