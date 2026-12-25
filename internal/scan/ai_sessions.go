@@ -5,11 +5,15 @@ import (
 	"bytes"
 	"context"
 	"crypto/sha256"
+	"encoding/base64"
 	"encoding/json"
+	"encoding/json/jsontext"
+	jsonv2 "encoding/json/v2"
 	"errors"
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 )
@@ -33,6 +37,7 @@ type aiSessionPolicy struct {
 	protected                               []string
 	process                                 func(context.Context, []string) (bool, bool, error)
 	openFile                                func(context.Context, string) (bool, bool, error)
+	bundles                                 *bundleLookup
 }
 
 type aiSessionScan struct {
@@ -51,6 +56,7 @@ func scanAISessions(ctx context.Context, o Options, paths map[string]string, r *
 	if o.Now.IsZero() {
 		o.Now = time.Now()
 	}
+	o.bundles = &bundleLookup{fn: o.RunningBundles}
 	s := &aiSessionScan{ctx: ctx, o: o, r: r, add: add, processes: map[string]error{}, openFiles: &openFileLookup{}}
 	for _, tool := range []struct{ name, root, dir string }{
 		{"Claude Code", paths["claude"], "projects"},
@@ -123,7 +129,7 @@ func (s *aiSessionScan) discover(tool, toolRoot, root, dir, projectRoot string, 
 			return s.discover(tool, toolRoot, root, path, nextProject, depth+1)
 		}
 		matched := tool == "Claude Code" && depth == 1 && strings.HasSuffix(de.Name(), ".jsonl") ||
-			tool == "Gemini CLI" && depth == 2 && strings.HasPrefix(de.Name(), "session-") && strings.HasSuffix(de.Name(), ".json") ||
+			tool == "Gemini CLI" && depth == 2 && strings.HasPrefix(de.Name(), "session-") && (strings.HasSuffix(de.Name(), ".json") || strings.HasSuffix(de.Name(), ".jsonl")) ||
 			tool == "Codex" && strings.HasPrefix(de.Name(), "rollout-") && strings.HasSuffix(de.Name(), ".jsonl")
 		if !matched {
 			return nil
@@ -173,7 +179,9 @@ func (s *aiSessionScan) session(tool, toolRoot, root, projectRoot, path string) 
 	if tool == "Claude Code" && strings.TrimSuffix(filepath.Base(path), ".jsonl") != meta.ID {
 		return nil
 	}
-	if tool == "Gemini CLI" && meta.Project != filepath.Base(projectRoot) {
+	// JSONL projects can use a slug. Keep the hash for identity and the actual
+	// project directory for sidecar checks and inventory accounting.
+	if tool == "Gemini CLI" && filepath.Ext(path) == ".json" && meta.Project != filepath.Base(projectRoot) {
 		return nil
 	}
 	parent := root
@@ -185,7 +193,8 @@ func (s *aiSessionScan) session(tool, toolRoot, root, projectRoot, path string) 
 		project = filepath.Base(projectRoot)
 	}
 	policy := &aiSessionPolicy{tool: tool, root: root, path: path, projectRoot: projectRoot, toolRoot: toolRoot, meta: meta,
-		cutoff: s.o.Now.AddDate(0, 0, -max(90, s.o.CacheDays)), protected: append([]string(nil), s.o.ProtectedPaths...), process: s.o.Process, openFile: s.o.OpenFile}
+		cutoff: s.o.Now.AddDate(0, 0, -max(90, s.o.CacheDays)), protected: append([]string(nil), s.o.ProtectedPaths...),
+		bundles: s.o.bundles, process: s.o.Process, openFile: s.o.OpenFile}
 	e := Entry{Path: path, Root: root, Name: "会话 " + meta.ID, Category: "会话历史", Size: info.Size(), Modified: info.ModTime(), State: Complete,
 		AI: &AIInfo{Tool: tool, Project: project, Kind: AISession, IncludedIn: parent, SessionID: meta.ID,
 			Impact: "移除后无法继续", Evidence: "已验证会话"}}
@@ -241,9 +250,12 @@ func (s *aiSessionScan) session(tool, toolRoot, root, projectRoot, path string) 
 	return s.add(captured)
 }
 
-func (p *aiSessionPolicy) validate(ctx context.Context, e Entry) error {
+func (p aiSessionPolicy) validate(ctx context.Context, e Entry) error {
 	if e.Path != p.path || e.Root != p.root || e.AI == nil || e.AI.SessionID != p.meta.ID || e.AI.Action != AIActionSession {
 		return errors.New("会话归属已变化，重新扫描")
+	}
+	if p.tool == "Codex" {
+		p.bundles = &bundleLookup{fn: p.bundles.fn}
 	}
 	h := holdScan{entry: e}
 	for _, err := range []error{p.safety(ctx), p.policyHolds(ctx), p.owner(ctx), p.busy(ctx, nil)} {
@@ -382,7 +394,7 @@ func (p *aiSessionPolicy) owner(ctx context.Context) error {
 	case "Gemini CLI":
 		names = []string{"gemini"}
 	case "Codex":
-		names = []string{"codex"}
+		return codexOwnerForAction(ctx, p.process, p.bundles, AIActionSession)
 	}
 	running, known, err := probe(ctx, names)
 	if err != nil || !known {
@@ -555,8 +567,30 @@ func readAISession(ctx context.Context, tool, path string) (aiSessionMetadata, o
 			Updated  string          `json:"lastUpdated"`
 			Messages json.RawMessage `json:"messages"`
 		}
-		if err := json.Unmarshal(data, &record); err != nil || !aiSessionID(record.ID) || !aiSessionID(record.Project) || len(record.Messages) == 0 || record.Messages[0] != '[' {
-			return meta, nil, errors.New("未知 Gemini 会话格式")
+		invalid := errors.New("未知 Gemini 会话格式")
+		jsonl := filepath.Ext(path) == ".jsonl"
+		var records []byte
+		if jsonl {
+			var header []byte
+			header, records, _ = bytes.Cut(data, []byte("\n"))
+			var fields geminiObject
+			// v2 rejects duplicate keys. Also reject case variants even when
+			// an exact kind is present, so a subagent cannot appear as main.
+			if jsonv2.Unmarshal(header, &fields) != nil || fields.text("kind") != "main" || fields["messages"] != nil {
+				return meta, nil, invalid
+			}
+			for key := range fields {
+				if key != "kind" && strings.EqualFold(key, "kind") {
+					return meta, nil, invalid
+				}
+			}
+			record.ID, record.Project = fields.text("sessionId"), fields.text("projectHash")
+			record.Start, record.Updated = fields.text("startTime"), fields.text("lastUpdated")
+		} else if json.Unmarshal(data, &record) != nil || len(record.Messages) == 0 || record.Messages[0] != '[' {
+			return meta, nil, invalid
+		}
+		if !aiSessionID(record.ID) || !aiSessionID(record.Project) {
+			return meta, nil, invalid
 		}
 		start, err := time.Parse(time.RFC3339Nano, record.Start)
 		updated, updateErr := time.Parse(time.RFC3339Nano, record.Updated)
@@ -564,6 +598,11 @@ func readAISession(ctx context.Context, tool, path string) (aiSessionMetadata, o
 			return meta, nil, errors.New("Gemini 会话时间未验证")
 		}
 		meta.ID, meta.Project, meta.Updated = record.ID, record.Project, updated
+		if jsonl {
+			if err := readGeminiRecords(ctx, records, start, &meta); err != nil {
+				return meta, nil, err
+			}
+		}
 	} else {
 		reader := bufio.NewScanner(bytes.NewReader(data))
 		reader.Buffer(make([]byte, 64<<10), maxAISessionBytes)
@@ -646,4 +685,271 @@ func aiSessionID(id string) bool {
 		}
 	}
 	return !strings.EqualFold(id, "chats") && !strings.EqualFold(id, "logs") && !strings.EqualFold(id, "tool-outputs")
+}
+
+type geminiObject map[string]jsontext.Value
+
+func (obj geminiObject) text(key string) string {
+	var value string
+	if jsonv2.Unmarshal(obj[key], &value) != nil {
+		return ""
+	}
+	return value
+}
+
+func (obj geminiObject) nonBlank(key string) bool {
+	return strings.TrimSpace(obj.text(key)) != ""
+}
+
+// GenAI PartListUnion is a single string or Part, or a flat list of either.
+func validGeminiContent(content jsontext.Value) bool {
+	if content.Kind() != '[' {
+		return validGeminiPart(content)
+	}
+	return geminiArray(content, false, validGeminiPart)
+}
+
+// Walk already parsed arrays one element at a time to bound memory use.
+func geminiArray(value jsontext.Value, allowEmpty bool, valid func(jsontext.Value) bool) bool {
+	if value.Kind() != '[' {
+		return false
+	}
+	dec := jsontext.NewDecoder(bytes.NewReader(value))
+	if _, err := dec.ReadToken(); err != nil {
+		return false
+	}
+	if dec.PeekKind() == ']' {
+		return allowEmpty
+	}
+	for dec.PeekKind() != ']' {
+		item, err := dec.ReadValue()
+		if err != nil || !valid(item) {
+			return false
+		}
+	}
+	return true
+}
+
+// An omitted optional field is valid, but an explicit null is not.
+func (obj geminiObject) optional(key string, kind jsontext.Kind) bool {
+	return obj[key] == nil || obj[key].Kind() == kind
+}
+
+func (obj geminiObject) optionalBool(key string) bool {
+	return obj.optional(key, 't') || obj[key].Kind() == 'f'
+}
+
+func (obj geminiObject) optionalEnum(key string, values ...string) bool {
+	return obj[key] == nil || slices.Contains(values, obj.text(key))
+}
+
+func validGeminiMetadata(part geminiObject) bool {
+	if !part.optionalBool("thought") || !part.optional("thoughtSignature", '"') {
+		return false
+	}
+	if raw := part["videoMetadata"]; raw != nil {
+		var video geminiObject
+		if jsonv2.Unmarshal(raw, &video) != nil || video == nil ||
+			!video.optional("startOffset", '"') || !video.optional("endOffset", '"') || !video.optional("fps", '0') {
+			return false
+		}
+	}
+	if raw := part["mediaResolution"]; raw != nil {
+		var resolution geminiObject
+		if jsonv2.Unmarshal(raw, &resolution) != nil || resolution == nil || !resolution.optional("numTokens", '0') ||
+			!resolution.optionalEnum("level", "MEDIA_RESOLUTION_UNSPECIFIED", "MEDIA_RESOLUTION_LOW", "MEDIA_RESOLUTION_MEDIUM", "MEDIA_RESOLUTION_HIGH") {
+			return false
+		}
+	}
+	return true
+}
+
+func validGeminiMedia(kind string, data geminiObject) bool {
+	if !data.nonBlank("mimeType") || !data.optional("displayName", '"') {
+		return false
+	}
+	if kind == "fileData" {
+		return data.nonBlank("fileUri")
+	}
+	// Gemini CLI writes Buffer.toString('base64'). Go's decoder otherwise ignores newlines.
+	encoded := data.text("data")
+	if encoded == "" || strings.ContainsAny(encoded, "\r\n") {
+		return false
+	}
+	_, err := base64.StdEncoding.Strict().DecodeString(encoded)
+	return err == nil
+}
+
+func validGeminiResponsePart(raw jsontext.Value) bool {
+	var part, data geminiObject
+	if jsonv2.Unmarshal(raw, &part) != nil {
+		return false
+	}
+	kind := part.payload("inlineData", "fileData")
+	return kind != "" && jsonv2.Unmarshal(part[kind], &data) == nil && validGeminiMedia(kind, data)
+}
+
+func validGeminiPartialArg(raw jsontext.Value) bool {
+	var arg geminiObject
+	return jsonv2.Unmarshal(raw, &arg) == nil && arg.nonBlank("jsonPath") &&
+		arg.optionalEnum("nullValue", "NULL_VALUE") && arg.optional("numberValue", '0') &&
+		arg.optional("stringValue", '"') && arg.optionalBool("boolValue") && arg.optionalBool("willContinue")
+}
+
+// A Part carries exactly one payload. Metadata alone is not content.
+func (part geminiObject) payload(keys ...string) string {
+	var payload string
+	for _, key := range keys {
+		if part[key] != nil {
+			if payload != "" {
+				return ""
+			}
+			payload = key
+		}
+	}
+	return payload
+}
+
+func validGeminiPart(value jsontext.Value) bool {
+	if value.Kind() == '"' {
+		var text string
+		return jsonv2.Unmarshal(value, &text) == nil && strings.TrimSpace(text) != ""
+	}
+	var part geminiObject
+	if jsonv2.Unmarshal(value, &part) != nil || !validGeminiMetadata(part) {
+		return false
+	}
+	payload := part.payload("text", "inlineData", "fileData", "functionCall", "functionResponse", "executableCode", "codeExecutionResult")
+	if payload == "text" {
+		return part.nonBlank("text")
+	}
+	var data geminiObject
+	if payload == "" || jsonv2.Unmarshal(part[payload], &data) != nil {
+		return false
+	}
+	switch payload {
+	case "inlineData", "fileData":
+		return validGeminiMedia(payload, data)
+	case "functionCall", "functionResponse":
+		if !data.nonBlank("name") || !data.optional("id", '"') || !data.optionalBool("willContinue") {
+			return false
+		}
+		if payload == "functionCall" {
+			return data.optional("args", '{') && (data["partialArgs"] == nil || geminiArray(data["partialArgs"], true, validGeminiPartialArg))
+		}
+		return data["response"].Kind() == '{' && data.optionalEnum("scheduling", "SCHEDULING_UNSPECIFIED", "SILENT", "WHEN_IDLE", "INTERRUPT") &&
+			(data["parts"] == nil || geminiArray(data["parts"], true, validGeminiResponsePart))
+	case "executableCode":
+		return data.text("language") == "PYTHON" && data.nonBlank("code")
+	case "codeExecutionResult":
+		switch data.text("outcome") {
+		case "OUTCOME_OK", "OUTCOME_FAILED", "OUTCOME_DEADLINE_EXCEEDED":
+			return data.optional("output", '"')
+		}
+	}
+	return false
+}
+
+// recordToolCalls can emit an empty Gemini message. Keep its timestamp,
+// but require independent message content elsewhere in the session.
+func geminiToolOnly(row geminiObject) bool {
+	if row.text("type") != "gemini" || !bytes.Equal(row["content"], []byte(`""`)) {
+		return false
+	}
+	var calls []geminiObject
+	if jsonv2.Unmarshal(row["toolCalls"], &calls) != nil || len(calls) == 0 {
+		return false
+	}
+	for _, call := range calls {
+		if !call.nonBlank("id") || !call.nonBlank("name") || call["args"].Kind() != '{' {
+			return false
+		}
+	}
+	return true
+}
+
+// Only messages count toward recognition. Edits do not change session identity,
+// and timestamps can extend retention but never shorten it.
+func readGeminiRecords(ctx context.Context, data []byte, start time.Time, meta *aiSessionMetadata) error {
+	invalid := errors.New("未知 Gemini 会话格式")
+	messages := 0
+	for line := range bytes.Lines(data) {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		var row geminiObject
+		if jsonv2.Unmarshal(line, &row) != nil {
+			return invalid
+		}
+		var timestamp string
+		switch {
+		case row["$rewindTo"] != nil:
+			if len(row) != 1 || row.text("$rewindTo") == "" {
+				return invalid
+			}
+			continue
+		case row["$patch"] != nil:
+			if len(row) != 1 || row["$patch"].Kind() != '{' {
+				return invalid
+			}
+			continue
+		case row["$set"] != nil:
+			var set geminiObject
+			if len(row) != 1 || jsonv2.Unmarshal(row["$set"], &set) != nil || len(set) == 0 {
+				return invalid
+			}
+			for key, value := range set {
+				switch key {
+				case "sessionId":
+					if set.text(key) != meta.ID {
+						return invalid
+					}
+				case "lastUpdated":
+					timestamp = set.text(key)
+					if timestamp == "" {
+						return invalid
+					}
+				case "summary", "memoryScratchpad":
+					if value.Kind() != '"' {
+						return invalid
+					}
+				case "directories":
+					if value.Kind() != '[' {
+						return invalid
+					}
+				default:
+					return invalid
+				}
+			}
+			if timestamp == "" {
+				continue
+			}
+		default:
+			switch row.text("type") {
+			case "user", "gemini", "info", "error", "warning":
+			default:
+				return invalid
+			}
+			if !aiSessionID(row.text("id")) {
+				return invalid
+			}
+			if validGeminiContent(row["content"]) {
+				messages++
+			} else if !geminiToolOnly(row) {
+				return invalid
+			}
+			timestamp = row.text("timestamp")
+		}
+		stamp, err := time.Parse(time.RFC3339Nano, timestamp)
+		if err != nil || stamp.Before(start) {
+			return invalid
+		}
+		if stamp.After(meta.Updated) {
+			meta.Updated = stamp
+		}
+	}
+	if messages == 0 {
+		return invalid
+	}
+	return nil
 }

@@ -52,7 +52,7 @@ func TestAISnapshotsCustomRootsAndTrash(t *testing.T) {
 		}
 	}
 	report := Recycle(t.Context(), r.Entries, func(path string) error { delete(want, path); return nil })
-	if report.Moved != 3 || len(want) != 0 || len(probes) != 5 || strings.Join(probes[:2], "/") != "codex/claude,Claude" {
+	if report.Moved != 3 || len(want) != 0 || len(probes) != 5 || strings.Join(probes[:2], "/") != "codex,Codex,ChatGPT/claude,Claude" {
 		t.Fatalf("unexpected trash or probes: %+v %v", report, probes)
 	}
 }

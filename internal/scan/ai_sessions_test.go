@@ -368,3 +368,244 @@ func TestAISessionLocalBudgetStillAllowsWorktreeDiscovery(t *testing.T) {
 		t.Fatalf("local session budget prevented other detectors: %+v", r)
 	}
 }
+
+func TestGeminiJSONLSessions(t *testing.T) {
+	const header = `{"kind":"main","sessionId":"session-a","projectHash":"project-hash","startTime":"2024-01-01T00:00:00Z","lastUpdated":"2024-01-01T00:00:00Z"}` + "\n"
+	const message = `{"id":"msg-a","timestamp":"2024-01-02T00:00:00Z","type":"user","content":[{"text":"SECRET"}]}` + "\n"
+	const update = `{"$set":{"lastUpdated":"2024-01-03T00:00:00Z"}}` + "\n"
+	for _, scenario := range []string{"old", "recent-update", "recent-message", "sidecar", "running", "open", "protected", "changed", "subagent", "missing-header", "malformed", "redirect", "unknown", "unknown-message", "wrong-directory", "legacy-mismatch"} {
+		t.Run(scenario, func(t *testing.T) {
+			home := testDir(t)
+			o := sessionOptions(home)
+			root := filepath.Join(home, ".gemini/tmp/ai-detection")
+			path := filepath.Join(root, "chats/session-2026-12-03T03-40-d2c2730a.jsonl")
+			data := header + message + update
+			valid := true
+			switch scenario {
+			case "recent-update":
+				data = strings.Replace(data, "2024-01-03T00:00:00Z", time.Now().UTC().Format(time.RFC3339), 1)
+			case "recent-message":
+				data = strings.Replace(data, "2024-01-02T00:00:00Z", time.Now().UTC().Format(time.RFC3339), 1)
+			case "subagent":
+				data = strings.Replace(data, "main", "subagent", 1)
+				valid = false
+			case "missing-header":
+				data = message + update
+				valid = false
+			case "malformed":
+				data += "{"
+				valid = false
+			case "redirect":
+				data += `{"$set":{"sessionId":"other"}}`
+				valid = false
+			case "unknown":
+				data += `{"other":1}`
+				valid = false
+			case "unknown-message":
+				data = strings.Replace(data, "user", "unsupported", 1)
+				valid = false
+			case "wrong-directory":
+				path = filepath.Join(root, "other-chats", filepath.Base(path))
+				valid = false
+			case "legacy-mismatch":
+				path = strings.TrimSuffix(path, "l")
+				data = strings.TrimSuffix(strings.TrimSpace(header), "}") + `,"messages":[]}`
+				valid = false
+			case "protected":
+				o.ProtectedPaths = []string{path}
+			}
+			running, open := false, false
+			o.Process = func(context.Context, []string) (bool, bool, error) { return running, true, nil }
+			o.OpenFile = func(context.Context, string) (bool, bool, error) { return open, true, nil }
+			write := func(data string) {
+				writeFile(t, path, data)
+				old := time.Now().AddDate(0, 0, -120).Truncate(time.Second)
+				if err := os.Chtimes(path, old, old); err != nil {
+					t.Fatal(err)
+				}
+			}
+			write(data)
+			rows := sessionRows(Run(t.Context(), o, nil))
+			if !valid {
+				if len(rows) != 0 {
+					t.Fatalf("unexpected session: %+v", rows)
+				}
+				return
+			}
+			if len(rows) != 1 {
+				t.Fatalf("sessions: %+v", rows)
+			}
+			e := rows[0]
+			if e.AI.Kind != AISession || e.AI.IncludedIn != root || e.AI.Project != "project-hash" {
+				t.Fatalf("wrong history: %+v", e)
+			}
+			if scenario == "protected" {
+				if e.Removable || e.PolicyHold != "" {
+					t.Fatal("protection bypassed")
+				}
+				return
+			}
+			if e.AI.Action != AIActionSession {
+				t.Fatalf("wrong action: %+v", e)
+			}
+			if strings.HasPrefix(scenario, "recent") {
+				if e.Removable || e.PolicyHold == "" {
+					t.Fatal("missing retention hold")
+				}
+				return
+			}
+			if !e.Removable {
+				t.Fatalf("unexpected hold: %+v", e)
+			}
+			switch scenario {
+			case "sidecar":
+				writeFile(t, filepath.Join(root, "logs/session-session-a.jsonl"), "log")
+			case "running":
+				running = true
+			case "open":
+				open = true
+			case "changed":
+				write(strings.Replace(data, "SECRET", "CHANGE", 1))
+			}
+			report := Recycle(t.Context(), rows, func(string) error { return nil })
+			if (report.Moved == 1) != (scenario == "old") {
+				t.Fatalf("unexpected recycle: %+v", report)
+			}
+		})
+	}
+}
+
+func TestGeminiJSONLControlsAndHeader(t *testing.T) {
+	const header = `{"kind":"main","sessionId":"session-a","projectHash":"abc","startTime":"2024-01-01T00:00:00Z","lastUpdated":"2024-01-01T00:00:00Z"}` + "\n"
+	const message = `{"id":"m1","timestamp":"2024-01-02T00:00:00Z","type":"user","content":"hello"}` + "\n"
+	const session = header + message
+	withKind := func(fields string) string { return strings.Replace(session, `"kind":"main"`, fields, 1) }
+	for _, tc := range []struct {
+		name, data string
+		listed     bool
+	}{
+		{"resume", session + `{"$set":{"sessionId":"session-a"}}`, true},
+		{"scratchpad", session + `{"$set":{"memoryScratchpad":"x"}}`, true},
+		{"summary", session + `{"$set":{"summary":"s"}}`, true},
+		{"rewind", session + `{"$rewindTo":"m1"}`, true},
+		{"patch", session + `{"$patch":{}}`, true},
+		{"batch-patch", session + `{"$patch":{"updates":[{"id":"m1","content":"edited"}],"orderIds":["m1"]}}`, true},
+		{"sub-then-main", withKind(`"kind":"subagent","Kind":"main"`), false},
+		{"main-then-sub", withKind(`"kind":"main","Kind":"subagent"`), false},
+		{"variant-only", withKind(`"Kind":"main"`), false},
+		{"unicode-variant", withKind(`"kind":"main","Kind":"main"`), false},
+		{"duplicate", withKind(`"kind":"subagent","kind":"main"`), false},
+		{"bad-scratchpad", session + `{"$set":{"memoryScratchpad":null}}`, false},
+		{"bad-rewind", session + `{"$rewindTo":123}`, false},
+		{"bad-patch", session + `{"$patch":[]}`, false},
+		{"mixed", session + `{"$patch":{},"$set":{"sessionId":"other"}}`, false},
+		{"controls-only", header + `{"$patch":{}}` + "\n" + `{"$rewindTo":"m1"}`, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			home := testDir(t)
+			path := filepath.Join(home, ".gemini/tmp/project/chats/session-a.jsonl")
+			writeFile(t, path, tc.data)
+			rows := sessionRows(Run(t.Context(), sessionOptions(home), nil))
+			if tc.listed {
+				if len(rows) != 1 || rows[0].Path != path || rows[0].AI.Kind != AISession {
+					t.Fatalf("expected session history, got %+v", rows)
+				}
+			} else if len(rows) != 0 {
+				t.Fatalf("unexpected session: %+v", rows)
+			}
+		})
+	}
+}
+
+func TestGeminiJSONLMessageContent(t *testing.T) {
+	const header = `{"kind":"main","sessionId":"session-a","projectHash":"abc","startTime":"2024-01-01T00:00:00Z","lastUpdated":"2024-01-01T00:00:00Z"}` + "\n"
+	const user = `{"id":"m1","timestamp":"2024-01-02T00:00:00Z","type":"user","content":`
+	const tool = `{"id":"m2","timestamp":"2024-01-03T00:00:00Z","type":"gemini","content":"","toolCalls":[{"id":"call1","name":"read_file","args":{},"status":"success","timestamp":"2024-01-03T00:00:00Z"}]}`
+	const real = user + `[{"text":"hello"}]}` + "\n"
+	check := func(t *testing.T, records string, want bool) {
+		t.Helper()
+		home := testDir(t)
+		path := filepath.Join(home, ".gemini/tmp/project/chats/session-a.jsonl")
+		writeFile(t, path, header+records)
+		old := time.Now().AddDate(0, 0, -120)
+		if err := os.Chtimes(path, old, old); err != nil {
+			t.Fatal(err)
+		}
+		result := Run(t.Context(), sessionOptions(home), nil)
+		rows := sessionRows(result)
+		if want {
+			if len(rows) != 1 || rows[0].Path != path || rows[0].AI.Kind != AISession || !rows[0].Removable {
+				t.Fatalf("expected old session, got %+v", rows)
+			}
+			return
+		}
+		if len(rows) != 0 {
+			t.Fatalf("unexpected session: %+v", rows)
+		}
+		for _, e := range result.Entries {
+			if e.Path == path && (e.Removable || e.PolicyHold != "") {
+				t.Fatalf("unexpected cleanup candidate: %+v", e)
+			}
+		}
+	}
+	for _, content := range []string{
+		`[false]`, `[]`, `""`, `[1]`, `[null]`, `[{}]`, `"  "`, `[""]`, `[["hello"]]`, `["hello",false]`,
+		`{"text":false}`, `[{"text":" "}]`, `{"thought":true}`, `{"unknown":"hello"}`, `{"text":"hi","functionCall":{"name":"f"}}`,
+		`{"inlineData":{"mimeType":"image/png"}}`, `{"fileData":{"fileUri":"gs://bucket/a"}}`,
+		`{"functionCall":{"name":"f","args":[]}}`, `{"functionResponse":{"name":"f","response":null}}`,
+		`{"executableCode":{"language":"PYTHON","code":""}}`, `{"codeExecutionResult":{"outcome":"unknown"}}`,
+		`{"inlineData":{"mimeType":"image/png","data":"!!!"}}`,
+		`{"inlineData":{"mimeType":"image/png","data":"YQ"}}`,
+		`{"inlineData":{"mimeType":"image/png","data":"YQ==\n"}}`,
+		`{"inlineData":{"mimeType":"image/png","data":"YQ==","displayName":1}}`,
+		`{"fileData":{"mimeType":"text/plain","fileUri":"gs://bucket/a","displayName":null}}`,
+		`{"functionCall":{"name":"f","id":false}}`,
+		`{"functionCall":{"name":"f","willContinue":1}}`,
+		`{"functionCall":{"name":"f","partialArgs":{}}}`,
+		`{"functionCall":{"name":"f","partialArgs":[false]}}`,
+		`{"functionCall":{"name":"f","partialArgs":[{"jsonPath":1}]}}`,
+		`{"functionCall":{"name":"f","partialArgs":[{"jsonPath":"$.a","nullValue":null}]}}`,
+		`{"functionCall":{"name":"f","partialArgs":[{"jsonPath":"$.a","numberValue":"1"}]}}`,
+		`{"functionCall":{"name":"f","partialArgs":[{"jsonPath":"$.a","stringValue":true}]}}`,
+		`{"functionCall":{"name":"f","partialArgs":[{"jsonPath":"$.a","boolValue":1}]}}`,
+		`{"functionCall":{"name":"f","partialArgs":[{"jsonPath":"$.a","willContinue":0}]}}`,
+		`{"functionResponse":{"name":"f","response":{},"parts":[false]}}`,
+		`{"functionResponse":{"name":"f","response":{},"parts":null}}`,
+		`{"functionResponse":{"name":"f","response":{},"parts":[{}]}}`,
+		`{"functionResponse":{"name":"f","response":{},"parts":[{"inlineData":{"mimeType":"image/png","data":"!!!"}}]}}`,
+		`{"functionResponse":{"name":"f","response":{},"parts":[{"fileData":{"mimeType":"text/plain","fileUri":"a","displayName":1}}]}}`,
+		`{"functionResponse":{"name":"f","response":{},"parts":[{"inlineData":{"mimeType":"image/png","data":"YQ=="},"fileData":{"mimeType":"text/plain","fileUri":"a"}}]}}`,
+		`{"functionResponse":{"name":"f","response":{},"id":1}}`,
+		`{"functionResponse":{"name":"f","response":{},"scheduling":1}}`,
+		`{"functionResponse":{"name":"f","response":{},"scheduling":"OTHER"}}`,
+		`{"functionResponse":{"name":"f","response":{},"willContinue":null}}`,
+		`{"text":"hi","thought":1}`,
+		`{"text":"hi","thoughtSignature":false}`,
+		`{"text":"hi","videoMetadata":{"fps":"1"}}`,
+		`{"text":"hi","videoMetadata":{"startOffset":0}}`,
+		`{"text":"hi","videoMetadata":{"endOffset":false}}`,
+		`{"text":"hi","mediaResolution":{"numTokens":"1"}}`,
+		`{"text":"hi","mediaResolution":{"level":2}}`,
+		`{"codeExecutionResult":{"outcome":"OUTCOME_OK","output":1}}`,
+	} {
+		t.Run(content, func(t *testing.T) { check(t, user+content+"}", false) })
+	}
+	for _, content := range []string{
+		`"hello"`, `{"text":"hello","thought":true}`, `["hello",{"text":"world"}]`,
+		`[{"inlineData":{"mimeType":"text/plain","data":"YQ=="}}]`, `{"fileData":{"mimeType":"text/plain","fileUri":"gs://bucket/a"}}`,
+		`{"functionCall":{"name":"f","args":{}}}`, `{"functionResponse":{"name":"f","response":{"output":1}}}`,
+		`{"executableCode":{"language":"PYTHON","code":"print(1)"}}`, `{"codeExecutionResult":{"outcome":"OUTCOME_OK"}}`,
+		`{"text":"hi","thought":true,"thoughtSignature":"YWJj"}`,
+		`{"inlineData":{"mimeType":"video/mp4","data":"YWJj","displayName":"clip"},"videoMetadata":{"fps":1.5,"startOffset":"1s","endOffset":"2s"},"mediaResolution":{"numTokens":20,"level":"MEDIA_RESOLUTION_HIGH"}}`,
+		`{"functionCall":{"name":"f","id":"c","partialArgs":[{"jsonPath":"$.a","numberValue":2},{"jsonPath":"$.b","boolValue":false},{"jsonPath":"$.c","nullValue":"NULL_VALUE"},{"jsonPath":"$.d","stringValue":"s","willContinue":true}],"willContinue":true}}`,
+		`{"functionResponse":{"name":"f","response":{},"parts":[{"inlineData":{"data":"YQ==","mimeType":"text/plain"}},{"fileData":{"fileUri":"gs://bucket/a","mimeType":"text/plain"}}],"scheduling":"WHEN_IDLE","id":"c","willContinue":false}}`,
+	} {
+		t.Run(content, func(t *testing.T) { check(t, user+content+"}", true) })
+	}
+	t.Run("info", func(t *testing.T) {
+		check(t, real+`{"id":"m2","timestamp":"2024-01-03T00:00:00Z","type":"info","content":"saved"}`, true)
+	})
+	t.Run("tool-only", func(t *testing.T) { check(t, tool, false) })
+	t.Run("with-tool", func(t *testing.T) { check(t, real+tool, true) })
+	t.Run("with-invalid", func(t *testing.T) { check(t, real+strings.Replace(tool, `""`, `[false]`, 1), false) })
+}

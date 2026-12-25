@@ -17,14 +17,13 @@ var agentJunkLayouts = []struct {
 	key, tool, dir string
 	kind           AIKind
 	files, dirs    bool
-	owners         []string
 	name           *regexp.Regexp
 	impact         string
 	evidence       string
 }{
-	{"codex", "Codex", "log", AILog, true, false, []string{"codex"}, agentLogName, "运行日志", agentJunkEvidenceLog},
-	{"claude", "Claude Code", "debug", AILog, true, false, []string{"claude", "Claude"}, agentLogName, "运行日志", agentJunkEvidenceLog},
-	{"claude", "Claude Code", "file-history", AIOutput, false, true, []string{"claude", "Claude"}, agentTempName, "无法恢复这些修改", agentJunkEvidenceHistory},
+	{"codex", "Codex", "log", AILog, true, false, agentLogName, "运行日志", agentJunkEvidenceLog},
+	{"claude", "Claude Code", "debug", AILog, true, false, agentLogName, "运行日志", agentJunkEvidenceLog},
+	{"claude", "Claude Code", "file-history", AIOutput, false, true, agentTempName, "无法恢复这些修改", agentJunkEvidenceHistory},
 }
 
 var (
@@ -49,9 +48,9 @@ type aiAgentPolicy struct {
 	name                     *regexp.Regexp
 	cutoff                   time.Time
 	protected                []string
-	owners                   []string
 	process                  func(context.Context, []string) (bool, bool, error)
 	openFile                 func(context.Context, string) (bool, bool, error)
+	bundles                  *bundleLookup
 }
 
 func scanAIAgentJunk(ctx context.Context, o Options, paths map[string]string, r *Result, tick func(int64), add func(Entry) error) error {
@@ -74,8 +73,8 @@ func scanAIAgentJunk(ctx context.Context, o Options, paths map[string]string, r 
 		}
 		base := aiAgentPolicy{
 			root: root, tool: layout.tool, impact: layout.impact, kind: layout.kind, name: layout.name,
-			cutoff: o.Now.AddDate(0, 0, -max(7, o.CacheDays)), protected: protected, owners: layout.owners,
-			process: o.Process, openFile: o.OpenFile,
+			cutoff: o.Now.AddDate(0, 0, -max(7, o.CacheDays)), protected: protected,
+			bundles: &bundleLookup{fn: o.RunningBundles}, process: o.Process, openFile: o.OpenFile,
 		}
 		err = eachDir(ctx, root, func(de os.DirEntry) error {
 			if err := aiBudget(ctx).take(r); err != nil {
@@ -166,7 +165,7 @@ func (p *aiAgentPolicy) classify(ctx context.Context, info os.FileInfo, newest t
 	if !newest.Before(p.cutoff) {
 		reasons = append(reasons, retentionHoldText)
 	}
-	if err := p.owner(ctx); err != nil {
+	if err := agentOwner(ctx, p.tool, p.process, p.bundles); err != nil {
 		if reason, ok := holdReason(err); ok {
 			reasons = append(reasons, reason)
 		} else {
@@ -183,21 +182,28 @@ func (p *aiAgentPolicy) classify(ctx context.Context, info os.FileInfo, newest t
 	return PolicyHold(strings.Join(reasons, "\n"))
 }
 
-func (p *aiAgentPolicy) owner(ctx context.Context) error {
-	hold, note, err := processHold(ctx, Options{Process: p.process}, p.owners)
-	if err != nil {
-		return err
+func agentOwner(ctx context.Context, tool string, process func(context.Context, []string) (bool, bool, error), bundles *bundleLookup) error {
+	switch tool {
+	case "Codex":
+		return codexOwner(ctx, process, bundles)
+	case "Claude Code":
+		hold, note, err := processHold(ctx, Options{Process: process}, []string{"claude", "Claude"})
+		if err != nil {
+			return err
+		}
+		if hold && strings.Contains(note, "无法确认") {
+			return PolicyHold(agentJunkUnknownOwner)
+		}
+		if hold {
+			return PolicyHold(note)
+		}
+		return nil
+	default:
+		return errors.New(agentJunkUnknownOwner)
 	}
-	if hold && strings.Contains(note, "无法确认") {
-		return PolicyHold(agentJunkUnknownOwner)
-	}
-	if hold {
-		return PolicyHold(note)
-	}
-	return nil
 }
 
-func (p *aiAgentPolicy) validate(ctx context.Context, e Entry) error {
+func (p aiAgentPolicy) validate(ctx context.Context, e Entry) error {
 	if e.Path != p.path || e.Root != p.root || e.AI == nil || e.AI.Tool != p.tool || e.AI.Kind != p.kind || e.AI.Action != AIActionCleanup {
 		return errors.New(agentJunkChangedOwner)
 	}
@@ -211,6 +217,9 @@ func (p *aiAgentPolicy) validate(ctx context.Context, e Entry) error {
 	snap, err := snapshotOnDevice(ctx, p.path, nil, 0, info)
 	if err != nil || snap.fingerprint != e.fingerprint {
 		return errors.New(agentJunkChanged)
+	}
+	if p.tool == "Codex" {
+		p.bundles = &bundleLookup{fn: p.bundles.fn}
 	}
 	h := holdScan{entry: e}
 	if err := h.keep(p.classify(ctx, info, snap.newest, nil)); err != nil {

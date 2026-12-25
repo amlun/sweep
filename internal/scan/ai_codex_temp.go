@@ -202,6 +202,10 @@ func (p *codexDesktopTempPolicy) classify(ctx context.Context, info os.FileInfo,
 }
 
 func codexOwner(ctx context.Context, process func(context.Context, []string) (bool, bool, error), bundles *bundleLookup) error {
+	return codexOwnerForAction(ctx, process, bundles, AIActionCleanup)
+}
+
+func codexOwnerForAction(ctx context.Context, process func(context.Context, []string) (bool, bool, error), bundles *bundleLookup, action AIAction) error {
 	if process == nil {
 		process = defaultProcess
 	}
@@ -215,6 +219,9 @@ func codexOwner(ctx context.Context, process func(context.Context, []string) (bo
 	}
 	var reasons []string
 	if !processKnown || !bundleKnown {
+		if action == AIActionSession {
+			return errors.New(codexDesktopTempOwner)
+		}
 		reasons = append(reasons, codexDesktopTempOwner)
 	}
 	if running {
