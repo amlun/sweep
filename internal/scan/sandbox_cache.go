@@ -54,7 +54,10 @@ func scanContainerCache(ctx context.Context, scope rules.Cleanup, o Options, r *
 	if strings.HasSuffix(scope.Root, "/cefcache") {
 		return scanWeComCefCache(ctx, scope, o, r, tick, add)
 	}
-	if appleContainerLeaf(scope.Root) {
+	if containerCacheChildren(scope.Root) {
+		if containerTmpRoot(scope.Root) {
+			return scanContainerTmpChildren(ctx, scope, o, r, tick, add)
+		}
 		return scanCacheChildren(ctx, scope, o, r, tick, add, scope.Root, containerBundleID(scope.Root))
 	}
 	if feishuSandboxCacheRoot(scope.Root) {
@@ -67,6 +70,80 @@ func scanContainerCache(ctx context.Context, scope rules.Cleanup, o Options, r *
 
 func appleContainerLeaf(root string) bool {
 	return strings.Contains(root, "/Containers/com.apple.") && (strings.HasSuffix(root, "/Data/Library/Caches") || strings.HasSuffix(root, "/Data/tmp"))
+}
+
+func containerTmpRoot(root string) bool {
+	return strings.HasSuffix(root, "/Containers/com.utmapp.UTM/Data/tmp") || strings.HasSuffix(root, "/Containers/com.microsoft.Word/Data/tmp") || strings.HasSuffix(root, "/Containers/com.microsoft.Excel/Data/tmp")
+}
+
+func containerCacheChildren(root string) bool {
+	return appleContainerLeaf(root) || containerTmpRoot(root) || strings.HasSuffix(root, "/Containers/com.tencent.WeWorkMac/Data/Library/Caches") || strings.HasSuffix(root, "/Containers/com.utmapp.UTM/Data/Library/Caches") || strings.HasSuffix(root, "/Containers/com.wuziqi.SenPlayer/Data/tmp/videoCache")
+}
+
+func skipContainerTmpName(name string) bool {
+	lower := strings.ToLower(name)
+	switch lower {
+	case "lock", "locks", "config", "session", "sessions", "clipboard", "plugin", "plugins", "plugin-market", "pluginmarket":
+		return true
+	}
+	return strings.Contains(lower, "lock") || strings.HasPrefix(lower, "clipboard") || strings.Contains(lower, "plugin-market")
+}
+
+func skipContainerTmpChild(path string, name string) bool {
+	if skipContainerTmpName(name) {
+		return true
+	}
+	info, err := os.Lstat(path)
+	if err != nil {
+		return true
+	}
+	mode := info.Mode()
+	return mode&os.ModeSocket != 0 || mode&os.ModeNamedPipe != 0 || mode&os.ModeDevice != 0
+}
+
+func scanContainerTmpChildren(ctx context.Context, scope rules.Cleanup, o Options, r *Result, tick func(int64), add func(Entry) error) error {
+	if err := securePath(scope.Root); err != nil {
+		if !errors.Is(err, os.ErrNotExist) {
+			r.warnError(err)
+		}
+		return nil
+	}
+	bundle := containerBundleID(scope.Root)
+	return continueScan(ctx, r, eachDir(ctx, scope.Root, func(de os.DirEntry) error {
+		path := filepath.Join(scope.Root, de.Name())
+		if skipContainerTmpChild(path, de.Name()) {
+			return nil
+		}
+		if bundle != "" {
+			if hold, note, err := o.holdRunningBundle(ctx, bundle); err != nil {
+				return err
+			} else if hold {
+				return addHeldPath(ctx, scope, o, scope.Root, path, note, tick, add)
+			}
+		}
+		return offerCleanupPath(ctx, scope, o, r, tick, add, scope.Root, path)
+	}))
+}
+
+func scanCrashReporter(ctx context.Context, scope rules.Cleanup, o Options, r *Result, tick func(int64), add func(Entry) error) error {
+	if err := securePath(scope.Root); err != nil {
+		if !errors.Is(err, os.ErrNotExist) {
+			r.warnError(err)
+		}
+		return nil
+	}
+	cutoff := o.Now.AddDate(0, 0, -scope.MinAgeDays)
+	return continueScan(ctx, r, eachDir(ctx, scope.Root, func(de os.DirEntry) error {
+		path := filepath.Join(scope.Root, de.Name())
+		info, err := os.Lstat(path)
+		if err != nil || !info.Mode().IsRegular() || info.Mode()&os.ModeSymlink != 0 {
+			return nil
+		}
+		if info.ModTime().After(cutoff) {
+			return nil
+		}
+		return offerCleanupPath(ctx, scope, o, r, tick, add, scope.Root, path)
+	}))
 }
 
 func containerBundleID(root string) string {
@@ -214,14 +291,12 @@ func offerCleanupPath(ctx context.Context, scope rules.Cleanup, o Options, r *Re
 	policy.exact = ""
 	e = withRule(e, &policy)
 	if o.policy.idle {
-		busy, err := fileBusy(ctx, o.policy, o.openFiles, path)
+		open, known, err := occupancyState(ctx, o.policy, o.openFiles, path)
 		if err != nil {
 			return err
 		}
-		if busy {
-			e.Removable = false
-			e.Note = "文件仍在使用或无法确认，已保留"
-			return add(e)
+		if known && open || !known {
+			return add(applyOccupancy(e, open, known))
 		}
 	}
 	if snap, snapErr := snapshot(ctx, path, tick, 0); snapErr == nil && snap.newest.After(o.Now.AddDate(0, 0, -o.CacheDays)) {
@@ -277,6 +352,16 @@ func validateAlignedCachePath(scope rules.Cleanup, path string) error {
 	if scope.DiagnosticReports {
 		if path != scope.Root {
 			return errors.New("诊断报告路径已变化，已保留")
+		}
+		return nil
+	}
+	if scope.CrashReporter {
+		if filepath.Dir(path) != scope.Root {
+			return errors.New("崩溃报告路径已变化，已保留")
+		}
+		info, err := os.Lstat(path)
+		if err != nil || !info.Mode().IsRegular() || info.Mode()&os.ModeSymlink != 0 {
+			return errors.New("崩溃报告路径已变化，已保留")
 		}
 		return nil
 	}
@@ -357,9 +442,9 @@ func validateAlignedCachePath(scope rules.Cleanup, path string) error {
 		}
 		return errors.New("飞书缓存路径已变化，已保留")
 	}
-	if appleContainerLeaf(scope.Root) {
+	if containerCacheChildren(scope.Root) {
 		rel, err := filepath.Rel(scope.Root, path)
-		if err == nil && oneDirectoryName(rel) {
+		if err == nil && oneDirectoryName(rel) && (!containerTmpRoot(scope.Root) || !skipContainerTmpChild(path, rel)) {
 			return nil
 		}
 		return errors.New("沙盒缓存路径已变化，已保留")

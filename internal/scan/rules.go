@@ -95,6 +95,7 @@ func scanRuleScopes(ctx context.Context, o Options, r *Result, tick func(int64),
 		}
 		options := o
 		options.CacheDays = scope.MinAgeDays
+		options.ownedRoots = owned
 		options.ProtectedPaths = slices.Clone(o.ProtectedPaths)
 		// Residual protection includes whole unfinished roots, which may equal
 		// or contain this scope's root rather than be strict descendants.
@@ -146,6 +147,18 @@ func scanRuleScopes(ctx context.Context, o Options, r *Result, tick func(int64),
 			}
 			continue
 		}
+		if scope.CrashReporter {
+			if err := continueScan(ctx, r, scanCrashReporter(ctx, scope, options, r, tick, add)); err != nil {
+				return err
+			}
+			continue
+		}
+		if strings.HasSuffix(scope.Root, "/obsidian/Service Worker/CacheStorage") {
+			if err := continueScan(ctx, r, scanServiceWorkerCache(ctx, scope.Root, scope, options, r, tick, add)); err != nil {
+				return err
+			}
+			continue
+		}
 		if len(scope.Processes) > 0 {
 			if _, err := os.Lstat(scope.Root); errors.Is(err, os.ErrNotExist) {
 				continue
@@ -159,7 +172,7 @@ func scanRuleScopes(ctx context.Context, o Options, r *Result, tick func(int64),
 					if err := continueScan(ctx, r, scanBrowserProfiles(ctx, scope, options, r, tick, func(e Entry) error {
 						e.Removable = false
 						e.Note = note
-						if e.info != nil && knownRunningHold(note) && !containsProtectedDescendant(e.Path, options.policy.protected) {
+						if e.info != nil && confirmableHold(note) && !containsProtectedDescendant(e.Path, options.policy.protected) {
 							e.PolicyHold = note
 						}
 						return add(e)
@@ -234,7 +247,7 @@ func scanRuleScopes(ctx context.Context, o Options, r *Result, tick func(int64),
 		}
 		err := eachDir(ctx, scope.Root, func(de os.DirEntry) error {
 			path := filepath.Join(scope.Root, de.Name())
-			if isCoveredByProtection(path, options.ProtectedPaths) {
+			if isCoveredByProtection(path, options.ProtectedPaths) || ownsNarrowerRoot(path, options.ownedRoots) {
 				return nil
 			}
 			depth := 0
@@ -301,8 +314,13 @@ func (p *cleanupPolicy) validate(ctx context.Context, e Entry, snap treeSnapshot
 			return err
 		}
 	}
-	if p.scope.ContainerCache || p.scope.SandboxCaches || p.scope.GroupCaches || p.scope.DiagnosticReports {
+	if p.scope.ContainerCache || p.scope.SandboxCaches || p.scope.GroupCaches || p.scope.DiagnosticReports || p.scope.CrashReporter {
 		if err := validateAlignedCachePath(p.scope, e.Path); err != nil {
+			return err
+		}
+	}
+	if strings.HasSuffix(p.scope.Root, "/obsidian/Service Worker/CacheStorage") {
+		if err := validateServiceWorkerCachePath(p.scope.Root, e.Path); err != nil {
 			return err
 		}
 	}
@@ -346,7 +364,7 @@ func (p *cleanupPolicy) validate(ctx context.Context, e Entry, snap treeSnapshot
 			err = probeErr
 			label := strings.Join(p.processes, "、")
 			if err == nil && !known {
-				err = errors.New("无法确认 " + label + " 是否在运行，已保留")
+				err = PolicyHold("无法确认 " + label + " 是否在运行，已保留")
 			} else if err == nil && running {
 				err = PolicyHold(label + " 运行中，已保留")
 			}
@@ -369,23 +387,35 @@ func (p *cleanupPolicy) validate(ctx context.Context, e Entry, snap treeSnapshot
 				if _, known, err := c.bundles.get(ctx); err != nil {
 					return err
 				} else if !known {
-					return errors.New("无法确认应用运行状态，已保留")
+					err := PolicyHold("无法确认应用运行状态，已保留")
+					if !acceptHold(e, err) {
+						return err
+					}
 				}
 			}
 			if hold, note, err := holdBundle(ctx, c.bundles, name); err != nil {
 				return err
 			} else if hold && !acceptHold(e, PolicyHold(note)) {
+				if confirmableHold(note) {
+					return PolicyHold(note)
+				}
 				return errors.New(note)
 			}
 		}
 	}
 	if p.idle {
-		busy, err := fileBusy(ctx, p, c.openFiles, e.Path)
+		open, known, err := occupancyState(ctx, p, c.openFiles, e.Path)
 		if err != nil {
 			return err
 		}
-		if busy {
-			return errors.New("文件仍在使用或无法确认，已保留")
+		if known && open {
+			return errors.New(fileInUseText)
+		}
+		if !known {
+			err := PolicyHold(fileUnknownText)
+			if !acceptHold(e, err) {
+				return err
+			}
 		}
 	}
 	if IsProtected(e.Path, p.protected) || e.Override && containsProtectedDescendant(e.Path, p.protected) {

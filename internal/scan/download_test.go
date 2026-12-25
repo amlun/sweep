@@ -43,8 +43,8 @@ func TestIncompleteDownloadsStayClosedAndIdle(t *testing.T) {
 	unknown := func(context.Context, string) (bool, bool, error) { return false, false, nil }
 	r = Run(context.Background(), Options{Mode: Deep, Home: home, OpenFile: unknown, Process: idleOwners}, nil)
 	for _, e := range r.Entries {
-		if e.RuleID == "downloads.incomplete" && (e.Removable || e.PolicyKept()) {
-			t.Fatal("unknown open state still offered a download")
+		if e.RuleID == "downloads.incomplete" && (e.Removable || !e.PolicyKept()) {
+			t.Fatal("unknown open state was not confirmable")
 		}
 	}
 	var calls int

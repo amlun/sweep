@@ -95,6 +95,7 @@ var bases = map[string]capability{
 	"bun_install_cache":     {".bun/install/cache", true, false, false},
 	"xcode_products":        {"Library/Developer/Xcode/Products", true, false, false},
 	"app_support_cache":     {"Library/Application Support", true, false, false},
+	"crash_reporter":        {"Library/Application Support/CrashReporter", true, false, false},
 	"vscode_extensions":     {".vscode/extensions", true, false, false},
 	"cursor_extensions":     {".cursor/extensions", true, false, false},
 	"cookies":               {"Library/Cookies", false, true, true},
@@ -114,36 +115,37 @@ var bases = map[string]capability{
 // Application Support contains settings, sessions and extension data alongside
 // caches. Only these exact application-owned cache leaves may enter cleanup rules.
 var appSupportCacheOwners = map[string][]string{
-	"obsidian/Cache":                      {"Obsidian", "Electron"},
-	"obsidian/Code Cache":                 {"Obsidian", "Electron"},
-	"Microsoft/Teams/Application Cache":   {"Microsoft Teams", "Teams", "Electron"},
-	"discord/Cache":                       {"Discord", "Electron"},
-	"discord/Code Cache":                  {"Discord", "Electron"},
-	"discord/GPUCache":                    {"Discord", "Electron"},
-	"Slack/Cache":                         {"Slack", "Electron"},
-	"Slack/Code Cache":                    {"Slack", "Electron"},
-	"Slack/GPUCache":                      {"Slack", "Electron"},
-	"Microsoft/Teams/Cache":               {"Microsoft Teams", "Teams", "Electron"},
-	"Microsoft/Teams/Code Cache":          {"Microsoft Teams", "Teams", "Electron"},
-	"Microsoft/Teams/GPUCache":            {"Microsoft Teams", "Teams", "Electron"},
-	"Microsoft/Teams/logs":                {"Microsoft Teams", "Teams", "Electron"},
-	"iDingTalk/log":                       {"DingTalk"},
-	"iDingTalk/holmeslogs":                {"DingTalk"},
-	"legcord/Cache":                       {"Legcord", "Electron"},
-	"legcord/Code Cache":                  {"Legcord", "Electron"},
-	"legcord/GPUCache":                    {"Legcord", "Electron"},
-	"vesktop/sessionData/Cache":           {"vesktop", "Electron"},
-	"vesktop/sessionData/Code Cache":      {"vesktop", "Electron"},
-	"LarkShell/Cache":                     {"Feishu", "Lark"},
-	"LarkShell/Code Cache":                {"Feishu", "Lark"},
-	"LarkShell/GPUCache":                  {"Feishu", "Lark"},
-	"LarkShell/DawnGraphiteCache":         {"Feishu", "Lark"},
-	"LarkShell/DawnWebGPUCache":           {"Feishu", "Lark"},
-	"LarkInternational/Cache":             {"Feishu", "Lark"},
-	"LarkInternational/Code Cache":        {"Feishu", "Lark"},
-	"LarkInternational/GPUCache":          {"Feishu", "Lark"},
-	"LarkInternational/DawnGraphiteCache": {"Feishu", "Lark"},
-	"LarkInternational/DawnWebGPUCache":   {"Feishu", "Lark"},
+	"obsidian/Cache":                       {"Obsidian", "Electron"},
+	"obsidian/Code Cache":                  {"Obsidian", "Electron"},
+	"obsidian/Service Worker/CacheStorage": {"Obsidian", "Electron"},
+	"Microsoft/Teams/Application Cache":    {"Microsoft Teams", "Teams", "Electron"},
+	"discord/Cache":                        {"Discord", "Electron"},
+	"discord/Code Cache":                   {"Discord", "Electron"},
+	"discord/GPUCache":                     {"Discord", "Electron"},
+	"Slack/Cache":                          {"Slack", "Electron"},
+	"Slack/Code Cache":                     {"Slack", "Electron"},
+	"Slack/GPUCache":                       {"Slack", "Electron"},
+	"Microsoft/Teams/Cache":                {"Microsoft Teams", "Teams", "Electron"},
+	"Microsoft/Teams/Code Cache":           {"Microsoft Teams", "Teams", "Electron"},
+	"Microsoft/Teams/GPUCache":             {"Microsoft Teams", "Teams", "Electron"},
+	"Microsoft/Teams/logs":                 {"Microsoft Teams", "Teams", "Electron"},
+	"iDingTalk/log":                        {"DingTalk"},
+	"iDingTalk/holmeslogs":                 {"DingTalk"},
+	"legcord/Cache":                        {"Legcord", "Electron"},
+	"legcord/Code Cache":                   {"Legcord", "Electron"},
+	"legcord/GPUCache":                     {"Legcord", "Electron"},
+	"vesktop/sessionData/Cache":            {"vesktop", "Electron"},
+	"vesktop/sessionData/Code Cache":       {"vesktop", "Electron"},
+	"LarkShell/Cache":                      {"Feishu", "Lark"},
+	"LarkShell/Code Cache":                 {"Feishu", "Lark"},
+	"LarkShell/GPUCache":                   {"Feishu", "Lark"},
+	"LarkShell/DawnGraphiteCache":          {"Feishu", "Lark"},
+	"LarkShell/DawnWebGPUCache":            {"Feishu", "Lark"},
+	"LarkInternational/Cache":              {"Feishu", "Lark"},
+	"LarkInternational/Code Cache":         {"Feishu", "Lark"},
+	"LarkInternational/GPUCache":           {"Feishu", "Lark"},
+	"LarkInternational/DawnGraphiteCache":  {"Feishu", "Lark"},
+	"LarkInternational/DawnWebGPUCache":    {"Feishu", "Lark"},
 
 	"Code/Cache":                           {"Code", "Electron"},
 	"Code/CachedData":                      {"Code", "Electron"},
@@ -252,6 +254,12 @@ var containerCacheOwners = map[string][]string{
 	"com.bytedance.macos.feishu/Data/Library/Application Support/LarkShell/iron/users": {"Feishu", "Lark"},
 	"com.tencent.WeWorkMac/Data/Library/Application Support/WXWork/Log":                {"WeCom", "WXWork", "WeComAgent"},
 	"com.tencent.WeWorkMac/Data/Documents/cefcache":                                    {"WeCom", "WXWork", "WeComAgent"},
+	"com.tencent.WeWorkMac/Data/Library/Caches":                                        {"WeCom", "WXWork", "WeComAgent"},
+	"com.utmapp.UTM/Data/Library/Caches":                                               {"UTM"},
+	"com.utmapp.UTM/Data/tmp":                                                          {"UTM"},
+	"com.wuziqi.SenPlayer/Data/tmp/videoCache":                                         {"SenPlayer"},
+	"com.microsoft.Word/Data/tmp":                                                      {"Microsoft Word"},
+	"com.microsoft.Excel/Data/tmp":                                                     {"Microsoft Excel"},
 	"com.apple.AppStore/Data/Library/Caches":                                           {"AppStore", "appstoreagent"},
 	"com.apple.stocks/Data/Library/Caches":                                             {"Stocks", "StocksKitService"},
 	"com.apple.AvatarUI.AvatarPickerMemojiPicker/Data/Library/Caches":                  {"AvatarPickerMemojiPicker"},
@@ -293,9 +301,18 @@ var browserCacheOwners = map[string][]string{
 	"Application Support/Arc/Crashpad/completed":                                    {"Arc", "Arc Helper"},
 	"Application Support/Arc/User Data/Crashpad/completed":                          {"Arc", "Arc Helper"},
 	"Application Support/Vivaldi/Crashpad/completed":                                {"Vivaldi", "Vivaldi Helper"},
+	"Application Support/QQBrowser3/Crashpad/completed":                             {"QQBrowser3", "QQBrowser3 Helper"},
 	"Containers/com.apple.Safari/Data/Library/Caches/WebKit/NetworkCache":           {"Safari"},
 	"Containers/com.apple.Safari/Data/Library/Caches/com.apple.Safari/WebKitCache":  {"Safari"},
 	"Containers/com.apple.Safari/Data/Library/Caches/com.apple.Safari/fsCachedData": {"Safari"},
+	"Caches/Chromium":                                                               {"Chromium", "Chromium Helper"},
+	"Application Support/Chromium":                                                  {"Chromium", "Chromium Helper"},
+	"Caches/Dia/User Data":                                                          {"Dia", "Dia Helper"},
+	"Application Support/Dia/User Data":                                             {"Dia", "Dia Helper"},
+	"Caches/net.imput.helium":                                                       {"Helium", "Helium Helper"},
+	"Application Support/net.imput.helium":                                          {"Helium", "Helium Helper"},
+	"Caches/com.tencent.QQBrowser3":                                                 {"QQBrowser3", "QQBrowser3 Helper"},
+	"Application Support/QQBrowser3":                                                {"QQBrowser3", "QQBrowser3 Helper"},
 	"Caches/LarkShell":                                                              {"Feishu", "Lark"},
 	"Caches/LarkInternational":                                                      {"Feishu", "Lark"},
 	"Caches/com.tencent.xinWeChat":                                                  {"WeChat", "Weixin", "WeChatAppEx"},
@@ -320,7 +337,7 @@ func BrowserLeaves(root string) (profile, shared []string) {
 		profile = []string{"Cache", "Code Cache", "GPUCache", "ShaderCache", "DawnCache", "DawnGraphiteCache", "DawnWebGPUCache", "GrShaderCache", "GraphiteDawnCache", "Application Cache", "Service Worker/CacheStorage"}
 		if strings.Contains(root, "/Application Support/") {
 			shared = []string{"ShaderCache", "GrShaderCache", "GraphiteDawnCache", "DawnCache", "component_crx_cache"}
-			if strings.HasSuffix(root, "/Application Support/Google/Chrome") {
+			if strings.HasSuffix(root, "/Application Support/Google/Chrome") || strings.HasSuffix(root, "/Application Support/Dia/User Data") || strings.HasSuffix(root, "/Application Support/net.imput.helium") {
 				shared = append(shared, "GPUPersistentCache", "extensions_crx_cache")
 			}
 		}
@@ -447,6 +464,9 @@ func validate(r rule) error {
 		if (r.Target.Base == "diagnostic_reports" || r.Target.Base == "library_reports") && (path != "" || r.Category != "日志文件" || !r.Idle) {
 			return errors.New("diagnostic reports stay on their own log roots")
 		}
+		if r.Target.Base == "crash_reporter" && (path != "" || r.Category != "日志文件" || !r.Idle || r.MinAgeDays < 30) {
+			return errors.New("crash reporter cleanup stays on aged report files")
+		}
 		if (r.Target.Base == "developer_cache" || r.Target.Base == "npm") && path == "" {
 			return errors.New("developer cleanup must name a cache subdirectory")
 		}
@@ -502,12 +522,12 @@ func validate(r rule) error {
 		if r.Target.Base == "app_support_cache" {
 			if r.ProfileCache {
 				layout, supported := profileLayouts[path]
-				if !supported || !slices.Equal(r.Processes, layout.owners) || len(r.Modes) != 1 || r.Modes[0] != "deep" || r.Category != "应用缓存" || r.Idle || len(r.Extensions) > 0 || (layout.whole && r.MinAgeDays < 7) {
+				if !supported || !slices.Equal(r.Processes, layout.owners) || !cleanupModes(r.Modes) || r.Category != "应用缓存" || r.Idle || len(r.Extensions) > 0 || (layout.whole && r.MinAgeDays < 7) {
 					return errors.New("invalid application profile cache scope or policy")
 				}
 			} else {
 				owners, supported := appSupportCacheOwners[path]
-				if !supported || !slices.Equal(r.Processes, owners) || len(r.Modes) != 1 || r.Modes[0] != "deep" {
+				if !supported || !slices.Equal(r.Processes, owners) || !cleanupModes(r.Modes) {
 					return errors.New("application-support cleanup requires a known cache path and owner")
 				}
 				if appSupportLogPath(path) {
@@ -577,7 +597,7 @@ func validateProcesses(names []string) error {
 	seen := make(map[string]bool)
 	for _, name := range names {
 		// Keep arbitrary commands invalid; these are known macOS executable names.
-		knownSpacedName := slices.Contains([]string{"Google Chrome", "Google Chrome Helper", "Microsoft Edge", "Microsoft Edge Helper", "Brave Browser", "Brave Browser Helper", "Microsoft Teams", "Arc Helper", "Vivaldi Helper", "Code - Insiders", "Trae CN", "Antigravity IDE", "GitHub Desktop"}, name)
+		knownSpacedName := slices.Contains([]string{"Google Chrome", "Google Chrome Helper", "Microsoft Edge", "Microsoft Edge Helper", "Brave Browser", "Brave Browser Helper", "Microsoft Teams", "Microsoft Word", "Microsoft Excel", "Arc Helper", "Vivaldi Helper", "Chromium Helper", "Dia Helper", "Helium Helper", "QQBrowser3 Helper", "Code - Insiders", "Trae CN", "Antigravity IDE", "GitHub Desktop"}, name)
 		if seen[name] || len(name) > 64 || !identifier(name) && !knownSpacedName {
 			return errors.New("owner process must be an executable name")
 		}
@@ -719,6 +739,7 @@ type Cleanup struct {
 	ContainerCache                   bool
 	WeChatWeb                        bool
 	DiagnosticReports                bool
+	CrashReporter                    bool
 }
 
 func (s *Set) Cleanup(home, mode string, userDays int) ([]Cleanup, error) {
@@ -758,6 +779,7 @@ func (s *Set) Cleanup(home, mode string, userDays int) ([]Cleanup, error) {
 				ContainerCache:    r.Target.Base == "container_cache",
 				WeChatWeb:         r.Target.Base == "container_cache" && strings.HasSuffix(r.Target.Path, "/radium/web/profiles"),
 				DiagnosticReports: r.Target.Base == "diagnostic_reports" || r.Target.Base == "library_reports",
+				CrashReporter:     r.Target.Base == "crash_reporter",
 			})
 		}
 	}
@@ -865,4 +887,16 @@ func (s *Set) Projects(mode string) []Project {
 
 func appSupportLogPath(path string) bool {
 	return strings.HasSuffix(path, "/logs") || path == "iDingTalk/log" || path == "iDingTalk/holmeslogs"
+}
+
+func cleanupModes(modes []string) bool {
+	if len(modes) == 0 {
+		return false
+	}
+	for _, mode := range modes {
+		if mode != "smart" && mode != "deep" {
+			return false
+		}
+	}
+	return true
 }

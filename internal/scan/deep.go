@@ -25,6 +25,15 @@ func isCoveredByProtection(path string, protected []string) bool {
 	return false
 }
 
+func ownsNarrowerRoot(path string, owned []string) bool {
+	for _, root := range owned {
+		if pathBelow(path, root) {
+			return true
+		}
+	}
+	return false
+}
+
 // containsProtectedDescendant reports whether a protected path is strictly below path.
 func containsProtectedDescendant(path string, protected []string) bool {
 	for _, p := range protected {
@@ -183,14 +192,12 @@ func deepTree(ctx context.Context, root, path, category string, depth int, rootI
 		}
 		entry := withRule(Entry{Path: path, Root: root, Name: fi.Name(), Category: category, Note: "已超过保留期限", Size: snap.size, Modified: fi.ModTime(), Directory: fi.IsDir(), Removable: true, info: fi, fingerprint: snap.fingerprint}, o.policy)
 		if o.policy != nil && o.policy.idle {
-			busy, err := fileBusy(ctx, o.policy, o.openFiles, path)
+			open, known, err := occupancyState(ctx, o.policy, o.openFiles, path)
 			if err != nil {
 				return snap, nil, err
 			}
-			if busy {
-				entry.Removable = false
-				entry.Note = "文件仍在使用或无法确认，已保留"
-				entries = []Entry{entry}
+			if known && open || !known {
+				entries = []Entry{applyOccupancy(entry, open, known)}
 				return snap, entries, nil
 			}
 		}

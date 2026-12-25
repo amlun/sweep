@@ -255,6 +255,35 @@ func fileBusy(ctx context.Context, p *cleanupPolicy, files *openFileLookup, path
 	return !known || open, nil
 }
 
+const (
+	fileInUseText   = "文件仍在使用，已保留"
+	fileUnknownText = "无法确认文件占用，已保留"
+)
+
+func occupancyState(ctx context.Context, p *cleanupPolicy, files *openFileLookup, path string) (open, known bool, err error) {
+	probe := p.openFile
+	if probe == nil {
+		if files == nil {
+			files = &openFileLookup{}
+		}
+		probe = files.open
+	}
+	return probe(ctx, path)
+}
+
+func applyOccupancy(e Entry, open, known bool) Entry {
+	if known && open {
+		e.Removable = false
+		e.Note = fileInUseText
+		e.PolicyHold = ""
+		return e
+	}
+	if !known {
+		return HoldForPolicy(e, fileUnknownText)
+	}
+	return e
+}
+
 // processPattern matches an argument list containing one of names as a whole
 // argument or path base name. Interpreted tools (npm, pip, brew.rb) and JVM
 // daemons report their interpreter as the process name, so only their

@@ -192,7 +192,7 @@ func scanChildren(ctx context.Context, root, category string, readOnly bool, o O
 		}
 		path := filepath.Join(root, de.Name())
 		o.locate(path, "检查"+category)
-		if !readOnly && IsProtected(path, o.ProtectedPaths) {
+		if !readOnly && (IsProtected(path, o.ProtectedPaths) || ownsNarrowerRoot(path, o.ownedRoots)) {
 			return nil
 		}
 		if hold, note, err := o.holdRunningBundle(ctx, de.Name()); err != nil {
@@ -228,14 +228,12 @@ func scanChildren(ctx context.Context, root, category string, readOnly bool, o O
 		e := Entry{Path: path, Root: root, Name: de.Name(), Category: category, Size: snap.size, Modified: fi.ModTime(), Removable: !readOnly, Directory: fi.IsDir(), info: fi, fingerprint: snap.fingerprint}
 		e = withRule(e, o.policy)
 		if o.policy != nil && o.policy.idle {
-			busy, err := fileBusy(ctx, o.policy, o.openFiles, path)
+			open, known, err := occupancyState(ctx, o.policy, o.openFiles, path)
 			if err != nil {
 				return err
 			}
-			if busy {
-				e.Removable = false
-				e.Note = "文件仍在使用或无法确认，已保留"
-				return add(e)
+			if known && open || !known {
+				return add(applyOccupancy(e, open, known))
 			}
 		}
 		if o.policy != nil && !readOnly && snap.newest.After(o.Now.AddDate(0, 0, -o.CacheDays)) {

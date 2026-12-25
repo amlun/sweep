@@ -36,6 +36,13 @@ func knownRunningHold(note string) bool {
 	return running && !strings.Contains(note, "无法确认")
 }
 
+func confirmableHold(note string) bool {
+	if knownRunningHold(note) {
+		return true
+	}
+	return strings.Contains(note, "无法确认") && (strings.Contains(note, "是否在运行") || strings.Contains(note, "应用运行状态") || strings.Contains(note, "文件占用"))
+}
+
 // overrideAllows reports whether reason was included in the warning the user accepted.
 func overrideAllows(e Entry, reason string) bool {
 	if !e.Override || reason == "" || e.PolicyHold == "" {
@@ -133,10 +140,10 @@ func holdRecent(e Entry) Entry {
 	return e
 }
 
-// withHoldSnapshot captures a removal snapshot for a known-running hold.
-// Unknown state, links, and protected descendants stay blocked.
+// withHoldSnapshot captures a removal snapshot for a confirmable hold.
+// Open files, links, and protected descendants stay blocked.
 func withHoldSnapshot(ctx context.Context, root, path string, e Entry, p *cleanupPolicy, tick func(int64)) Entry {
-	if p == nil || !knownRunningHold(e.Note) || e.info != nil || !within(root, path) {
+	if p == nil || !confirmableHold(e.Note) || e.info != nil || path != root && !within(root, path) {
 		return e
 	}
 	if IsProtected(path, p.protected) || containsProtectedDescendant(path, p.protected) {

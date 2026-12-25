@@ -48,8 +48,8 @@ func TestOpenLogsAndRunningBrewAreKept(t *testing.T) {
 			unknownLog = &r.Entries[i]
 		}
 	}
-	if unknownLog == nil || unknownLog.Removable || unknownLog.PolicyKept() {
-		t.Fatalf("unknown open state still offered a log: %+v", r.Entries)
+	if unknownLog == nil || unknownLog.Removable || !unknownLog.PolicyKept() {
+		t.Fatalf("unknown open state was not confirmable: %+v", r.Entries)
 	}
 	running := func(context.Context, []string) (bool, bool, error) { return true, true, nil }
 	r = Run(context.Background(), Options{Mode: Deep, Home: home, OpenFile: closed, Process: running}, nil)

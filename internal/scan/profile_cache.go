@@ -125,7 +125,7 @@ func addHeldCandidate(ctx context.Context, scope rules.Cleanup, o Options, path,
 	e.Removable = false
 	e.Note = note
 	e = withHoldSnapshot(ctx, scope.Root, path, e, o.policy, tick)
-	if e.PolicyHold == "" && knownRunningHold(note) {
+	if e.PolicyHold == "" && confirmableHold(note) {
 		e.PolicyHold = note
 	}
 	return add(e)

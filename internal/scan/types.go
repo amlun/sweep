@@ -53,11 +53,12 @@ type Options struct {
 	ProjectIdleDays int
 	// AIPaths overrides known tool storage roots. Missing keys use Home-based
 	// defaults. Only the AI workflow consumes these explicitly scoped locations.
-	AIPaths   map[string]string
-	bundles   *bundleLookup
-	openFiles *openFileLookup
-	policy    *cleanupPolicy
-	location  func(string, string)
+	AIPaths    map[string]string
+	bundles    *bundleLookup
+	openFiles  *openFileLookup
+	policy     *cleanupPolicy
+	ownedRoots []string
+	location   func(string, string)
 }
 
 func (o Options) locate(path, phase string) {

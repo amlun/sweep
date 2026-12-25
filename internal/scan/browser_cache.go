@@ -61,7 +61,7 @@ func scanBrowserProfiles(ctx context.Context, scope rules.Cleanup, o Options, r 
 			e.Note = err.Error()
 			if reason, ok := holdReason(err); ok {
 				e.PolicyHold = reason
-			} else if knownRunningHold(err.Error()) {
+			} else if confirmableHold(err.Error()) {
 				e.PolicyHold = err.Error()
 			}
 		}
@@ -222,6 +222,8 @@ func scanServiceWorkerCache(ctx context.Context, cachePath string, scope rules.C
 					e.Note = err.Error()
 					if reason, ok := holdReason(err); ok {
 						e.PolicyHold = reason
+					} else if confirmableHold(err.Error()) {
+						e.PolicyHold = err.Error()
 					}
 				}
 				return add(e)
@@ -332,4 +334,19 @@ func browserCacheMetadataFragment(scope rules.Cleanup, path string) bool {
 		}
 	}
 	return false
+}
+
+func validateServiceWorkerCachePath(root, path string) error {
+	rel, err := filepath.Rel(root, path)
+	if err != nil {
+		return errors.New("缓存路径已变化，已保留")
+	}
+	parts := strings.Split(rel, string(filepath.Separator))
+	if len(parts) == 2 && oneDirectoryName(parts[0]) && oneDirectoryName(parts[1]) {
+		return nil
+	}
+	if len(parts) >= 5 && oneDirectoryName(parts[0]) && parts[1] == "Service Worker" && parts[2] == "CacheStorage" && oneDirectoryName(parts[3]) && oneDirectoryName(parts[4]) {
+		return nil
+	}
+	return errors.New("缓存路径已变化，已保留")
 }

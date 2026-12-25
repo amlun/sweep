@@ -41,7 +41,7 @@ Sweep 是一款开源的 macOS 清理与空间整理工具，用 Go 和 [mygo](h
 
 | 功能 | 内容 |
 | --- | --- |
-| **日常清理** | 常用应用缓存、Chrome / Safari / Edge / Brave / Firefox / 微信 / 飞书缓存、日志、诊断报告、沙盒缓存、部分系统容器缓存和 Xcode 构建缓存。<br>最近 7 天内修改的一般缓存和日志会列出，确认后可选。浏览器或微信确认退出且缓存未被占用时，可整项清理已知缓存目录，不受该期限限制。<br>Firefox 覆盖 `Library/Caches/Firefox/{Profiles/*,*}/cache2` 和 `Library/Application Support/Firefox/Profiles/*/cache2`。 |
+| **日常清理** | 常用应用缓存、Chrome / Safari / Edge / Brave / Chromium / Dia / Helium / QQ 浏览器 / Firefox / 微信 / 飞书缓存、日志、诊断报告、超过 30 天的崩溃报告、沙盒缓存、部分系统容器缓存和 Xcode 构建缓存。Obsidian、Discord 等 Application Support 里的可再生成缓存也会列出。<br>最近 7 天内修改的一般缓存和日志会列出，确认后可选。浏览器或微信的已知缓存目录可整项清理，不受该期限限制。<br>Firefox 覆盖 `Library/Caches/Firefox/{Profiles/*,*}/cache2` 和 `Library/Application Support/Firefox/Profiles/*/cache2`。 |
 | **空间整理** | 开发工具缓存，以及 VS Code、Cursor、CodeBuddy CN、VS Code Insiders、VSCodium、Trae、Trae CN、Windsurf、Kiro、Google Antigravity、Antigravity IDE、GitHub Desktop、Discord、Legcord、Vesktop、Slack、Teams、Obsidian 和钉钉的可再生成缓存或日志。Google Antigravity、Antigravity IDE 与 GitHub Desktop 仅检查 Cache、Code Cache、GPUCache、DawnGraphiteCache 和 DawnWebGPUCache。Postman 分区仅检查 Cache 和 Code Cache。另检查 Notion、Figma、飞书和 Lark 的指定缓存目录。<br>Xcode 构建产物、默认项目目录与已登记项目里的构建产物。按 Bundle ID 盘点应用归属不明的数据。<br>下载和桌面中的旧安装包，可在子目录中查找。ZIP 只有在内容完整且确认为应用或安装包时才会列出。 |
 | **AI 与开发** | Codex、Claude Code、Gemini CLI、Cursor、Ollama、LM Studio、Hugging Face 等工具的数据。<br>会话、模型、运行环境和项目产物分开列出。可清理项显示可选容量，筛选可切换“可清理”和“仅查看”。已验证的 Codex 日志，以及 Claude Code 日志和文件历史，在保留期后可以清理；只因策略保留的项目确认后才能勾选。 |
 | **空间分析** | 目录列表与矩形图联动，一层层看清空间去了哪里。已有明细的目录直接显示；打开还没有明细的子目录时，自动以它为新的分析起点。<br>“常见大占用”入口点击后计量设备备份、模拟器、归档、容器数据、依赖缓存、系统日志及旧下载，不提供清理操作。 |
@@ -76,12 +76,12 @@ Sweep 会在这台 Mac 上记下自己的工作：启动、扫描、清理和错
   - 只读或无法确认归属的数据交还给原工具管理，例如 Ollama 模型和 Playwright 浏览器。Codex 会话只有在根目录和 cache 下的会话索引都读完且都没有引用时才能清理；任一索引引用或读不完时要先确认。
 - **项目产物**在扫描和移入前都会检查源码活动、Git 已跟踪内容和嵌套仓库。
 - **保护清单**里的路径，以及包含它们的父目录，在扫描和移入时都会保留。
-- **浏览器缓存**覆盖 Chrome、Edge、Brave、Arc、Vivaldi、Firefox 和 Safari。
+- **浏览器缓存**覆盖 Chrome、Edge、Brave、Arc、Vivaldi、Chromium、Dia、Helium、QQ 浏览器、Firefox 和 Safari。
   - 按精确缓存目录整项列出，索引和共享数据不拆分清理。
   - Safari 覆盖 NetworkCache、WebKitCache、fsCachedData 和 WebKit 网络缓存。Chrome 支持目录还覆盖 GPUPersistentCache、extensions_crx_cache、已完成的崩溃报告和机型模型缓存。
   - Arc 还覆盖支持目录直属及下一层目录中的固定可再生成缓存叶目录。
   - Service Worker 只清理可核对来源的 CacheStorage。保留 Cookie、历史、密码、Local Storage、IndexedDB 和 ScriptCache。
-  - 进程或文件占用状态未知时保留缓存。应用正在运行时，确认后仍可选。
+  - 文件正在使用时不可选。占用或运行状态无法确认时，确认后可选。
 - **微信缓存**检查用户缓存、容器日志、小程序缓存和网页 Cache / CacheStorage，不进入聊天记录、下载文件或整个容器。
 - **飞书 / Lark 缓存**按 `Library/Caches/LarkShell`、`Library/Caches/LarkInternational` 和沙盒缓存的子目录列出。`security` 和其中的设备密钥保留。
 - **uv 缓存**由 uv 自己管理。

@@ -149,7 +149,7 @@ func TestMoleAlignedCachesAreFoundWithoutScanningEditorState(t *testing.T) {
 	for _, leaf := range []struct{ id, path string }{{"cache", "Cache/Cache_Data/index"}, {"code-cache", "Code Cache/js/index"}} {
 		fixtures["Library/Application Support/obsidian/"+leaf.path] = "app.obsidian." + leaf.id
 	}
-	for _, leaf := range []string{"Cookies", "Local Storage/db", "IndexedDB/db", "Service Worker/CacheStorage/data", "vault/note.md", "GPUCache/data"} {
+	for _, leaf := range []string{"Cookies", "Local Storage/db", "IndexedDB/db", "Service Worker/ScriptCache/data", "vault/note.md", "GPUCache/data"} {
 		fixtures["Library/Application Support/obsidian/"+leaf] = "durable"
 	}
 	fixtures["Library/Application Support/Microsoft/Teams/Application Cache/data"] = "app.teams.application-cache"
@@ -172,6 +172,10 @@ func TestMoleAlignedCachesAreFoundWithoutScanningEditorState(t *testing.T) {
 	for rel := range fixtures {
 		writeFile(t, filepath.Join(home, rel), "fixture")
 	}
+	obsidianSW := filepath.Join(home, "Library/Application Support/obsidian/Service Worker/CacheStorage/abcd1234")
+	writeFile(t, filepath.Join(obsidianSW, "index.txt"), "https://example.com/\n")
+	writeFile(t, filepath.Join(obsidianSW, "cache-uuid/index"), "cache")
+	fixtures["Library/Application Support/obsidian/Service Worker/CacheStorage/abcd1234/cache-uuid/index"] = "app.obsidian.cache-storage"
 	outside := testDir(t)
 	writeFile(t, filepath.Join(outside, "index"), "outside cache")
 	if err := os.MkdirAll(filepath.Join(home, "Library/Application Support/Code/WebStorage"), 0700); err != nil {
@@ -398,7 +402,7 @@ func testCommonAppProfileHolds(t *testing.T, app string) {
 		if len(got.Entries) != 1 || got.Entries[0].Removable {
 			t.Fatalf("%s offered: %+v", state, got)
 		}
-		if (state == "running" || state == "changed") != got.Entries[0].PolicyKept() {
+		if (state == "running" || state == "unknown" || state == "changed") != got.Entries[0].PolicyKept() {
 			t.Fatalf("%s hold mismatch: %+v", state, got)
 		}
 		report := Recycle(ctx, result.Entries, func(string) error { t.Fatalf("recycled while %s", state); return nil })

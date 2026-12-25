@@ -99,7 +99,7 @@ func TestApplicationSupportCleanupAllowsOnlyKnownEditorCaches(t *testing.T) {
 		{"unknown-cache", func(r *rule) { r.Target.Path = "Code/CacheStorage" }, false},
 		{"missing-owner", func(r *rule) { r.Processes = nil }, false},
 		{"weakened-owner", func(r *rule) { r.Processes = []string{"Code"} }, false},
-		{"smart-mode", func(r *rule) { r.Modes = []string{"smart"} }, false},
+		{"smart-mode", func(r *rule) { r.Modes = []string{"smart"} }, true},
 		{"valid-log", func(r *rule) { r.Target.Path, r.Category, r.Idle, r.MinAgeDays = "Code/logs", "日志文件", true, 7 }, true},
 		{"log-without-open-check", func(r *rule) { r.Target.Path, r.Category, r.MinAgeDays = "Code/logs", "日志文件", 7 }, false},
 		{"recent-log", func(r *rule) { r.Target.Path, r.Category, r.Idle, r.MinAgeDays = "Code/logs", "日志文件", true, 1 }, false},
@@ -207,7 +207,7 @@ func TestProfileCacheRulesAreLimitedToKnownEditorRoots(t *testing.T) {
 		{"wrong-root", func(r *rule) { r.Target.Path = "Code/User" }, false},
 		{"cursor-with-wrong-owner", func(r *rule) { r.Target.Path = "Cursor/WebStorage" }, false},
 		{"missing-owner", func(r *rule) { r.Processes = nil }, false},
-		{"smart-mode", func(r *rule) { r.Modes = []string{"smart"} }, false},
+		{"smart-mode", func(r *rule) { r.Modes = []string{"smart"} }, true},
 		{"idle-file-policy", func(r *rule) { r.Idle = true }, false},
 		{"preserve-kind", func(r *rule) { r.Kind, r.ProfileCache, r.Processes = "preserve", true, nil }, false},
 	} {
@@ -422,7 +422,7 @@ func TestRuleResolutionIsImmutableAndBounded(t *testing.T) {
 		t.Fatal(err)
 	}
 	items, err := set.Cleanup("/Users/demo", "deep", 30)
-	if err != nil || len(items) != 204 {
+	if err != nil || len(items) != 221 {
 		t.Fatalf("unexpected cleanup rules: %+v %v", items, err)
 	}
 	roots := map[string]bool{}
@@ -915,7 +915,7 @@ func TestDailyAppCacheCapabilitiesCannotBroadenOrWeakenGuards(t *testing.T) {
 			case "root":
 				r.Target.Path = strings.Split(path, "/")[0]
 			case "mode":
-				r.Modes = []string{"smart"}
+				r.Modes = []string{"uninstall"}
 			case "idle":
 				if !appSupportLogPath(path) {
 					continue
@@ -1190,7 +1190,7 @@ func TestCommonAppProfileCapabilities(t *testing.T) {
 			func(r *rule) { r.Target.Path = strings.Split(r.Target.Path, "/")[0] },
 			func(r *rule) { r.MinAgeDays = 0 },
 			func(r *rule) { r.ProfileCache = false },
-			func(r *rule) { r.Modes = []string{"smart"} },
+			func(r *rule) { r.Modes = []string{"uninstall"} },
 		} {
 			changed := r
 			edit(&changed)
