@@ -11,11 +11,15 @@ import (
 	jsonv2 "encoding/json/v2"
 	"errors"
 	"io"
+	"mime"
+	"net/url"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"time"
+	"unicode"
 )
 
 const maxAISessionBytes = 8 << 20
@@ -765,11 +769,11 @@ func validGeminiMetadata(part geminiObject) bool {
 }
 
 func validGeminiMedia(kind string, data geminiObject) bool {
-	if !data.nonBlank("mimeType") || !data.optional("displayName", '"') {
+	if !validGeminiMIME(data.text("mimeType")) || !data.optional("displayName", '"') {
 		return false
 	}
 	if kind == "fileData" {
-		return data.nonBlank("fileUri")
+		return validGeminiFileURI(data.text("fileUri"))
 	}
 	// Gemini CLI writes Buffer.toString('base64'). Go's decoder otherwise ignores newlines.
 	encoded := data.text("data")
@@ -778,6 +782,47 @@ func validGeminiMedia(kind string, data geminiObject) bool {
 	}
 	_, err := base64.StdEncoding.Strict().DecodeString(encoded)
 	return err == nil
+}
+
+// ParseMediaType also accepts bare tokens and wildcards. Require concrete names.
+var geminiMediaType = regexp.MustCompile(`^[a-z0-9][a-z0-9!#$&^_.+-]*/[a-z0-9][a-z0-9!#$&^_.+-]*$`)
+
+func validGeminiMIME(value string) bool {
+	mediaType, _, err := mime.ParseMediaType(value)
+	return err == nil && geminiMediaType.MatchString(mediaType) && strings.IndexFunc(value, unicode.IsControl) < 0
+}
+
+func validGeminiFileURI(value string) bool {
+	for _, r := range value {
+		if unicode.IsSpace(r) || unicode.IsControl(r) {
+			return false
+		}
+	}
+	hasName := func(s string) bool {
+		return strings.IndexFunc(s, unicode.IsLetter) >= 0 || strings.IndexFunc(s, unicode.IsNumber) >= 0
+	}
+	if strings.Contains(value, "://") {
+		u, err := url.Parse(value)
+		if err != nil || strings.Contains(value, `\`) {
+			return false
+		}
+		switch u.Scheme {
+		case "http", "https":
+			return hasName(u.Hostname())
+		case "gs":
+			return hasName(u.Hostname()) && hasName(u.Path)
+		case "file":
+			return hasName(u.Path)
+		default:
+			return false
+		}
+	}
+	// ACP strips file://. Allow relative names, including ones without extensions.
+	if len(value) >= 3 && value[1] == ':' && (value[2] == '\\' || value[2] == '/') &&
+		(value[0] >= 'a' && value[0] <= 'z' || value[0] >= 'A' && value[0] <= 'Z') {
+		value = value[2:]
+	}
+	return hasName(value) && !strings.ContainsAny(value, `:<>"|?*`) && !strings.HasSuffix(value, "/") && !strings.HasSuffix(value, `\`)
 }
 
 func validGeminiResponsePart(raw jsontext.Value) bool {
