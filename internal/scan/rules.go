@@ -15,19 +15,30 @@ import (
 // cleanupPolicy is immutable after a scan; live checks are cached only while
 // validating one candidate and its retained duplicate.
 type cleanupPolicy struct {
-	scope      rules.Cleanup
-	version    string
-	cutoff     time.Time
-	protected  []string
-	exact      string
-	processes  []string
-	probe      func(context.Context, []string) (running, known bool, err error)
-	bundles    func(context.Context) (map[string]struct{}, bool, error)
-	idle       bool
-	openFile   func(context.Context, string) (open, known bool, err error)
-	project    *projectCheck
-	residualID string
-	installed  func(context.Context) (map[string]struct{}, error)
+	scope               rules.Cleanup
+	version             string
+	cutoff              time.Time
+	protected           []string
+	exact               string
+	bundleID            string
+	serviceWorkerOrigin string
+	processes           []string
+	probe               func(context.Context, []string) (running, known bool, err error)
+	bundles             func(context.Context) (map[string]struct{}, bool, error)
+	idle                bool
+	openFile            func(context.Context, string) (open, known bool, err error)
+	project             *projectCheck
+	residualID          string
+	installed           func(context.Context) (map[string]struct{}, error)
+}
+
+// Whole-directory rules keep their original validation scope, but the
+// approved removal boundary must be a strict ancestor of the exact item.
+func (p *cleanupPolicy) approvedRoot() string {
+	if p.exact != "" && p.exact == p.scope.Root {
+		return filepath.Dir(p.exact)
+	}
+	return p.scope.Root
 }
 
 func withRule(e Entry, p *cleanupPolicy) Entry {
@@ -159,7 +170,7 @@ func scanRuleScopes(ctx context.Context, o Options, r *Result, tick func(int64),
 			}
 			continue
 		}
-		if len(scope.Processes) > 0 {
+		if !scope.BrowserCache && len(scope.Processes) > 0 {
 			if _, err := os.Lstat(scope.Root); errors.Is(err, os.ErrNotExist) {
 				continue
 			}
@@ -168,27 +179,16 @@ func scanRuleScopes(ctx context.Context, o Options, r *Result, tick func(int64),
 				return err
 			}
 			if held {
-				if scope.BrowserCache {
-					if err := continueScan(ctx, r, scanBrowserProfiles(ctx, scope, options, r, tick, func(e Entry) error {
-						e.Removable = false
-						e.Note = note
-						if e.info != nil && confirmableHold(note) && !containsProtectedDescendant(e.Path, options.policy.protected) {
-							e.PolicyHold = note
-						}
-						return add(e)
-					})); err != nil {
-						return err
-					}
-					continue
-				}
 				info, err := os.Lstat(scope.Root)
 				if err != nil {
 					r.warnError(err)
 					continue
 				}
-				entry := withRule(Entry{Path: scope.Root, Root: scope.Root, Name: info.Name(), Category: scope.Category, Directory: info.IsDir(), Size: info.Size()}, options.policy)
+				policy := *options.policy
+				policy.exact = scope.Root
+				entry := withRule(Entry{Path: scope.Root, Root: policy.approvedRoot(), Name: info.Name(), Category: scope.Category, Directory: info.IsDir(), Size: info.Size()}, &policy)
 				entry.Note = note
-				entry = withHoldSnapshot(ctx, scope.Root, scope.Root, entry, options.policy, tick)
+				entry = withHoldSnapshot(ctx, entry.Root, scope.Root, entry, &policy, options.openFiles, tick)
 				if err := add(entry); err != nil {
 					return err
 				}
@@ -272,7 +272,7 @@ func scanRuleScopes(ctx context.Context, o Options, r *Result, tick func(int64),
 			} else if hold && !containsProtectedDescendant(path, options.ProtectedPaths) {
 				entry := withRule(Entry{Path: path, Root: scope.Root, Name: de.Name(), Category: scope.Category, Directory: de.IsDir()}, options.policy)
 				entry.Note = note
-				entry = withHoldSnapshot(ctx, scope.Root, path, entry, options.policy, tick)
+				entry = withHoldSnapshot(ctx, scope.Root, path, entry, options.policy, options.openFiles, tick)
 				return add(entry)
 			}
 			return deepCandidate(ctx, scope.Root, path, scope.Category, depth, options, r, tick, add)
@@ -352,6 +352,7 @@ func (p *cleanupPolicy) validate(ctx context.Context, e Entry, snap treeSnapshot
 			return err
 		}
 	}
+	holds := holdScan{entry: e}
 	if len(p.processes) > 0 {
 		key := strings.Join(p.processes, "\x00")
 		err, ok := c.owners[key]
@@ -370,7 +371,7 @@ func (p *cleanupPolicy) validate(ctx context.Context, e Entry, snap treeSnapshot
 			}
 			c.owners[key] = err
 		}
-		if err != nil && !acceptHold(e, err) {
+		if err := holds.keep(err); err != nil {
 			return err
 		}
 	}
@@ -383,23 +384,13 @@ func (p *cleanupPolicy) validate(ctx context.Context, e Entry, snap treeSnapshot
 		}
 		if rel, err := filepath.Rel(p.scope.Root, e.Path); err == nil {
 			name := strings.Split(rel, string(filepath.Separator))[0]
-			if looksLikeBundleID(name) {
-				if _, known, err := c.bundles.get(ctx); err != nil {
-					return err
-				} else if !known {
-					err := PolicyHold("无法确认应用运行状态，已保留")
-					if !acceptHold(e, err) {
-						return err
-					}
-				}
+			if p.bundleID != "" {
+				name = p.bundleID
 			}
 			if hold, note, err := holdBundle(ctx, c.bundles, name); err != nil {
 				return err
-			} else if hold && !acceptHold(e, PolicyHold(note)) {
-				if confirmableHold(note) {
-					return PolicyHold(note)
-				}
-				return errors.New(note)
+			} else if hold {
+				holds.keep(PolicyHold(note))
 			}
 		}
 	}
@@ -412,28 +403,28 @@ func (p *cleanupPolicy) validate(ctx context.Context, e Entry, snap treeSnapshot
 			return errors.New(fileInUseText)
 		}
 		if !known {
-			err := PolicyHold(fileUnknownText)
-			if !acceptHold(e, err) {
-				return err
-			}
+			holds.keep(PolicyHold(fileUnknownText))
 		}
 	}
 	if IsProtected(e.Path, p.protected) || e.Override && containsProtectedDescendant(e.Path, p.protected) {
 		return errors.New("条目已受保护")
 	}
-	if e.Root != p.scope.Root || e.RuleID != p.scope.ID || e.RuleVersion != p.version || p.exact != "" && e.Path != p.exact {
+	if e.Root != p.approvedRoot() || e.RuleID != p.scope.ID || e.RuleVersion != p.version || p.exact != "" && e.Path != p.exact {
 		return errors.New("条目不再符合清理规则，重新扫描")
 	}
-	if !p.cutoff.IsZero() && snap.newest.After(p.cutoff) && !acceptHold(e, PolicyHold(retentionHoldText)) {
-		if strings.Contains(e.PolicyHold, retentionHoldText) {
-			return PolicyHold(retentionHoldText)
+	if !p.cutoff.IsZero() && snap.newest.After(p.cutoff) {
+		if !c.discovery && !strings.Contains(e.PolicyHold, retentionHoldText) {
+			return errors.New("条目不再符合清理规则，重新扫描")
 		}
-		return errors.New("条目不再符合清理规则，重新扫描")
+		holds.keep(PolicyHold(retentionHoldText))
 	}
 	if len(p.scope.Extensions) > 0 && (e.Directory || !p.scope.Installers && filepath.Dir(e.Path) != p.scope.Root || !slices.Contains(p.scope.Extensions, strings.ToLower(filepath.Ext(e.Path)))) {
 		return errors.New("文件类型不符合清理规则")
 	}
-	return nil
+	if p.serviceWorkerOrigin != "" && (filepath.Dir(e.Path) != p.serviceWorkerOrigin || serviceWorkerOriginKept(p.serviceWorkerOrigin)) {
+		return errors.New("缓存来源无法确认，已保留")
+	}
+	return holds.err()
 }
 
 // BindUserProtection copies user-protected paths into an entry's removal policy.

@@ -220,11 +220,12 @@ func TestRunningApplicationCacheIsKept(t *testing.T) {
 	}
 	unknown := func(context.Context) (map[string]struct{}, bool, error) { return nil, false, nil }
 	r = Run(context.Background(), Options{Mode: Smart, Home: home, RunningBundles: unknown}, nil)
-	for _, e := range r.Entries {
-		if e.Name == "com.example.editor" && !e.Removable {
-			t.Fatal("an unreadable process list hid an ordinary application cache")
-		}
+	cache := scanEntryAt(t, r, filepath.Join(home, "Library/Caches/com.example.editor"))
+	if !cache.PolicyKept() {
+		t.Fatalf("unknown application state was not confirmable: %+v", cache)
 	}
+	cache.Override = true
+	requireTrashOnce(t, cache)
 }
 
 func TestSmartModeAlsoHoldsDerivedDataWhileXcodeRuns(t *testing.T) {

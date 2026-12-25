@@ -97,6 +97,7 @@ func TestRemainingMoleGapsOfferRegenerableCaches(t *testing.T) {
 			if e.RuleID != ruleID {
 				t.Fatalf("wrong rule for %s: got %s want %s", e.Path, e.RuleID, ruleID)
 			}
+			requireTrashOnce(t, e)
 			found[e.Path] = true
 			continue
 		}

@@ -38,34 +38,9 @@ func scanBrowserProfiles(ctx context.Context, scope rules.Cleanup, o Options, r 
 		policy.scope.BrowserProfiles = false
 		policy.exact = path
 		policy.cutoff = time.Time{}
-		if err := securePath(path); err != nil {
-			r.warnError(err)
-			return nil
-		}
-		e, err := capture(ctx, policy.scope.Root, path, scope.Category, tick)
-		if err != nil {
-			if ctx.Err() != nil {
-				return ctx.Err()
-			}
-			r.warnError(err)
-			return nil
-		}
-		if e.Size == 0 || IsProtected(path, o.ProtectedPaths) {
-			return nil
-		}
-		e = withRule(e, &policy)
-		checks := newRecycleChecks()
-		checks.openFiles = o.openFiles
-		if err := policy.validate(ctx, e, treeSnapshot{}, checks); err != nil {
-			e.Removable = false
-			e.Note = err.Error()
-			if reason, ok := holdReason(err); ok {
-				e.PolicyHold = reason
-			} else if confirmableHold(err.Error()) {
-				e.PolicyHold = err.Error()
-			}
-		}
-		return add(e)
+		options := o
+		options.policy = &policy
+		return offerCleanupPath(ctx, scope, options, r, tick, add, path)
 	}
 	if err := securePath(scope.Root); err != nil {
 		if !errors.Is(err, os.ErrNotExist) {
@@ -172,15 +147,9 @@ func scanSafariCacheChildren(ctx context.Context, scope rules.Cleanup, o Options
 		policy.scope.Root = scope.Root
 		policy.exact = path
 		policy.cutoff = time.Time{}
-		if err := securePath(path); err != nil {
-			return nil
-		}
-		e, err := capture(ctx, scope.Root, path, scope.Category, tick)
-		if err != nil || e.Size == 0 || IsProtected(path, o.ProtectedPaths) {
-			return nil
-		}
-		e = withRule(e, &policy)
-		return add(e)
+		options := o
+		options.policy = &policy
+		return offerCleanupPath(ctx, scope, options, r, tick, add, path)
 	}))
 }
 
@@ -201,34 +170,17 @@ func scanServiceWorkerCache(ctx context.Context, cachePath string, scope rules.C
 				return nil
 			}
 			path := filepath.Join(originPath, cache.Name())
+			policy := *o.policy
+			policy.serviceWorkerOrigin = originPath
 			if scope.BrowserCache {
-				policy := *o.policy
-				policy.scope.Root = filepath.Dir(path)
+				policy.scope.Root = originPath
 				policy.scope.BrowserProfiles = false
 				policy.exact = path
 				policy.cutoff = time.Time{}
-				if err := securePath(path); err != nil {
-					return nil
-				}
-				e, err := capture(ctx, policy.scope.Root, path, scope.Category, tick)
-				if err != nil || e.Size == 0 || IsProtected(path, o.ProtectedPaths) {
-					return nil
-				}
-				e = withRule(e, &policy)
-				checks := newRecycleChecks()
-				checks.openFiles = o.openFiles
-				if err := policy.validate(ctx, e, treeSnapshot{}, checks); err != nil {
-					e.Removable = false
-					e.Note = err.Error()
-					if reason, ok := holdReason(err); ok {
-						e.PolicyHold = reason
-					} else if confirmableHold(err.Error()) {
-						e.PolicyHold = err.Error()
-					}
-				}
-				return add(e)
 			}
-			return offerCleanupPath(ctx, scope, o, r, tick, add, scope.Root, path)
+			options := o
+			options.policy = &policy
+			return offerCleanupPath(ctx, scope, options, r, tick, add, path)
 		})
 	}))
 }

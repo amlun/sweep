@@ -136,18 +136,21 @@ func holdBundle(ctx context.Context, bundles *bundleLookup, name string) (bool, 
 	if !looksLikeBundleID(name) {
 		return false, "", nil
 	}
-	ids, _, err := bundles.get(ctx)
+	ids, known, err := bundles.get(ctx)
 	if err != nil {
 		return false, "", err
 	}
+	var reasons []string
+	if !known {
+		reasons = append(reasons, "无法确认应用运行状态，已保留")
+	}
 	for id := range ids {
 		if strings.EqualFold(id, name) {
-			return true, name + " 运行中，已保留", nil
+			reasons = append(reasons, name+" 运行中，已保留")
+			break
 		}
 	}
-	// Incomplete process lists still identify the applications they contain.
-	// Scans may discover other caches; execution requires a complete answer.
-	return false, "", nil
+	return len(reasons) > 0, strings.Join(reasons, "\n"), nil
 }
 
 // openFileLookup lists the user's open files once per scan, and at most every
@@ -288,7 +291,18 @@ func appendAIOccupancy(ctx context.Context, openFile func(context.Context, strin
 	return reasons, nil
 }
 
-func applyOccupancy(e Entry, open, known bool) Entry {
+func checkOccupancy(ctx context.Context, e Entry, files *openFileLookup) Entry {
+	if e.policy == nil || !e.policy.idle {
+		return e
+	}
+	open, known, err := occupancyState(ctx, e.policy, files, e.Path)
+	if err != nil {
+		e.Removable = false
+		e.PolicyHold = ""
+		e.Note = err.Error()
+		return e
+	}
+
 	if known && open {
 		e.Removable = false
 		e.Note = fileInUseText
@@ -296,6 +310,9 @@ func applyOccupancy(e Entry, open, known bool) Entry {
 		return e
 	}
 	if !known {
+		if e.PolicyHold != "" {
+			return HoldForPolicy(e, e.PolicyHold+"\n"+fileUnknownText)
+		}
 		return HoldForPolicy(e, fileUnknownText)
 	}
 	return e

@@ -32,7 +32,6 @@ const (
 	codexRuntimeInstallImpact   = "安装残留"
 	codexRuntimeInstallEvidence = "Codex 桌面版运行环境安装残留"
 	codexRuntimeInstallChanged  = "临时安装目录在准备期间变化，已保留"
-	codexRuntimeInstallOwner    = "Codex 状态未知，已保留"
 	codexRuntimeInstallMismatch = "临时安装目录归属已变化，重新扫描"
 )
 
@@ -176,7 +175,7 @@ func (p *codexRuntimeInstallPolicy) classify(ctx context.Context, info os.FileIn
 	if !newest.Before(p.cutoff) {
 		reasons = append(reasons, retentionHoldText)
 	}
-	if err := p.owner(ctx); err != nil {
+	if err := codexOwner(ctx, p.process, p.bundles); err != nil {
 		if reason, ok := holdReason(err); ok {
 			reasons = append(reasons, reason)
 		} else {
@@ -191,35 +190,6 @@ func (p *codexRuntimeInstallPolicy) classify(ctx context.Context, info os.FileIn
 		return nil
 	}
 	return PolicyHold(strings.Join(reasons, "\n"))
-}
-
-func (p *codexRuntimeInstallPolicy) owner(ctx context.Context) error {
-	hold, note, err := processHold(ctx, Options{Process: p.process}, codexDesktopTempOwners)
-	if err != nil {
-		return err
-	}
-	if hold && strings.Contains(note, "无法确认") {
-		return PolicyHold(codexRuntimeInstallOwner)
-	}
-	ids, known, bundleErr := p.bundles.get(ctx)
-	if bundleErr != nil {
-		return bundleErr
-	}
-	if !known {
-		return PolicyHold(codexRuntimeInstallOwner)
-	}
-	for id := range ids {
-		if strings.EqualFold(id, codexDesktopTempBundle) {
-			if hold {
-				return PolicyHold(note + "\n" + codexDesktopTempBundle + " 运行中，已保留")
-			}
-			return PolicyHold(codexDesktopTempBundle + " 运行中，已保留")
-		}
-	}
-	if hold {
-		return PolicyHold(note)
-	}
-	return nil
 }
 
 func (p *codexRuntimeInstallPolicy) validate(ctx context.Context, e Entry) error {

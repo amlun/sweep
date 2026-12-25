@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"os"
+	"slices"
 	"strings"
 
 	"github.com/amlun/sweep/internal/rules"
@@ -75,8 +76,8 @@ func acceptHold(e Entry, err error) bool {
 
 // holdScan keeps walking after an accepted policy hold so later safety checks still run.
 type holdScan struct {
-	entry  Entry
-	policy error
+	entry   Entry
+	reasons []string
 }
 
 func (h *holdScan) keep(err error) error {
@@ -91,14 +92,19 @@ func (h *holdScan) keep(err error) error {
 		if line == "" || overrideAllows(h.entry, line) {
 			continue
 		}
-		if h.policy == nil {
-			h.policy = PolicyHold(line)
+		if !slices.Contains(h.reasons, line) {
+			h.reasons = append(h.reasons, line)
 		}
 	}
 	return nil
 }
 
-func (h *holdScan) err() error { return h.policy }
+func (h *holdScan) err() error {
+	if len(h.reasons) == 0 {
+		return nil
+	}
+	return PolicyHold(strings.Join(h.reasons, "\n"))
+}
 
 // PolicyKept is a policy retention with a removal snapshot. It stays unselected
 // until the user confirms. Safety blocks leave PolicyHold empty.
@@ -142,7 +148,7 @@ func holdRecent(e Entry) Entry {
 
 // withHoldSnapshot captures a removal snapshot for a confirmable hold.
 // Open files, links, and protected descendants stay blocked.
-func withHoldSnapshot(ctx context.Context, root, path string, e Entry, p *cleanupPolicy, tick func(int64)) Entry {
+func withHoldSnapshot(ctx context.Context, root, path string, e Entry, p *cleanupPolicy, files *openFileLookup, tick func(int64)) Entry {
 	if p == nil || !confirmableHold(e.Note) || e.info != nil || path != root && !within(root, path) {
 		return e
 	}
@@ -180,5 +186,5 @@ func withHoldSnapshot(ctx context.Context, root, path string, e Entry, p *cleanu
 		e.Note += "\n" + retentionHoldText
 	}
 	e.PolicyHold = e.Note
-	return e
+	return checkOccupancy(ctx, e, files)
 }

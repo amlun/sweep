@@ -184,7 +184,7 @@ func (p *codexDesktopTempPolicy) classify(ctx context.Context, info os.FileInfo,
 	if !newest.Before(p.cutoff) {
 		reasons = append(reasons, retentionHoldText)
 	}
-	if err := p.owner(ctx); err != nil {
+	if err := codexOwner(ctx, p.process, p.bundles); err != nil {
 		if reason, ok := holdReason(err); ok {
 			reasons = append(reasons, reason)
 		} else {
@@ -201,33 +201,35 @@ func (p *codexDesktopTempPolicy) classify(ctx context.Context, info os.FileInfo,
 	return PolicyHold(strings.Join(reasons, "\n"))
 }
 
-func (p *codexDesktopTempPolicy) owner(ctx context.Context) error {
-	hold, note, err := processHold(ctx, Options{Process: p.process}, codexDesktopTempOwners)
+func codexOwner(ctx context.Context, process func(context.Context, []string) (bool, bool, error), bundles *bundleLookup) error {
+	if process == nil {
+		process = defaultProcess
+	}
+	running, processKnown, err := process(ctx, codexDesktopTempOwners)
+	ids, bundleKnown, bundleErr := bundles.get(ctx)
 	if err != nil {
 		return err
 	}
-	if hold && strings.Contains(note, "无法确认") {
-		return PolicyHold(codexDesktopTempOwner)
-	}
-	ids, known, bundleErr := p.bundles.get(ctx)
 	if bundleErr != nil {
 		return bundleErr
 	}
-	if !known {
-		return PolicyHold(codexDesktopTempOwner)
+	var reasons []string
+	if !processKnown || !bundleKnown {
+		reasons = append(reasons, codexDesktopTempOwner)
+	}
+	if running {
+		reasons = append(reasons, strings.Join(codexDesktopTempOwners, "、")+" 运行中，已保留")
 	}
 	for id := range ids {
 		if strings.EqualFold(id, codexDesktopTempBundle) {
-			if hold {
-				return PolicyHold(note + "\n" + codexDesktopTempBundle + " 运行中，已保留")
-			}
-			return PolicyHold(codexDesktopTempBundle + " 运行中，已保留")
+			reasons = append(reasons, codexDesktopTempBundle+" 运行中，已保留")
+			break
 		}
 	}
-	if hold {
-		return PolicyHold(note)
+	if len(reasons) == 0 {
+		return nil
 	}
-	return nil
+	return PolicyHold(strings.Join(reasons, "\n"))
 }
 
 func (p *codexDesktopTempPolicy) validate(ctx context.Context, e Entry) error {

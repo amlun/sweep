@@ -200,7 +200,7 @@ func scanChildren(ctx context.Context, root, category string, readOnly bool, o O
 		} else if hold {
 			entry := withRule(Entry{Path: path, Root: root, Name: de.Name(), Category: category, Directory: de.IsDir()}, o.policy)
 			entry.Note = note
-			entry = withHoldSnapshot(ctx, root, path, entry, o.policy, tick)
+			entry = withHoldSnapshot(ctx, root, path, entry, o.policy, o.openFiles, tick)
 			return add(entry)
 		}
 		fi, err := os.Lstat(path)
@@ -222,24 +222,15 @@ func scanChildren(ctx context.Context, root, category string, readOnly bool, o O
 			r.warnError(err)
 			return nil
 		}
-		if snap.size == 0 {
+		if snap.size == 0 && (o.Mode == Smart || o.Mode == Deep || o.Mode == AI) {
 			return nil
 		}
 		e := Entry{Path: path, Root: root, Name: de.Name(), Category: category, Size: snap.size, Modified: fi.ModTime(), Removable: !readOnly, Directory: fi.IsDir(), info: fi, fingerprint: snap.fingerprint}
 		e = withRule(e, o.policy)
-		if o.policy != nil && o.policy.idle {
-			open, known, err := occupancyState(ctx, o.policy, o.openFiles, path)
-			if err != nil {
-				return err
-			}
-			if known && open || !known {
-				return add(applyOccupancy(e, open, known))
-			}
-		}
 		if o.policy != nil && !readOnly && snap.newest.After(o.Now.AddDate(0, 0, -o.CacheDays)) {
 			e = holdRecent(e)
 		}
-		return add(e)
+		return add(checkOccupancy(ctx, e, o.openFiles))
 	})
 	if err != nil && !errors.Is(err, errLimit) && ctx.Err() == nil {
 		r.warnError(err)

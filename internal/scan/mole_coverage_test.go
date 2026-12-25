@@ -192,7 +192,7 @@ func TestMoleAlignedCachesAreFoundWithoutScanningEditorState(t *testing.T) {
 	}
 	ageTree(t, home)
 	closedFiles := func(context.Context, string) (bool, bool, error) { return false, true, nil }
-	r := Run(context.Background(), Options{Mode: Deep, Home: home, Process: idleOwners, OpenFile: closedFiles}, nil)
+	r := Run(context.Background(), Options{Mode: Deep, Home: home, Process: idleOwners, OpenFile: closedFiles, RunningBundles: closedBrowserBundles}, nil)
 	found := make(map[string]bool)
 	for _, entry := range r.Entries {
 		if entry.Removable {

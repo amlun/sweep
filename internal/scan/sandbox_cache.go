@@ -62,10 +62,10 @@ func scanContainerCache(ctx context.Context, scope rules.Cleanup, o Options, r *
 	}
 	if feishuSandboxCacheRoot(scope.Root) {
 		return scanFeishuCacheChildren(ctx, scope, o, r, tick, add, func(path string) error {
-			return offerCleanupPath(ctx, scope, o, r, tick, add, scope.Root, path)
+			return offerCleanupPath(ctx, scope, o, r, tick, add, path)
 		})
 	}
-	return offerCleanupPath(ctx, scope, o, r, tick, add, scope.Root, scope.Root)
+	return offerCleanupPath(ctx, scope, o, r, tick, add, scope.Root)
 }
 
 func appleContainerLeaf(root string) bool {
@@ -114,14 +114,11 @@ func scanContainerTmpChildren(ctx context.Context, scope rules.Cleanup, o Option
 		if skipContainerTmpChild(path, de.Name()) {
 			return nil
 		}
-		if bundle != "" {
-			if hold, note, err := o.holdRunningBundle(ctx, bundle); err != nil {
-				return err
-			} else if hold {
-				return addHeldPath(ctx, scope, o, scope.Root, path, note, tick, add)
-			}
-		}
-		return offerCleanupPath(ctx, scope, o, r, tick, add, scope.Root, path)
+		policy := *o.policy
+		policy.bundleID = bundle
+		options := o
+		options.policy = &policy
+		return offerCleanupPath(ctx, scope, options, r, tick, add, path)
 	}))
 }
 
@@ -142,7 +139,7 @@ func scanCrashReporter(ctx context.Context, scope rules.Cleanup, o Options, r *R
 		if info.ModTime().After(cutoff) {
 			return nil
 		}
-		return offerCleanupPath(ctx, scope, o, r, tick, add, scope.Root, path)
+		return offerCleanupPath(ctx, scope, o, r, tick, add, path)
 	}))
 }
 
@@ -158,7 +155,7 @@ func containerBundleID(root string) string {
 }
 
 func scanDiagnosticReports(ctx context.Context, scope rules.Cleanup, o Options, r *Result, tick func(int64), add func(Entry) error) error {
-	return offerCleanupPath(ctx, scope, o, r, tick, add, scope.Root, scope.Root)
+	return offerCleanupPath(ctx, scope, o, r, tick, add, scope.Root)
 }
 
 func scanWeChatWebProfiles(ctx context.Context, scope rules.Cleanup, o Options, r *Result, tick func(int64), add func(Entry) error) error {
@@ -167,7 +164,7 @@ func scanWeChatWebProfiles(ctx context.Context, scope rules.Cleanup, o Options, 
 			return nil
 		}
 		base := filepath.Join(scope.Root, profile.Name())
-		if err := offerCleanupPath(ctx, scope, o, r, tick, add, scope.Root, filepath.Join(base, "Cache")); err != nil {
+		if err := offerCleanupPath(ctx, scope, o, r, tick, add, filepath.Join(base, "Cache")); err != nil {
 			return err
 		}
 		return scanServiceWorkerCache(ctx, filepath.Join(base, "Service Worker/CacheStorage"), scope, o, r, tick, add)
@@ -183,7 +180,7 @@ func scanFeishuSandboxProfiles(ctx context.Context, scope rules.Cleanup, o Optio
 		if !user.IsDir() || !oneDirectoryName(user.Name()) {
 			return nil
 		}
-		return offerCleanupPath(ctx, scope, o, r, tick, add, scope.Root, filepath.Join(scope.Root, user.Name(), leaf))
+		return offerCleanupPath(ctx, scope, o, r, tick, add, filepath.Join(scope.Root, user.Name(), leaf))
 	}))
 }
 
@@ -195,7 +192,7 @@ func scanWeComCefCache(ctx context.Context, scope rules.Cleanup, o Options, r *R
 		}
 		base := filepath.Join(scope.Root, name)
 		for _, leaf := range []string{"Cache", "Code Cache", "GPUCache"} {
-			if err := offerCleanupPath(ctx, scope, o, r, tick, add, scope.Root, filepath.Join(base, leaf)); err != nil {
+			if err := offerCleanupPath(ctx, scope, o, r, tick, add, filepath.Join(base, leaf)); err != nil {
 				return err
 			}
 		}
@@ -248,79 +245,45 @@ func scanCacheChildren(ctx context.Context, scope rules.Cleanup, o Options, r *R
 	}
 	return continueScan(ctx, r, eachDir(ctx, root, func(de os.DirEntry) error {
 		path := filepath.Join(root, de.Name())
-		if bundle != "" {
-			if hold, note, err := o.holdRunningBundle(ctx, bundle); err != nil {
-				return err
-			} else if hold {
-				return addHeldPath(ctx, scope, o, root, path, note, tick, add)
-			}
-		}
-		return offerCleanupPath(ctx, scope, o, r, tick, add, root, path)
+		policy := *o.policy
+		policy.bundleID = bundle
+		options := o
+		options.policy = &policy
+		return offerCleanupPath(ctx, scope, options, r, tick, add, path)
 	}))
 }
 
-func offerCleanupPath(ctx context.Context, scope rules.Cleanup, o Options, r *Result, tick func(int64), add func(Entry) error, root, path string) error {
+func offerCleanupPath(ctx context.Context, scope rules.Cleanup, o Options, r *Result, tick func(int64), add func(Entry) error, path string) error {
 	if IsProtected(path, o.ProtectedPaths) {
 		return nil
 	}
-	if err := securePath(path); err != nil {
-		if !errors.Is(err, os.ErrNotExist) {
-			r.warnError(err)
-		}
-		return nil
+	policy := *o.policy
+	if path == policy.scope.Root {
+		policy.exact = path
 	}
-	held, note, err := processHold(ctx, o, scope.Processes)
-	if err != nil {
-		return err
-	}
-	if held {
-		return addHeldPath(ctx, scope, o, root, path, note, tick, add)
-	}
-	e, err := captureInScope(ctx, root, path, scope.Category, tick)
+	e, snap, err := captureSnapshot(ctx, policy.approvedRoot(), path, scope.Category, tick)
 	if err != nil {
 		if ctx.Err() != nil {
 			return ctx.Err()
+		}
+		if !errors.Is(err, os.ErrNotExist) {
+			r.warnError(err)
 		}
 		return nil
 	}
 	if e.Size == 0 {
 		return nil
 	}
-	policy := *o.policy
-	policy.scope.Root = root
-	policy.exact = ""
 	e = withRule(e, &policy)
-	if o.policy.idle {
-		open, known, err := occupancyState(ctx, o.policy, o.openFiles, path)
-		if err != nil {
-			return err
-		}
-		if known && open || !known {
-			return add(applyOccupancy(e, open, known))
-		}
-	}
-	if snap, snapErr := snapshot(ctx, path, tick, 0); snapErr == nil && snap.newest.After(o.Now.AddDate(0, 0, -o.CacheDays)) {
-		e = holdRecent(e)
+	checks := newRecycleChecks()
+	checks.bundles, checks.openFiles = o.bundles, o.openFiles
+	checks.discovery = true
+	if err := policy.validate(ctx, e, snap, checks); err != nil {
+		e.Removable = false
+		e.Note = err.Error()
+		e.PolicyHold, _ = holdReason(err)
 	}
 	return add(e)
-}
-
-func captureInScope(ctx context.Context, root, path, category string, tick func(int64)) (Entry, error) {
-	if path != root {
-		return capture(ctx, root, path, category, tick)
-	}
-	e, err := capture(ctx, filepath.Dir(root), path, category, tick)
-	if err != nil {
-		return e, err
-	}
-	e.Root = root
-	return e, nil
-}
-
-func addHeldPath(ctx context.Context, scope rules.Cleanup, o Options, root, path, note string, tick func(int64), add func(Entry) error) error {
-	heldScope := scope
-	heldScope.Root = root
-	return addHeldCandidate(ctx, heldScope, o, path, note, tick, add)
 }
 
 func skipAppleContainer(id string) bool {

@@ -191,20 +191,10 @@ func deepTree(ctx context.Context, root, path, category string, depth int, rootI
 			}
 		}
 		entry := withRule(Entry{Path: path, Root: root, Name: fi.Name(), Category: category, Note: "已超过保留期限", Size: snap.size, Modified: fi.ModTime(), Directory: fi.IsDir(), Removable: true, info: fi, fingerprint: snap.fingerprint}, o.policy)
-		if o.policy != nil && o.policy.idle {
-			open, known, err := occupancyState(ctx, o.policy, o.openFiles, path)
-			if err != nil {
-				return snap, nil, err
-			}
-			if known && open || !known {
-				entries = []Entry{applyOccupancy(entry, open, known)}
-				return snap, entries, nil
-			}
-		}
 		if recent {
 			entry = holdRecent(entry)
 		}
-		entries = []Entry{entry}
+		entries = []Entry{checkOccupancy(ctx, entry, o.openFiles)}
 	}
 	return snap, entries, nil
 }

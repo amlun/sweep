@@ -109,7 +109,7 @@ func TestMoleAlignedPythonCachesAreScopedAndPoetryEnvironmentsStayProtected(t *t
 	ageTree(t, home)
 
 	idle := func(context.Context, []string) (bool, bool, error) { return false, true, nil }
-	r := Run(context.Background(), Options{Mode: Deep, Home: home, Process: idle}, nil)
+	r := Run(context.Background(), Options{Mode: Deep, Home: home, Process: idle, RunningBundles: closedBrowserBundles}, nil)
 	wantRoots := map[string]string{
 		"developer.poetry-artifacts.xdg":   filepath.Join(home, ".cache/pypoetry/artifacts"),
 		"developer.poetry-packages.xdg":    filepath.Join(home, ".cache/pypoetry/cache"),
