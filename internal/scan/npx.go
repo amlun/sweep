@@ -139,6 +139,9 @@ func validateNpxCache(ctx context.Context, path string) error {
 		if strings.EqualFold(info.Name(), ".git") {
 			return false, errProjectNestedGit
 		}
+		if info.Mode().IsRegular() && hasMultipleLinks(info) {
+			return false, errors.New("npx 缓存内容无法确认，已保留")
+		}
 		return info.IsDir(), nil
 	}); err != nil {
 		return err

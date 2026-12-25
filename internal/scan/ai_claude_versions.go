@@ -33,7 +33,6 @@ const (
 	claudeVersionImpact   = "旧版本"
 	claudeVersionEvidence = "Claude Code 旧版本"
 	claudeVersionChanged  = "旧版本在准备期间变化，已保留"
-	claudeVersionBusy     = "旧版本正在使用或占用状态未知，已保留"
 	claudeVersionOwner    = "Claude Code 状态未知，已保留"
 	claudeVersionMismatch = "旧版本归属已变化，重新扫描"
 )
@@ -323,9 +322,9 @@ func (p *claudeVersionPolicy) classify(ctx context.Context, info os.FileInfo, ne
 			return err
 		}
 	}
-	busy, err := fileBusy(ctx, &cleanupPolicy{openFile: p.openFile}, files, p.path)
-	if err != nil || busy {
-		return errors.New(claudeVersionBusy)
+	reasons, err := appendAIOccupancy(ctx, p.openFile, files, p.path, fileInUseText, reasons)
+	if err != nil {
+		return err
 	}
 	if len(reasons) == 0 {
 		return nil
@@ -335,8 +334,11 @@ func (p *claudeVersionPolicy) classify(ctx context.Context, info os.FileInfo, ne
 
 func (p *claudeVersionPolicy) owner(ctx context.Context) error {
 	hold, note, err := processHold(ctx, Options{Process: p.process}, claudeVersionOwners)
-	if err != nil || hold && strings.Contains(note, "无法确认") {
-		return errors.New(claudeVersionOwner)
+	if err != nil {
+		return err
+	}
+	if hold && strings.Contains(note, "无法确认") {
+		return PolicyHold(claudeVersionOwner)
 	}
 	if hold {
 		return PolicyHold(note)

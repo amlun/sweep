@@ -82,18 +82,30 @@ func TestSpecificRuleOwnsSubtreeAndRetentionAcrossPackChanges(t *testing.T) {
 		}
 	}
 	r := Run(context.Background(), Options{Mode: Deep, Home: home, Rules: set}, nil)
-	if r.Skipped != 0 || len(r.Entries) != 1 || r.Entries[0].Path != filepath.Join(root, "old") || r.Entries[0].RuleID != "editor-cache" {
+	var oldEntry *Entry
+	for i := range r.Entries {
+		if r.Entries[i].Path == filepath.Join(root, "keep") || within(r.Entries[i].Path, filepath.Join(root, "keep")) {
+			t.Fatalf("generic rule bypassed retention or protection: %+v", r)
+		}
+		if r.Entries[i].Path == filepath.Join(root, "old") {
+			oldEntry = &r.Entries[i]
+		}
+		if r.Entries[i].Path == filepath.Join(root, "recent") && (r.Entries[i].Removable || !r.Entries[i].PolicyKept()) {
+			t.Fatalf("recent editor cache was not held: %+v", r.Entries[i])
+		}
+	}
+	if r.Skipped != 0 || oldEntry == nil || oldEntry.RuleID != "editor-cache" || !oldEntry.Removable {
 		t.Fatalf("generic rule bypassed retention or protection: %+v", r)
 	}
 	// A later pack is a separate snapshot; it cannot rewrite existing candidates.
 	if _, err := rules.Load([]byte(`{"schemaVersion":1,"version":"test.2","rules":[{"id":"keep","name":"全部保留","kind":"preserve","modes":["deep"],"target":{"base":"user_caches","path":"com.example.editor"},"reason":"new policy"}]}`)); err != nil {
 		t.Fatal(err)
 	}
-	if err := Revalidate(context.Background(), r.Entries[0]); err != nil {
+	if err := Revalidate(context.Background(), *oldEntry); err != nil {
 		t.Fatalf("later rule loading changed an existing snapshot: %v", err)
 	}
 	writeFile(t, filepath.Join(root, "old/new"), "changed after scan")
-	report := Recycle(context.Background(), r.Entries, func(string) error { t.Fatal("changed rule target removed"); return nil })
+	report := Recycle(context.Background(), []Entry{*oldEntry}, func(string) error { t.Fatal("changed rule target removed"); return nil })
 	if report.Moved != 0 || report.Unprocessed != 1 || len(report.Failed) != 1 {
 		t.Fatalf("changed target accepted: %+v", report)
 	}

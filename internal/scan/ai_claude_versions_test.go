@@ -222,7 +222,7 @@ func TestClaudeVersionsPolicyAndSafetyHolds(t *testing.T) {
 				t.Fatalf("missing leftover candidate: %+v", found)
 			}
 			switch scenario {
-			case "recent", "running-process":
+			case "recent", "running-process", "unknown-process", "unknown-open":
 				if e.Removable || !e.PolicyKept() {
 					t.Fatalf("policy hold was not selectable after confirmation: %+v", e)
 				}

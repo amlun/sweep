@@ -2,6 +2,7 @@ package scan
 
 import (
 	"context"
+	"errors"
 	"regexp"
 	"slices"
 	"strconv"
@@ -135,18 +136,21 @@ func holdBundle(ctx context.Context, bundles *bundleLookup, name string) (bool, 
 	if !looksLikeBundleID(name) {
 		return false, "", nil
 	}
-	ids, _, err := bundles.get(ctx)
+	ids, known, err := bundles.get(ctx)
 	if err != nil {
 		return false, "", err
 	}
+	var reasons []string
+	if !known {
+		reasons = append(reasons, "无法确认应用运行状态，已保留")
+	}
 	for id := range ids {
 		if strings.EqualFold(id, name) {
-			return true, name + " 运行中，已保留", nil
+			reasons = append(reasons, name+" 运行中，已保留")
+			break
 		}
 	}
-	// Incomplete process lists still identify the applications they contain.
-	// Scans may discover other caches; execution requires a complete answer.
-	return false, "", nil
+	return len(reasons) > 0, strings.Join(reasons, "\n"), nil
 }
 
 // openFileLookup lists the user's open files once per scan, and at most every
@@ -253,6 +257,65 @@ func fileBusy(ctx context.Context, p *cleanupPolicy, files *openFileLookup, path
 		return false, err
 	}
 	return !known || open, nil
+}
+
+const (
+	fileInUseText   = "文件仍在使用，已保留"
+	fileUnknownText = "无法确认文件占用，已保留"
+)
+
+func occupancyState(ctx context.Context, p *cleanupPolicy, files *openFileLookup, path string) (open, known bool, err error) {
+	probe := p.openFile
+	if probe == nil {
+		if files == nil {
+			files = &openFileLookup{}
+		}
+		probe = files.open
+	}
+	return probe(ctx, path)
+}
+
+// appendAIOccupancy records an unknown occupancy as a confirmable hold.
+// A file that is actually open, or a probe error, stays a hard block.
+func appendAIOccupancy(ctx context.Context, openFile func(context.Context, string) (bool, bool, error), files *openFileLookup, path, inUse string, reasons []string) ([]string, error) {
+	open, known, err := occupancyState(ctx, &cleanupPolicy{openFile: openFile}, files, path)
+	if err != nil {
+		return reasons, err
+	}
+	if known && open {
+		return reasons, errors.New(inUse)
+	}
+	if !known {
+		reasons = append(reasons, fileUnknownText)
+	}
+	return reasons, nil
+}
+
+func checkOccupancy(ctx context.Context, e Entry, files *openFileLookup) Entry {
+	if e.policy == nil || !e.policy.idle {
+		return e
+	}
+	open, known, err := occupancyState(ctx, e.policy, files, e.Path)
+	if err != nil {
+		e.Removable = false
+		e.PolicyHold = ""
+		e.Note = err.Error()
+		return e
+	}
+
+	if known && open {
+		e.Removable = false
+		e.Note = fileInUseText
+		e.PolicyHold = ""
+		return e
+	}
+	if !known {
+		if e.PolicyHold != "" {
+			return HoldForPolicy(e, e.PolicyHold+"\n"+fileUnknownText)
+		}
+		return HoldForPolicy(e, fileUnknownText)
+	}
+	return e
 }
 
 // processPattern matches an argument list containing one of names as a whole

@@ -22,7 +22,6 @@ const (
 	codexDesktopTempImpact   = "下次启动时重建"
 	codexDesktopTempEvidence = "启动临时副本"
 	codexDesktopTempChanged  = "临时副本在准备期间变化，已保留"
-	codexDesktopTempBusy     = "临时副本正在使用或占用状态未知，已保留"
 	codexDesktopTempOwner    = "Codex 状态未知，已保留"
 	codexDesktopTempMismatch = "临时副本归属已变化，重新扫描"
 )
@@ -185,16 +184,16 @@ func (p *codexDesktopTempPolicy) classify(ctx context.Context, info os.FileInfo,
 	if !newest.Before(p.cutoff) {
 		reasons = append(reasons, retentionHoldText)
 	}
-	if err := p.owner(ctx); err != nil {
+	if err := codexOwner(ctx, p.process, p.bundles); err != nil {
 		if reason, ok := holdReason(err); ok {
 			reasons = append(reasons, reason)
 		} else {
 			return err
 		}
 	}
-	busy, err := fileBusy(ctx, &cleanupPolicy{openFile: p.openFile}, files, p.path)
-	if err != nil || busy {
-		return errors.New(codexDesktopTempBusy)
+	reasons, err := appendAIOccupancy(ctx, p.openFile, files, p.path, fileInUseText, reasons)
+	if err != nil {
+		return err
 	}
 	if len(reasons) == 0 {
 		return nil
@@ -202,27 +201,35 @@ func (p *codexDesktopTempPolicy) classify(ctx context.Context, info os.FileInfo,
 	return PolicyHold(strings.Join(reasons, "\n"))
 }
 
-func (p *codexDesktopTempPolicy) owner(ctx context.Context) error {
-	hold, note, err := processHold(ctx, Options{Process: p.process}, codexDesktopTempOwners)
-	if err != nil || hold && strings.Contains(note, "无法确认") {
-		return errors.New(codexDesktopTempOwner)
+func codexOwner(ctx context.Context, process func(context.Context, []string) (bool, bool, error), bundles *bundleLookup) error {
+	if process == nil {
+		process = defaultProcess
 	}
-	ids, known, bundleErr := p.bundles.get(ctx)
-	if bundleErr != nil || !known {
-		return errors.New(codexDesktopTempOwner)
+	running, processKnown, err := process(ctx, codexDesktopTempOwners)
+	ids, bundleKnown, bundleErr := bundles.get(ctx)
+	if err != nil {
+		return err
+	}
+	if bundleErr != nil {
+		return bundleErr
+	}
+	var reasons []string
+	if !processKnown || !bundleKnown {
+		reasons = append(reasons, codexDesktopTempOwner)
+	}
+	if running {
+		reasons = append(reasons, strings.Join(codexDesktopTempOwners, "、")+" 运行中，已保留")
 	}
 	for id := range ids {
 		if strings.EqualFold(id, codexDesktopTempBundle) {
-			if hold {
-				return PolicyHold(note + "\n" + codexDesktopTempBundle + " 运行中，已保留")
-			}
-			return PolicyHold(codexDesktopTempBundle + " 运行中，已保留")
+			reasons = append(reasons, codexDesktopTempBundle+" 运行中，已保留")
+			break
 		}
 	}
-	if hold {
-		return PolicyHold(note)
+	if len(reasons) == 0 {
+		return nil
 	}
-	return nil
+	return PolicyHold(strings.Join(reasons, "\n"))
 }
 
 func (p *codexDesktopTempPolicy) validate(ctx context.Context, e Entry) error {

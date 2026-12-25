@@ -54,7 +54,7 @@ func TestChromiumBlockStoreIsNotSplit(t *testing.T) {
 			}
 			writeFile(t, filepath.Join(root, "data_1"), "active shared block")
 			r := Run(context.Background(), Options{Mode: Deep, Home: home, Process: idleOwners, OpenFile: closedBrowserFiles}, nil)
-			if len(r.Entries) != 0 {
+			if len(r.Entries) != 1 || !r.Entries[0].Directory || r.Entries[0].Removable || !r.Entries[0].PolicyKept() || filepath.Base(r.Entries[0].Path) == "data_1" {
 				t.Fatalf("shared block store was split: %+v", r)
 			}
 			ageTree(t, home)
@@ -96,8 +96,10 @@ func TestCacheDependencyBoundaries(t *testing.T) {
 				t.Fatal(err)
 			}
 			r = Run(context.Background(), o, nil)
-			if len(r.Entries) != 0 {
-				t.Fatalf("linked companion was ignored: %+v", r)
+			for _, got := range r.Entries {
+				if got.Removable {
+					t.Fatalf("linked companion was ignored: %+v", r)
+				}
 			}
 			ctx, cancel := context.WithCancel(context.Background())
 			cancel()
@@ -113,9 +115,9 @@ func TestEditorCacheRequiresKnownIdleFiles(t *testing.T) {
 	root := filepath.Join(home, "Library/Application Support/Cursor/Cache/Cache_Data")
 	writeFile(t, filepath.Join(root, "payload"), "old cache")
 	ageTree(t, home)
-	for _, state := range []struct{ open, known bool }{{true, true}, {false, false}} {
+	for _, state := range []struct{ open, known, kept bool }{{true, true, false}, {false, false, true}} {
 		r := Run(context.Background(), Options{Mode: Deep, Home: home, Process: idleOwners, OpenFile: func(context.Context, string) (bool, bool, error) { return state.open, state.known, nil }}, nil)
-		if len(r.Entries) != 0 {
+		if len(r.Entries) != 1 || r.Entries[0].Removable || r.Entries[0].PolicyKept() != state.kept {
 			t.Fatalf("busy or unknown editor cache became removable: %+v", r)
 		}
 	}

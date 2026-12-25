@@ -14,6 +14,24 @@ const maxDuplicateCandidates = 200000
 
 var errLimit = errors.New("result limit reached")
 
+// continueScan records a local scan error and keeps later work going.
+// Cancellation and the result limit still stop the scan.
+func continueScan(ctx context.Context, r *Result, err error) error {
+	if err == nil {
+		return nil
+	}
+	if ctx.Err() != nil {
+		return ctx.Err()
+	}
+	if errors.Is(err, errLimit) {
+		return err
+	}
+	if r != nil {
+		r.warnError(err)
+	}
+	return nil
+}
+
 // Run performs bounded, cancellable discovery. No files are modified.
 func Run(ctx context.Context, opts Options, progress func(Progress)) Result {
 	start := time.Now()
@@ -174,7 +192,7 @@ func scanChildren(ctx context.Context, root, category string, readOnly bool, o O
 		}
 		path := filepath.Join(root, de.Name())
 		o.locate(path, "检查"+category)
-		if !readOnly && IsProtected(path, o.ProtectedPaths) {
+		if !readOnly && (IsProtected(path, o.ProtectedPaths) || ownsNarrowerRoot(path, o.ownedRoots)) {
 			return nil
 		}
 		if hold, note, err := o.holdRunningBundle(ctx, de.Name()); err != nil {
@@ -182,7 +200,7 @@ func scanChildren(ctx context.Context, root, category string, readOnly bool, o O
 		} else if hold {
 			entry := withRule(Entry{Path: path, Root: root, Name: de.Name(), Category: category, Directory: de.IsDir()}, o.policy)
 			entry.Note = note
-			entry = withHoldSnapshot(ctx, root, path, entry, o.policy, tick)
+			entry = withHoldSnapshot(ctx, root, path, entry, o.policy, o.openFiles, tick)
 			return add(entry)
 		}
 		fi, err := os.Lstat(path)
@@ -204,23 +222,15 @@ func scanChildren(ctx context.Context, root, category string, readOnly bool, o O
 			r.warnError(err)
 			return nil
 		}
-		if o.Mode == Smart && (snap.size == 0 || snap.newest.After(o.Now.AddDate(0, 0, -o.CacheDays))) {
+		if snap.size == 0 && (o.Mode == Smart || o.Mode == Deep || o.Mode == AI) {
 			return nil
 		}
-		if o.policy != nil && o.policy.idle {
-			busy, err := fileBusy(ctx, o.policy, o.openFiles, path)
-			if err != nil {
-				return err
-			}
-			if busy {
-				return nil
-			}
-		}
 		e := Entry{Path: path, Root: root, Name: de.Name(), Category: category, Size: snap.size, Modified: fi.ModTime(), Removable: !readOnly, Directory: fi.IsDir(), info: fi, fingerprint: snap.fingerprint}
-		if o.Mode == Smart {
-			e.Note = "近期无修改"
+		e = withRule(e, o.policy)
+		if o.policy != nil && !readOnly && snap.newest.After(o.Now.AddDate(0, 0, -o.CacheDays)) {
+			e = holdRecent(e)
 		}
-		return add(withRule(e, o.policy))
+		return add(checkOccupancy(ctx, e, o.openFiles))
 	})
 	if err != nil && !errors.Is(err, errLimit) && ctx.Err() == nil {
 		r.warnError(err)

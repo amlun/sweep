@@ -31,16 +31,20 @@ func TestIncompleteDownloadsStayClosedAndIdle(t *testing.T) {
 		return open[filepath.Base(path)], true, nil
 	}
 	r = Run(context.Background(), Options{Mode: Deep, Home: home, OpenFile: probe, Process: idleOwners}, nil)
-	for _, e := range r.Entries {
-		if e.Name == "movie.crdownload" {
-			t.Fatal("open download was offered for cleanup")
+	var openDownload *Entry
+	for i := range r.Entries {
+		if r.Entries[i].Name == "movie.crdownload" {
+			openDownload = &r.Entries[i]
 		}
+	}
+	if openDownload == nil || openDownload.Removable || openDownload.PolicyKept() {
+		t.Fatal("open download was offered for cleanup")
 	}
 	unknown := func(context.Context, string) (bool, bool, error) { return false, false, nil }
 	r = Run(context.Background(), Options{Mode: Deep, Home: home, OpenFile: unknown, Process: idleOwners}, nil)
 	for _, e := range r.Entries {
-		if e.RuleID == "downloads.incomplete" {
-			t.Fatal("unknown open state still offered a download")
+		if e.RuleID == "downloads.incomplete" && (e.Removable || !e.PolicyKept()) {
+			t.Fatal("unknown open state was not confirmable")
 		}
 	}
 	var calls int

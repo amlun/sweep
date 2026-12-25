@@ -3,9 +3,7 @@
 package scan
 
 import (
-	"bytes"
 	"context"
-	"errors"
 	"os"
 	"os/exec"
 	"strconv"
@@ -21,18 +19,7 @@ func defaultRunningBundles(ctx context.Context) (map[string]struct{}, bool, erro
 	defer cancel()
 	cmd := exec.CommandContext(bounded, "/bin/ps", "-ww", "-axo", "comm=")
 	cmd.Env = []string{"LC_ALL=C", "PATH=/bin:/usr/bin"}
-	out, err := cmd.Output()
-	if err != nil {
-		if ctx.Err() != nil {
-			return nil, false, ctx.Err()
-		}
-		return nil, false, nil
-	}
-	ids, known := runningBundleIDs(ctx, strings.Split(string(out), "\n"), bundleIdentifier)
-	if err := ctx.Err(); err != nil {
-		return nil, false, err
-	}
-	return ids, known, nil
+	return probeBundles(ctx, cmd, bundleIdentifier)
 }
 
 var runningBundleIdentifiers bundleIdentifierCache
@@ -62,21 +49,6 @@ func readBundleIdentifierPlutil(ctx context.Context, bundle string) (string, boo
 	return id, true
 }
 
-// maxOpenFileList bounds lsof output; a typical session lists ~1.2 MB.
-const maxOpenFileList = 32 << 20
-
-type boundedBuffer struct {
-	bytes.Buffer
-	limit int
-}
-
-func (b *boundedBuffer) Write(p []byte) (int, error) {
-	if b.Len()+len(p) > b.limit {
-		return 0, errors.New("output exceeds limit")
-	}
-	return b.Buffer.Write(p)
-}
-
 // defaultOpenFiles lists paths held open by the user's processes. Other
 // users' descriptors are not visible without privileges either way.
 func defaultOpenFiles(ctx context.Context) ([]string, bool, error) {
@@ -92,15 +64,7 @@ func defaultOpenFiles(ctx context.Context) ([]string, bool, error) {
 	}
 	cmd := exec.CommandContext(bounded, "/usr/sbin/lsof", args...)
 	cmd.Env = []string{"LC_ALL=C", "PATH=/usr/bin:/bin:/usr/sbin"}
-	out := &boundedBuffer{limit: maxOpenFileList}
-	cmd.Stdout = out
-	if err := cmd.Run(); err != nil {
-		if ctx.Err() != nil {
-			return nil, false, ctx.Err()
-		}
-		return nil, false, nil
-	}
-	return parseOpenFiles(out.String()), true, nil
+	return probeOpenFiles(ctx, cmd)
 }
 
 func defaultProcess(ctx context.Context, names []string) (bool, bool, error) {
@@ -127,14 +91,5 @@ func pgrep(ctx context.Context, args ...string) (running, known bool, err error)
 	defer cancel()
 	cmd := exec.CommandContext(bounded, "/usr/bin/pgrep", args...)
 	cmd.Env = []string{"LC_ALL=C", "PATH=/usr/bin:/bin"}
-	if err := cmd.Run(); err == nil {
-		return true, true, nil
-	} else if ctx.Err() != nil {
-		return false, false, ctx.Err()
-	}
-	var exit *exec.ExitError
-	if errors.As(err, &exit) && exit.ExitCode() == 1 {
-		return false, true, nil
-	}
-	return false, false, nil
+	return probeProcess(ctx, cmd)
 }

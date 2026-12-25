@@ -11,6 +11,7 @@ import (
 func TestCacheReadPermissionFailureRequestsAccess(t *testing.T) {
 	fixtures := append([]string(nil), browserCacheFixtures...)
 	fixtures = append(fixtures,
+		"Library/Containers/com.example.notes/Data/Library/Caches/images",
 		"Library/Application Support/Cursor/Cache/Cache_Data",
 		"Library/Application Support/Code/Cache/Cache_Data",
 		"Library/Application Support/CodeBuddy CN/Cache/Cache_Data",

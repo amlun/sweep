@@ -3,6 +3,8 @@ package scan
 import (
 	"context"
 	"fmt"
+	"os/exec"
+	"path/filepath"
 	"regexp"
 	"strings"
 	"sync/atomic"
@@ -152,5 +154,30 @@ func TestAppBundlePathPreservesCaseAndComponentBoundaries(t *testing.T) {
 		if got := appBundlePath(input); got != want {
 			t.Fatalf("appBundlePath(%q) = %q, want %q", input, got, want)
 		}
+	}
+}
+
+func TestProcessProbeCommandOutcomes(t *testing.T) {
+	ctx := t.Context()
+	read := func(context.Context, string) (string, bool) { return "", false }
+	for _, command := range []func() *exec.Cmd{
+		func() *exec.Cmd { return exec.Command(filepath.Join(t.TempDir(), "missing")) },
+		func() *exec.Cmd { return exec.Command("/bin/sh", "-c", "exit 2") },
+	} {
+		if _, known, err := probeBundles(ctx, command(), read); known || err == nil {
+			t.Fatal("ps failure ignored")
+		}
+		if _, known, err := probeOpenFiles(ctx, command()); known || err == nil {
+			t.Fatal("lsof failure ignored")
+		}
+		if _, known, err := probeProcess(ctx, command()); known || err == nil {
+			t.Fatal("pgrep failure ignored")
+		}
+	}
+	if running, known, err := probeProcess(ctx, exec.Command("/bin/sh", "-c", "exit 1")); running || !known || err != nil {
+		t.Fatalf("pgrep no match: %v %v %v", running, known, err)
+	}
+	if _, known, err := probeBundles(ctx, exec.Command("/bin/echo", "/Applications/Example.app/Contents/MacOS/Example"), read); known || err != nil {
+		t.Fatalf("incomplete ps: %v %v", known, err)
 	}
 }
