@@ -5,6 +5,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 )
@@ -164,5 +165,64 @@ func TestBuiltinPreservesUvCachesInSmartAndDeep(t *testing.T) {
 		if !found {
 			t.Fatalf("uv preservation disabled unrelated cache cleanup: %+v", result)
 		}
+	}
+}
+
+func TestNpxProcessHoldAppliesOnlyToVerifiedEnvironments(t *testing.T) {
+	for _, state := range []string{"running", "unknown"} {
+		t.Run(state, func(t *testing.T) {
+			ctx := context.Background()
+			home := testDir(t)
+			old := makeNpxEntry(t, home, "0123456789abcdef")
+			recent := makeNpxEntry(t, home, "1123456789abcdef")
+			writeFile(t, filepath.Join(recent, "node_modules/test-tool/index.js"), "updated")
+			busy := makeNpxEntry(t, home, "2123456789abcdef")
+			protected := makeNpxEntry(t, home, "3123456789abcdef")
+			nested := makeNpxEntry(t, home, "4123456789abcdef")
+			writeFile(t, filepath.Join(nested, "node_modules/test-tool/.git"), "gitdir: elsewhere")
+			legacy := makeNpxEntry(t, home, "5123456789abcdef")
+			writeFile(t, filepath.Join(legacy, "package.json"), "{}")
+			linked := makeNpxEntry(t, home, "6123456789abcdef")
+			if err := os.Link(filepath.Join(linked, "package.json"), filepath.Join(home, "alias")); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.Symlink(old, filepath.Join(filepath.Dir(old), "7123456789abcdef")); err != nil {
+				t.Fatal(err)
+			}
+			makeNpxEntry(t, home, "unknown-layout")
+			opts := projectOptions(home)
+			opts.ProtectedPaths = []string{filepath.Join(protected, "package.json")}
+			opts.Process = func(context.Context, []string) (bool, bool, error) {
+				return state == "running", state == "running", nil
+			}
+			openPath := busy
+			opts.OpenFile = func(_ context.Context, path string) (bool, bool, error) { return path == openPath, true, nil }
+			result := Run(ctx, opts, nil)
+			want := map[string]bool{old: false, recent: true}
+			for _, e := range result.Entries {
+				if e.Path == busy && !e.Removable && !e.PolicyKept() {
+					continue
+				}
+				isRecent, ok := want[e.Path]
+				if !ok || e.Root != filepath.Dir(old) || !e.PolicyKept() || !strings.Contains(e.PolicyHold, "npm、npx、node、bun") || strings.Contains(e.PolicyHold, retentionHoldText) != isRecent {
+					t.Fatalf("unexpected npx candidate: %+v", e)
+				}
+				delete(want, e.Path)
+				if err := Revalidate(ctx, e); err == nil {
+					t.Fatal("accepted without confirmation")
+				}
+				e.Override = true
+				if err := Revalidate(ctx, e); err != nil {
+					t.Fatalf("confirmed %s: %v", e.Path, err)
+				}
+				openPath = e.Path
+				if err := Revalidate(ctx, e); err == nil {
+					t.Fatal("confirmation bypassed open file check")
+				}
+			}
+			if len(want) != 0 {
+				t.Fatalf("missing environments: %v", want)
+			}
+		})
 	}
 }

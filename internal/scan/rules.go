@@ -170,6 +170,7 @@ func scanRuleScopes(ctx context.Context, o Options, r *Result, tick func(int64),
 			}
 			continue
 		}
+		var npxHold string
 		if !scope.BrowserCache && len(scope.Processes) > 0 {
 			if _, err := os.Lstat(scope.Root); errors.Is(err, os.ErrNotExist) {
 				continue
@@ -178,7 +179,10 @@ func scanRuleScopes(ctx context.Context, o Options, r *Result, tick func(int64),
 			if err != nil {
 				return err
 			}
-			if held {
+			if held && npxCacheScope(scope.Root) {
+				// The process hold belongs to each verified environment, never the root.
+				npxHold = note
+			} else if held {
 				info, err := os.Lstat(scope.Root)
 				if err != nil {
 					r.warnError(err)
@@ -254,7 +258,7 @@ func scanRuleScopes(ctx context.Context, o Options, r *Result, tick func(int64),
 			// An npx entry is an execution environment, not independent cache
 			// fragments. Snapshot it as a whole; never split a recent entry.
 			if npxCacheScope(scope.Root) {
-				if !de.IsDir() || validateNpxCache(ctx, path) != nil {
+				if !de.IsDir() || containsProtectedDescendant(path, options.ProtectedPaths) || validateNpxCache(ctx, path) != nil {
 					return nil
 				}
 				// The validated execution environment is the indivisible candidate;
@@ -267,9 +271,14 @@ func scanRuleScopes(ctx context.Context, o Options, r *Result, tick func(int64),
 				}
 				depth = 2
 			}
-			if hold, note, err := options.holdRunningBundle(ctx, de.Name()); err != nil {
+			hold, note, err := options.holdRunningBundle(ctx, de.Name())
+			if err != nil {
 				return err
-			} else if hold && !containsProtectedDescendant(path, options.ProtectedPaths) {
+			}
+			if npxHold != "" {
+				hold, note = true, npxHold
+			}
+			if hold && !containsProtectedDescendant(path, options.ProtectedPaths) {
 				entry := withRule(Entry{Path: path, Root: scope.Root, Name: de.Name(), Category: scope.Category, Directory: de.IsDir()}, options.policy)
 				entry.Note = note
 				entry = withHoldSnapshot(ctx, scope.Root, path, entry, options.policy, options.openFiles, tick)
