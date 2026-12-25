@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"context"
 	"crypto/sha256"
+	"encoding/base64"
 	"encoding/json"
 	"encoding/json/jsontext"
 	jsonv2 "encoding/json/v2"
@@ -12,6 +13,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 )
@@ -695,6 +697,177 @@ func (obj geminiObject) text(key string) string {
 	return value
 }
 
+func (obj geminiObject) nonBlank(key string) bool {
+	return strings.TrimSpace(obj.text(key)) != ""
+}
+
+// GenAI PartListUnion is a single string or Part, or a flat list of either.
+func validGeminiContent(content jsontext.Value) bool {
+	if content.Kind() != '[' {
+		return validGeminiPart(content)
+	}
+	return geminiArray(content, false, validGeminiPart)
+}
+
+// Walk already parsed arrays one element at a time to bound memory use.
+func geminiArray(value jsontext.Value, allowEmpty bool, valid func(jsontext.Value) bool) bool {
+	if value.Kind() != '[' {
+		return false
+	}
+	dec := jsontext.NewDecoder(bytes.NewReader(value))
+	if _, err := dec.ReadToken(); err != nil {
+		return false
+	}
+	if dec.PeekKind() == ']' {
+		return allowEmpty
+	}
+	for dec.PeekKind() != ']' {
+		item, err := dec.ReadValue()
+		if err != nil || !valid(item) {
+			return false
+		}
+	}
+	return true
+}
+
+// An omitted optional field is valid, but an explicit null is not.
+func (obj geminiObject) optional(key string, kind jsontext.Kind) bool {
+	return obj[key] == nil || obj[key].Kind() == kind
+}
+
+func (obj geminiObject) optionalBool(key string) bool {
+	return obj.optional(key, 't') || obj[key].Kind() == 'f'
+}
+
+func (obj geminiObject) optionalEnum(key string, values ...string) bool {
+	return obj[key] == nil || slices.Contains(values, obj.text(key))
+}
+
+func validGeminiMetadata(part geminiObject) bool {
+	if !part.optionalBool("thought") || !part.optional("thoughtSignature", '"') {
+		return false
+	}
+	if raw := part["videoMetadata"]; raw != nil {
+		var video geminiObject
+		if jsonv2.Unmarshal(raw, &video) != nil || video == nil ||
+			!video.optional("startOffset", '"') || !video.optional("endOffset", '"') || !video.optional("fps", '0') {
+			return false
+		}
+	}
+	if raw := part["mediaResolution"]; raw != nil {
+		var resolution geminiObject
+		if jsonv2.Unmarshal(raw, &resolution) != nil || resolution == nil || !resolution.optional("numTokens", '0') ||
+			!resolution.optionalEnum("level", "MEDIA_RESOLUTION_UNSPECIFIED", "MEDIA_RESOLUTION_LOW", "MEDIA_RESOLUTION_MEDIUM", "MEDIA_RESOLUTION_HIGH") {
+			return false
+		}
+	}
+	return true
+}
+
+func validGeminiMedia(kind string, data geminiObject) bool {
+	if !data.nonBlank("mimeType") || !data.optional("displayName", '"') {
+		return false
+	}
+	if kind == "fileData" {
+		return data.nonBlank("fileUri")
+	}
+	// Gemini CLI writes Buffer.toString('base64'). Go's decoder otherwise ignores newlines.
+	encoded := data.text("data")
+	if encoded == "" || strings.ContainsAny(encoded, "\r\n") {
+		return false
+	}
+	_, err := base64.StdEncoding.Strict().DecodeString(encoded)
+	return err == nil
+}
+
+func validGeminiResponsePart(raw jsontext.Value) bool {
+	var part, data geminiObject
+	if jsonv2.Unmarshal(raw, &part) != nil {
+		return false
+	}
+	kind := part.payload("inlineData", "fileData")
+	return kind != "" && jsonv2.Unmarshal(part[kind], &data) == nil && validGeminiMedia(kind, data)
+}
+
+func validGeminiPartialArg(raw jsontext.Value) bool {
+	var arg geminiObject
+	return jsonv2.Unmarshal(raw, &arg) == nil && arg.nonBlank("jsonPath") &&
+		arg.optionalEnum("nullValue", "NULL_VALUE") && arg.optional("numberValue", '0') &&
+		arg.optional("stringValue", '"') && arg.optionalBool("boolValue") && arg.optionalBool("willContinue")
+}
+
+// A Part carries exactly one payload. Metadata alone is not content.
+func (part geminiObject) payload(keys ...string) string {
+	var payload string
+	for _, key := range keys {
+		if part[key] != nil {
+			if payload != "" {
+				return ""
+			}
+			payload = key
+		}
+	}
+	return payload
+}
+
+func validGeminiPart(value jsontext.Value) bool {
+	if value.Kind() == '"' {
+		var text string
+		return jsonv2.Unmarshal(value, &text) == nil && strings.TrimSpace(text) != ""
+	}
+	var part geminiObject
+	if jsonv2.Unmarshal(value, &part) != nil || !validGeminiMetadata(part) {
+		return false
+	}
+	payload := part.payload("text", "inlineData", "fileData", "functionCall", "functionResponse", "executableCode", "codeExecutionResult")
+	if payload == "text" {
+		return part.nonBlank("text")
+	}
+	var data geminiObject
+	if payload == "" || jsonv2.Unmarshal(part[payload], &data) != nil {
+		return false
+	}
+	switch payload {
+	case "inlineData", "fileData":
+		return validGeminiMedia(payload, data)
+	case "functionCall", "functionResponse":
+		if !data.nonBlank("name") || !data.optional("id", '"') || !data.optionalBool("willContinue") {
+			return false
+		}
+		if payload == "functionCall" {
+			return data.optional("args", '{') && (data["partialArgs"] == nil || geminiArray(data["partialArgs"], true, validGeminiPartialArg))
+		}
+		return data["response"].Kind() == '{' && data.optionalEnum("scheduling", "SCHEDULING_UNSPECIFIED", "SILENT", "WHEN_IDLE", "INTERRUPT") &&
+			(data["parts"] == nil || geminiArray(data["parts"], true, validGeminiResponsePart))
+	case "executableCode":
+		return data.text("language") == "PYTHON" && data.nonBlank("code")
+	case "codeExecutionResult":
+		switch data.text("outcome") {
+		case "OUTCOME_OK", "OUTCOME_FAILED", "OUTCOME_DEADLINE_EXCEEDED":
+			return data.optional("output", '"')
+		}
+	}
+	return false
+}
+
+// recordToolCalls can emit an empty Gemini message. Keep its timestamp,
+// but require independent message content elsewhere in the session.
+func geminiToolOnly(row geminiObject) bool {
+	if row.text("type") != "gemini" || !bytes.Equal(row["content"], []byte(`""`)) {
+		return false
+	}
+	var calls []geminiObject
+	if jsonv2.Unmarshal(row["toolCalls"], &calls) != nil || len(calls) == 0 {
+		return false
+	}
+	for _, call := range calls {
+		if !call.nonBlank("id") || !call.nonBlank("name") || call["args"].Kind() != '{' {
+			return false
+		}
+	}
+	return true
+}
+
 // Only messages count toward recognition. Edits do not change session identity,
 // and timestamps can extend retention but never shorten it.
 func readGeminiRecords(ctx context.Context, data []byte, start time.Time, meta *aiSessionMetadata) error {
@@ -757,11 +930,14 @@ func readGeminiRecords(ctx context.Context, data []byte, start time.Time, meta *
 			default:
 				return invalid
 			}
-			content := row["content"].Kind()
-			if !aiSessionID(row.text("id")) || (content != '"' && content != '[') {
+			if !aiSessionID(row.text("id")) {
 				return invalid
 			}
-			messages++
+			if validGeminiContent(row["content"]) {
+				messages++
+			} else if !geminiToolOnly(row) {
+				return invalid
+			}
 			timestamp = row.text("timestamp")
 		}
 		stamp, err := time.Parse(time.RFC3339Nano, timestamp)

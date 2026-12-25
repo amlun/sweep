@@ -516,3 +516,96 @@ func TestGeminiJSONLControlsAndHeader(t *testing.T) {
 		})
 	}
 }
+
+func TestGeminiJSONLMessageContent(t *testing.T) {
+	const header = `{"kind":"main","sessionId":"session-a","projectHash":"abc","startTime":"2024-01-01T00:00:00Z","lastUpdated":"2024-01-01T00:00:00Z"}` + "\n"
+	const user = `{"id":"m1","timestamp":"2024-01-02T00:00:00Z","type":"user","content":`
+	const tool = `{"id":"m2","timestamp":"2024-01-03T00:00:00Z","type":"gemini","content":"","toolCalls":[{"id":"call1","name":"read_file","args":{},"status":"success","timestamp":"2024-01-03T00:00:00Z"}]}`
+	const real = user + `[{"text":"hello"}]}` + "\n"
+	check := func(t *testing.T, records string, want bool) {
+		t.Helper()
+		home := testDir(t)
+		path := filepath.Join(home, ".gemini/tmp/project/chats/session-a.jsonl")
+		writeFile(t, path, header+records)
+		old := time.Now().AddDate(0, 0, -120)
+		if err := os.Chtimes(path, old, old); err != nil {
+			t.Fatal(err)
+		}
+		result := Run(t.Context(), sessionOptions(home), nil)
+		rows := sessionRows(result)
+		if want {
+			if len(rows) != 1 || rows[0].Path != path || rows[0].AI.Kind != AISession || !rows[0].Removable {
+				t.Fatalf("expected old session, got %+v", rows)
+			}
+			return
+		}
+		if len(rows) != 0 {
+			t.Fatalf("unexpected session: %+v", rows)
+		}
+		for _, e := range result.Entries {
+			if e.Path == path && (e.Removable || e.PolicyHold != "") {
+				t.Fatalf("unexpected cleanup candidate: %+v", e)
+			}
+		}
+	}
+	for _, content := range []string{
+		`[false]`, `[]`, `""`, `[1]`, `[null]`, `[{}]`, `"  "`, `[""]`, `[["hello"]]`, `["hello",false]`,
+		`{"text":false}`, `[{"text":" "}]`, `{"thought":true}`, `{"unknown":"hello"}`, `{"text":"hi","functionCall":{"name":"f"}}`,
+		`{"inlineData":{"mimeType":"image/png"}}`, `{"fileData":{"fileUri":"gs://bucket/a"}}`,
+		`{"functionCall":{"name":"f","args":[]}}`, `{"functionResponse":{"name":"f","response":null}}`,
+		`{"executableCode":{"language":"PYTHON","code":""}}`, `{"codeExecutionResult":{"outcome":"unknown"}}`,
+		`{"inlineData":{"mimeType":"image/png","data":"!!!"}}`,
+		`{"inlineData":{"mimeType":"image/png","data":"YQ"}}`,
+		`{"inlineData":{"mimeType":"image/png","data":"YQ==\n"}}`,
+		`{"inlineData":{"mimeType":"image/png","data":"YQ==","displayName":1}}`,
+		`{"fileData":{"mimeType":"text/plain","fileUri":"gs://bucket/a","displayName":null}}`,
+		`{"functionCall":{"name":"f","id":false}}`,
+		`{"functionCall":{"name":"f","willContinue":1}}`,
+		`{"functionCall":{"name":"f","partialArgs":{}}}`,
+		`{"functionCall":{"name":"f","partialArgs":[false]}}`,
+		`{"functionCall":{"name":"f","partialArgs":[{"jsonPath":1}]}}`,
+		`{"functionCall":{"name":"f","partialArgs":[{"jsonPath":"$.a","nullValue":null}]}}`,
+		`{"functionCall":{"name":"f","partialArgs":[{"jsonPath":"$.a","numberValue":"1"}]}}`,
+		`{"functionCall":{"name":"f","partialArgs":[{"jsonPath":"$.a","stringValue":true}]}}`,
+		`{"functionCall":{"name":"f","partialArgs":[{"jsonPath":"$.a","boolValue":1}]}}`,
+		`{"functionCall":{"name":"f","partialArgs":[{"jsonPath":"$.a","willContinue":0}]}}`,
+		`{"functionResponse":{"name":"f","response":{},"parts":[false]}}`,
+		`{"functionResponse":{"name":"f","response":{},"parts":null}}`,
+		`{"functionResponse":{"name":"f","response":{},"parts":[{}]}}`,
+		`{"functionResponse":{"name":"f","response":{},"parts":[{"inlineData":{"mimeType":"image/png","data":"!!!"}}]}}`,
+		`{"functionResponse":{"name":"f","response":{},"parts":[{"fileData":{"mimeType":"text/plain","fileUri":"a","displayName":1}}]}}`,
+		`{"functionResponse":{"name":"f","response":{},"parts":[{"inlineData":{"mimeType":"image/png","data":"YQ=="},"fileData":{"mimeType":"text/plain","fileUri":"a"}}]}}`,
+		`{"functionResponse":{"name":"f","response":{},"id":1}}`,
+		`{"functionResponse":{"name":"f","response":{},"scheduling":1}}`,
+		`{"functionResponse":{"name":"f","response":{},"scheduling":"OTHER"}}`,
+		`{"functionResponse":{"name":"f","response":{},"willContinue":null}}`,
+		`{"text":"hi","thought":1}`,
+		`{"text":"hi","thoughtSignature":false}`,
+		`{"text":"hi","videoMetadata":{"fps":"1"}}`,
+		`{"text":"hi","videoMetadata":{"startOffset":0}}`,
+		`{"text":"hi","videoMetadata":{"endOffset":false}}`,
+		`{"text":"hi","mediaResolution":{"numTokens":"1"}}`,
+		`{"text":"hi","mediaResolution":{"level":2}}`,
+		`{"codeExecutionResult":{"outcome":"OUTCOME_OK","output":1}}`,
+	} {
+		t.Run(content, func(t *testing.T) { check(t, user+content+"}", false) })
+	}
+	for _, content := range []string{
+		`"hello"`, `{"text":"hello","thought":true}`, `["hello",{"text":"world"}]`,
+		`[{"inlineData":{"mimeType":"text/plain","data":"YQ=="}}]`, `{"fileData":{"mimeType":"text/plain","fileUri":"gs://bucket/a"}}`,
+		`{"functionCall":{"name":"f","args":{}}}`, `{"functionResponse":{"name":"f","response":{"output":1}}}`,
+		`{"executableCode":{"language":"PYTHON","code":"print(1)"}}`, `{"codeExecutionResult":{"outcome":"OUTCOME_OK"}}`,
+		`{"text":"hi","thought":true,"thoughtSignature":"YWJj"}`,
+		`{"inlineData":{"mimeType":"video/mp4","data":"YWJj","displayName":"clip"},"videoMetadata":{"fps":1.5,"startOffset":"1s","endOffset":"2s"},"mediaResolution":{"numTokens":20,"level":"MEDIA_RESOLUTION_HIGH"}}`,
+		`{"functionCall":{"name":"f","id":"c","partialArgs":[{"jsonPath":"$.a","numberValue":2},{"jsonPath":"$.b","boolValue":false},{"jsonPath":"$.c","nullValue":"NULL_VALUE"},{"jsonPath":"$.d","stringValue":"s","willContinue":true}],"willContinue":true}}`,
+		`{"functionResponse":{"name":"f","response":{},"parts":[{"inlineData":{"data":"YQ==","mimeType":"text/plain"}},{"fileData":{"fileUri":"gs://bucket/a","mimeType":"text/plain"}}],"scheduling":"WHEN_IDLE","id":"c","willContinue":false}}`,
+	} {
+		t.Run(content, func(t *testing.T) { check(t, user+content+"}", true) })
+	}
+	t.Run("info", func(t *testing.T) {
+		check(t, real+`{"id":"m2","timestamp":"2024-01-03T00:00:00Z","type":"info","content":"saved"}`, true)
+	})
+	t.Run("tool-only", func(t *testing.T) { check(t, tool, false) })
+	t.Run("with-tool", func(t *testing.T) { check(t, real+tool, true) })
+	t.Run("with-invalid", func(t *testing.T) { check(t, real+strings.Replace(tool, `""`, `[false]`, 1), false) })
+}
