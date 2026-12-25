@@ -103,15 +103,18 @@ func TestCodexDesktopTempPolicyAndSafetyHolds(t *testing.T) {
 				t.Fatalf("missing temp candidate: %+v", found)
 			}
 			switch scenario {
-			case "recent", "running-process", "running-bundle":
+			case "recent", "running-process", "running-bundle", "unknown-process", "unknown-bundle":
 				if e.Removable || !e.PolicyKept() {
 					t.Fatalf("policy hold was not selectable after confirmation: %+v", e)
 				}
 				if scenario == "recent" && !strings.Contains(e.PolicyHold, "仍在保留期限内") {
 					t.Fatalf("retention reason missing: %+v", e)
 				}
-				if scenario != "recent" && !strings.Contains(e.PolicyHold, "运行中") {
+				if (scenario == "running-process" || scenario == "running-bundle") && !strings.Contains(e.PolicyHold, "运行中") {
 					t.Fatalf("running reason missing: %+v", e)
+				}
+				if (scenario == "unknown-process" || scenario == "unknown-bundle") && !strings.Contains(e.PolicyHold, "状态未知") {
+					t.Fatalf("unknown-state reason missing: %+v", e)
 				}
 				report := Recycle(context.Background(), []Entry{e}, func(string) error { t.Fatal("unconfirmed temp copy recycled"); return nil })
 				if report.Moved != 0 {

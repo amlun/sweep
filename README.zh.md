@@ -205,7 +205,7 @@ macOS 用户临时目录里，仅列出 Codex 桌面版留下的直属普通文�
 
 `~/.cache/codex-runtimes` 里，仅列出 Codex 桌面版安装运行环境时留下的直属目录，名称须为 `codex-runtime-install-` 加至少一位字母、数字、`.`、`_` 或 `-`。候选目录本身以及 `~/.cache`、`~/.cache/codex-runtimes` 不能是符号链接。目录内部的运行时符号链接不跟随，但允许存在。单目录最多 50,000 个节点，全部此类残留另有独立的 200,000 节点扫描上限；超过上限时跳过并提示。过期、Codex 已退出、目录未占用且属主可确认的项可以清理；仍在保留期限内或 Codex 确知正在运行时要先确认。已安装的运行环境、备份目录、`manual-install-*`、文件、作为符号链接的候选目录和整个 `codex-runtimes` 不列入。这些项不进入“选择可重建产物”。
 
-`~/.local/share/claude/versions` 里，仅列出 Claude Code 留下的直属旧版本，名称须为带点的版本号，可带 `-` 后缀。`~/.local/bin/claude` 必须是指向该目录直属子项的符号链接；缺失、断链或指向目录外时保留全部版本。当前活跃版本和除它以外最新修改的 1 个版本不列入。过期、Claude Code 已退出、文件未占用且属主可确认的项可以清理；仍在保留期限内或 Claude Code 确知正在运行时要先确认。文件仍被占用或占用状态未知时不能靠确认清理。非版本号命名项、符号链接、套接字、整个 `versions` 目录，以及 `~/.claude/projects`、`~/.claude/settings.json`、`~/.claude/paste-cache` 不列入。这些项不进入“选择可重建产物”。
+`~/.local/share/claude/versions` 里，仅列出 Claude Code 留下的直属旧版本，名称须为带点的版本号，可带 `-` 后缀。`~/.local/bin/claude` 必须是指向该目录直属子项的符号链接；缺失、断链或指向目录外时保留全部版本。当前活跃版本和除它以外最新修改的 1 个版本不列入。过期、Claude Code 已退出、文件未占用且属主可确认的项可以清理；仍在保留期限内或 Claude Code 确知正在运行时要先确认。文件仍被占用时不能选。占用或运行状态无法确认时，确认后可选。非版本号命名项、符号链接、套接字、整个 `versions` 目录，以及 `~/.claude/projects`、`~/.claude/settings.json`、`~/.claude/paste-cache` 不列入。这些项不进入“选择可重建产物”。
 
 AI 会话和模型需逐项明确选择，不进入“选择可重建产物”。Claude Code、Gemini CLI，以及没有状态数据库且根目录和 cache 下的会话索引都未引用的 Codex 会话，只处理已验证、没有关联数据的独立旧会话，至少保留 90 天。任一会话索引仍可能引用、或索引读不完的会话要先确认。模型的共享、未知或仍在使用状态不能靠确认清理。LM Studio 只处理完整独立的 GGUF v2/v3 模型。Ollama 的 manifests/layers 和 Playwright 浏览器环境只读。
 

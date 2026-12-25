@@ -2,6 +2,7 @@ package scan
 
 import (
 	"context"
+	"errors"
 	"regexp"
 	"slices"
 	"strconv"
@@ -269,6 +270,22 @@ func occupancyState(ctx context.Context, p *cleanupPolicy, files *openFileLookup
 		probe = files.open
 	}
 	return probe(ctx, path)
+}
+
+// appendAIOccupancy records an unknown occupancy as a confirmable hold.
+// A file that is actually open, or a probe error, stays a hard block.
+func appendAIOccupancy(ctx context.Context, openFile func(context.Context, string) (bool, bool, error), files *openFileLookup, path, inUse string, reasons []string) ([]string, error) {
+	open, known, err := occupancyState(ctx, &cleanupPolicy{openFile: openFile}, files, path)
+	if err != nil {
+		return reasons, err
+	}
+	if known && open {
+		return reasons, errors.New(inUse)
+	}
+	if !known {
+		reasons = append(reasons, fileUnknownText)
+	}
+	return reasons, nil
 }
 
 func applyOccupancy(e Entry, open, known bool) Entry {

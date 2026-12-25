@@ -127,8 +127,11 @@ func (p *aiSnapshotPolicy) readHeader() (os.FileInfo, error) {
 
 func (p *aiSnapshotPolicy) owner(ctx context.Context) error {
 	hold, note, err := processHold(ctx, Options{Process: p.process}, p.owners)
-	if err != nil || hold && strings.Contains(note, "无法确认") {
-		return errors.New("无法确认工具运行状态，已保留")
+	if err != nil {
+		return err
+	}
+	if hold && strings.Contains(note, "无法确认") {
+		return PolicyHold("无法确认工具运行状态，已保留")
 	}
 	if hold {
 		return PolicyHold(note)
@@ -154,8 +157,9 @@ func (p *aiSnapshotPolicy) check(ctx context.Context, info os.FileInfo, owner fu
 			return err
 		}
 	}
-	if busy, err := fileBusy(ctx, &cleanupPolicy{openFile: p.openFile}, files, p.path); err != nil || busy {
-		return errors.New("命令行快照正在使用或占用状态未知，已保留")
+	reasons, err := appendAIOccupancy(ctx, p.openFile, files, p.path, fileInUseText, reasons)
+	if err != nil {
+		return err
 	}
 	if len(reasons) == 0 {
 		return nil
