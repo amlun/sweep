@@ -115,7 +115,12 @@ func (a *app) resultList(c *native.Context, d *pageData) {
 		if a.page == page(scan.Old) || (e.Keep != nil && !grouped) {
 			minHeight = 64
 		}
-		native.Row(c).Key("result-row-"+e.Path).FillWidth().MinHeight(minHeight).Padding(8, 14).Gap(12).AlignItems(native.Center).BorderWidth(0, 0, 1, 0).BorderColor(p.border).Transition(colorTransition).Children(func() {
+		item := native.Row(c).Key("result-row-" + e.Path)
+		switch a.page {
+		case page(scan.Large), page(scan.Old), page(scan.Duplicates):
+			item.ContextMenu(a.recycleMenu(d, i))
+		}
+		item.FillWidth().MinHeight(minHeight).Padding(8, 14).Gap(12).AlignItems(native.Center).BorderWidth(0, 0, 1, 0).BorderColor(p.border).Transition(colorTransition).Children(func() {
 			if e.Removable || e.PolicyKept() || e.ConfirmedHold() {
 				if native.Checkbox(c.Key("select-"+e.Path), &d.selected[i], "").Label(i18n.Text("选择 " + e.Name)).Disabled(a.busy || d.needsRescan() || a.retention != nil).Changed() {
 					a.notePolicySelection(d, i)

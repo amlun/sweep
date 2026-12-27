@@ -307,7 +307,7 @@ func (a *app) cleanupGroupHeader(c *native.Context, d *pageData, group cleanupGr
 
 func (a *app) cleanupEntry(c *native.Context, d *pageData, i int) {
 	e, p := d.result.Entries[i], a.palette
-	native.Row(c).Key("cleanup-entry-"+e.Path).FillWidth().MinHeight(52).Padding(8, 12, 8, 28).Gap(12).AlignItems(native.Center).BorderWidth(0, 0, 1, 0).BorderColor(p.border).Transition(colorTransition).Children(func() {
+	native.Row(c).Key("cleanup-entry-"+e.Path).ContextMenu(a.recycleMenu(d, i)).FillWidth().MinHeight(52).Padding(8, 12, 8, 28).Gap(12).AlignItems(native.Center).BorderWidth(0, 0, 1, 0).BorderColor(p.border).Transition(colorTransition).Children(func() {
 		if e.Removable || e.PolicyKept() || e.ConfirmedHold() {
 			if native.Checkbox(c.Key("select-"+e.Path), &d.selected[i], "").Label(i18n.Text("选择 " + e.Name)).Disabled(a.busy || d.needsRescan() || a.retention != nil).Changed() {
 				a.notePolicySelection(d, i)

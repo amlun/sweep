@@ -443,7 +443,7 @@ func (a *app) aiList(c *native.Context, d *pageData) {
 		if row.Selected() {
 			bg = p.wash(p.violet)
 		}
-		native.Row(c).Key("ai-row-"+aiEntryKey(e)).FillWidth().Height(60).Padding(0, 12).Gap(12).AlignItems(native.Center).Background(bg).BorderWidth(0, 0, 1, 0).BorderColor(p.border).Children(func() {
+		native.Row(c).Key("ai-row-"+aiEntryKey(e)).ContextMenu(a.recycleMenu(d, i)).FillWidth().Height(60).Padding(0, 12).Gap(12).AlignItems(native.Center).Background(bg).BorderWidth(0, 0, 1, 0).BorderColor(p.border).Children(func() {
 			a.aiCheckbox(c, d, i)
 			label := "查看 " + e.Name
 			if e.Directory {
@@ -769,7 +769,7 @@ func (a *app) aiFolderChildRow(c *native.Context, d *pageData, index, row int) {
 	if expanded {
 		background = p.wash(p.violet)
 	}
-	native.Column(c).Key("ai-folder-child-"+e.Path).FillWidth().BorderWidth(0, 0, 1, 0).BorderColor(p.border).Children(func() {
+	native.Column(c).Key("ai-folder-child-"+e.Path).ContextMenu(a.recycleMenu(d, index)).FillWidth().BorderWidth(0, 0, 1, 0).BorderColor(p.border).Children(func() {
 		native.Row(c).FillWidth().Height(60).PaddingX(12).Gap(12).AlignItems(native.Center).Background(background).Children(func() {
 			if a.aiCheckbox(c, d, index) {
 				r.folderList.Choose(row)

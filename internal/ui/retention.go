@@ -4,6 +4,7 @@ import (
 	"strings"
 
 	"github.com/amlun/sweep/internal/i18n"
+	"github.com/amlun/sweep/internal/scan"
 	native "github.com/egoist/mygo/ui"
 )
 
@@ -17,6 +18,7 @@ type retentionTarget struct {
 
 type retentionPrompt struct {
 	open, focused, expanded bool
+	singleRecycle           bool
 	page                    *pageData
 	targets                 []retentionTarget
 }
@@ -81,6 +83,16 @@ func (a *app) finishRetention(prompt *retentionPrompt, confirm bool) {
 		e := &entries[target.index]
 		if e.Path != target.path || e.PolicyHold != target.hold || !e.PolicyKept() {
 			continue
+		}
+		if prompt.singleRecycle {
+			if a.canRecycleRow(prompt.page, target.index) {
+				// Only the operation snapshot gets the override. Canceling the
+				// next panel must leave the original hold and checkbox intact.
+				item := *e
+				item.Override = true
+				a.confirmRecycle(prompt.page, []scan.Entry{item}, true)
+			}
+			return
 		}
 		e.Override = true
 		prompt.page.selected[target.index] = true

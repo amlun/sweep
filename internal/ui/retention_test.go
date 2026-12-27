@@ -11,8 +11,8 @@ import (
 	native "github.com/egoist/mygo/ui"
 )
 
-func TestPolicyHoldAsksBeforeSelection(t *testing.T) {
-	a, d := cleanupFixture()
+func policyHoldFixture(t *testing.T) scan.Entry {
+	t.Helper()
 	dir, err := filepath.EvalSymlinks(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
@@ -31,6 +31,12 @@ func TestPolicyHoldAsksBeforeSelection(t *testing.T) {
 	if !captured.PolicyKept() {
 		t.Fatal("fixture is not a policy hold")
 	}
+	return captured
+}
+
+func TestPolicyHoldAsksBeforeSelection(t *testing.T) {
+	a, d := cleanupFixture()
+	captured := policyHoldFixture(t)
 	ready := scan.Entry{Path: a.home + "/Library/Caches/ready", Name: "Ready", Category: "应用缓存", Size: 10, Removable: true}
 	blocked := scan.Entry{Path: a.home + "/Library/Logs/blocked", Name: "Blocked", Category: "日志文件", Size: 10, Note: "无法确认归属，已保留"}
 	d.result.Entries = []scan.Entry{ready, captured, blocked}

@@ -1,0 +1,219 @@
+package ui
+
+import (
+	"context"
+	"testing"
+	"time"
+
+	"github.com/amlun/sweep/internal/scan"
+	native "github.com/egoist/mygo/ui"
+)
+
+func chooseRecycleRow(t *testing.T, v *native.Tester, label string) {
+	t.Helper()
+	if err := v.RightClick(label); err != nil {
+		t.Fatal(err)
+	}
+	if err := v.ChooseMenuItem("移入废纸篓"); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestRecycleMenuOnlyMovesPointedEntry(t *testing.T) {
+	a, d := cleanupFixture()
+	d.selected[1], d.selected[2] = true, true
+	d.recount()
+	d.query = "Caches"
+	d.filter()
+	target, other := d.result.Entries[0], d.result.Entries[1]
+	hidden := d.result.Entries[2]
+	done := make(chan []scan.Entry, 1)
+	a.recycleItems = func(_ context.Context, entries []scan.Entry) scan.RecycleReport {
+		done <- entries
+		return scan.RecycleReport{}
+	}
+	v := native.NewTester(a.view, 1120, 760)
+	chooseRecycleRow(t, v, target.Name)
+	if a.confirmation == nil || len(a.confirmation.options.Items) != 1 || a.confirmation.options.Items[0].path != target.Path || d.count != 2 || d.hiddenSelected != 1 {
+		t.Fatal("wrong review or selection")
+	}
+	if err := v.Click("移入废纸篓"); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case got := <-done:
+		if len(got) != 1 || got[0].Path != target.Path {
+			t.Fatal("wrong execution target")
+		}
+		// Headless tests have no window to dispatch the completion callback.
+		a.recycledSelection(d, scan.RecycleReport{Moved: 1, Removed: []string{target.Path}}, got, true)
+		if d.count != 2 || d.hiddenSelected != 1 || !d.selected[0] || !d.selected[1] ||
+			d.result.Entries[0].Path != other.Path || d.result.Entries[1].Path != hidden.Path {
+			t.Fatal("visible or filtered selection lost")
+		}
+	case <-time.After(time.Second):
+		t.Fatal("no execution")
+	}
+}
+
+func TestRecycleMenuOtherPageSelections(t *testing.T) {
+	a, d := cleanupFixture()
+	target := policyHoldFixture(t)
+	target.Override = true
+	d.result.Entries[0] = target
+	other := a.pages[page(scan.Smart)]
+	other.scanned = true
+	keep := d.result.Entries[1]
+	other.result.Entries = []scan.Entry{keep, target}
+	other.selected = []bool{true, true}
+	other.recount()
+	other.query = keep.Name
+	other.filter()
+	report := scan.RecycleReport{Moved: 1, Removed: []string{target.Path}}
+	a.recycledSelection(d, report, []scan.Entry{target}, true)
+	if !other.stale || other.selected[1] || !other.result.Entries[1].PolicyKept() {
+		t.Fatal("removed path retained selection or override on another page")
+	}
+	if !other.selected[0] || other.count != 1 || other.bytes != keep.Size || other.hiddenSelected != 0 {
+		t.Fatal("other page selection totals did not reflect the remaining item")
+	}
+}
+
+func TestRecycleMenuRetentionAuthorizesOnlySnapshot(t *testing.T) {
+	a, d := cleanupFixture()
+	d.result.Entries[0] = policyHoldFixture(t)
+	d.selected[1] = true
+	d.recount()
+	d.filter()
+	done := make(chan []scan.Entry, 1)
+	a.recycleItems = func(_ context.Context, entries []scan.Entry) scan.RecycleReport {
+		done <- entries
+		return scan.RecycleReport{}
+	}
+	v := native.NewTester(a.view, 1120, 760)
+	chooseRecycleRow(t, v, "Kept")
+	if err := v.Click("仍然选择"); err != nil {
+		t.Fatal(err)
+	}
+	v.Frame()
+	if err := v.Click("移入废纸篓"); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case got := <-done:
+		if len(got) != 1 || got[0].Path != d.result.Entries[0].Path || !got[0].ConfirmedHold() {
+			t.Fatal("expected only the confirmed policy hold at execution")
+		}
+		if !d.result.Entries[0].PolicyKept() || d.selected[0] || !d.selected[1] || d.count != 1 {
+			t.Fatal("single confirmation changed the original hold or selection")
+		}
+	case <-time.After(time.Second):
+		t.Fatal("no execution after both confirmations")
+	}
+}
+
+func TestRecycleMenuBlocked(t *testing.T) {
+	a, d := cleanupFixture()
+	d.result.Entries[0].Removable = false
+	a.config.ProtectedPaths = []string{d.result.Entries[1].Path}
+	v := native.NewTester(a.view, 1120, 760)
+	for _, e := range d.result.Entries[:2] {
+		if err := v.RightClick(e.Name); err != nil {
+			t.Fatal(err)
+		}
+		if len(v.Menu()) != 1 || v.ChooseMenuItem("移入废纸篓") == nil || a.confirmation != nil || a.retention != nil {
+			t.Fatal("unavailable row offered recycling")
+		}
+		v.CloseMenu()
+	}
+}
+
+func TestRecycleMenuRetentionAndCancel(t *testing.T) {
+	a, d := cleanupFixture()
+	d.result.Entries[0] = policyHoldFixture(t)
+	d.selected[1] = true
+	d.recount()
+	d.filter()
+	a.recycleItems = func(context.Context, []scan.Entry) scan.RecycleReport {
+		t.Error("canceled action executed")
+		return scan.RecycleReport{}
+	}
+	v := native.NewTester(a.view, 1120, 760)
+	for _, accept := range []bool{false, true} {
+		chooseRecycleRow(t, v, "Kept")
+		if a.retention == nil || a.confirmation != nil {
+			t.Fatal("missing retention prompt")
+		}
+		if accept {
+			if err := v.Click("仍然选择"); err != nil {
+				t.Fatal(err)
+			}
+			v.Frame()
+			if a.confirmation == nil || len(a.confirmation.options.Items) != 1 || a.confirmation.options.Items[0].path != d.result.Entries[0].Path {
+				t.Fatal("missing single item confirmation")
+			}
+		}
+		if err := v.Click("取消"); err != nil {
+			t.Fatal(err)
+		}
+		if a.busy || a.retention != nil || a.confirmation != nil || d.selected[0] || !d.selected[1] || !d.result.Entries[0].PolicyKept() {
+			t.Fatal("cancel changed selection or authorized a hold")
+		}
+	}
+}
+
+func TestRecycleMenuAI(t *testing.T) {
+	a, d := aiFixture()
+	d.selected[2] = true
+	d.recount()
+	v := native.NewTester(a.view, 1120, 760)
+	if err := v.RightClick("打开 site"); err != nil {
+		t.Fatal(err)
+	}
+	if v.ChooseMenuItem("移入废纸篓") == nil {
+		t.Fatal("workspace was removable")
+	}
+	v.CloseMenu()
+	if err := v.Click("打开 site"); err != nil {
+		t.Fatal(err)
+	}
+	chooseRecycleRow(t, v, "查看 node_modules")
+	if a.confirmation == nil || len(a.confirmation.options.Items) != 1 || a.confirmation.options.Items[0].path != d.result.Entries[1].Path {
+		t.Fatal("wrong child")
+	}
+	a.finishConfirmation(a.confirmation, false)
+	target := d.result.Entries[1]
+	a.recycledSelection(d, scan.RecycleReport{Moved: 1, Removed: []string{target.Path}}, []scan.Entry{target}, true)
+	if !d.stale || d.count != 1 || !d.selected[1] || d.result.Entries[1].Name != ".next" {
+		t.Fatal("AI selection or stale flag lost")
+	}
+}
+
+func TestRecycleMenuFilteredFile(t *testing.T) {
+	a, d := cleanupFixture()
+	a.page = page(scan.Large)
+	a.pages[a.page] = d
+	d.selected[0] = true
+	d.recount()
+	d.query = "Browser"
+	d.filter()
+	v := native.NewTester(a.view, 960, 680)
+	chooseRecycleRow(t, v, "Browser")
+	if a.confirmation == nil || len(a.confirmation.options.Items) != 1 || a.confirmation.options.Items[0].path != d.result.Entries[1].Path || d.hiddenSelected != 1 {
+		t.Fatal("filtered row targeted hidden selection")
+	}
+	a.finishConfirmation(a.confirmation, false)
+}
+
+func TestRecycleMenuAIRoot(t *testing.T) {
+	a, d := aiFixture()
+	e := d.result.Entries[1]
+	e.AI.IncludedIn = ""
+	d.filter()
+	v := native.NewTester(a.view, 1120, 760)
+	chooseRecycleRow(t, v, "打开 node_modules")
+	if a.confirmation == nil || len(a.confirmation.options.Items) != 1 || a.confirmation.options.Items[0].path != e.Path {
+		t.Fatal("wrong AI root target")
+	}
+	a.finishConfirmation(a.confirmation, false)
+}
