@@ -54,7 +54,7 @@ Sweep is an open-source macOS cleanup and space-organization tool written in Go 
 ## How cleanup works
 
 1. **Scan** — reads file metadata only; does not run cleanup scripts.
-2. **Review** — results stay unchecked by default. Daily cleanup and space cleanup group results as suggested, not yet, and not suggested. The top size is the suggested amount until something is selected, then it is the selected amount. Path, size, and reason stay visible. Right-click or Control-click a removable result and choose **Move to Trash** to review just that item. Other selections stay checked.
+2. **Review** — results stay unchecked by default. Daily cleanup and space cleanup group results as suggested, not yet, and not suggested. The top size is the suggested amount until something is selected, then it is the selected amount. Large files, old files, duplicates, and Trash use the same row layout; duplicates stay grouped by the kept copy. Path, size, and reason stay visible. Right-click or Control-click a removable result and choose **Move to Trash** to review just that item. Other selections stay checked.
 3. **Recheck** — before acting, Sweep rechecks file changes, owning processes, and the protection list.
 4. **Move to Trash** — ordinary cleanup can be restored in Finder. Items Sweep cannot confirm are skipped.
 

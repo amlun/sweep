@@ -23,7 +23,7 @@ func TestSearchMakesHiddenSelectionsExplicitAndCanBeCleared(t *testing.T) {
 	d.query = "archive"
 	d.filter()
 	v := native.NewTester(a.view, 960, 680)
-	if d.hiddenSelected != 1 || d.selectable != 1 || !v.HasText("已选 1 项 · 300 B · 筛选外 1 项") {
+	if d.hiddenSelected != 1 || d.selectable != 1 || !v.HasText("已选 1 项 · 筛选外 1 项") || !v.HasText("已选") || !v.HasText("300 B") {
 		t.Fatalf("filtered-out cleanup target is not explicit: hidden=%d text=%v", d.hiddenSelected, v.Texts())
 	}
 	if err := v.Click("全选"); err != nil {

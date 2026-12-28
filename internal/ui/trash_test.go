@@ -87,12 +87,26 @@ func TestTrashPageSnapshotsAndSelection(t *testing.T) {
 			a.config.Appearance = appearance
 			d := a.pages[a.page]
 			d.scanned = true
-			d.result.Entries = []scan.Entry{{Name: "旧安装包.dmg", Path: "/Users/demo/.Trash/旧安装包.dmg", Size: 460000000, Removable: true}, {Name: "旧项目", Path: "/Users/demo/.Trash/旧项目", Size: 1200000000, Directory: true, Removable: true}}
+			d.result.Entries = []scan.Entry{{Name: "旧安装包.dmg", Path: "/Users/demo/.Trash/旧安装包.dmg", Category: "废纸篓", Size: 460000000, Removable: true}, {Name: "旧项目", Path: "/Users/demo/.Trash/旧项目", Category: "废纸篓", Size: 1200000000, Directory: true, Removable: true}}
 			d.selected = make([]bool, 2)
 			d.filter()
 			v := native.NewTester(a.view, width, 680)
 			if !v.HasText("当前用户废纸篓") || v.HasText("移入废纸篓…") {
 				t.Fatal("trash action appears recoverable")
+			}
+			if dir := os.Getenv("SWEEP_SNAPSHOT_DIR"); dir != "" && appearance == "light" && width == 1120 {
+				if err := os.MkdirAll(dir, 0700); err != nil {
+					t.Fatal(err)
+				}
+				f, err := os.Create(filepath.Join(dir, "trash-unselected-light-1120.png"))
+				if err != nil {
+					t.Fatal(err)
+				}
+				err = png.Encode(f, v.Image())
+				f.Close()
+				if err != nil {
+					t.Fatal(err)
+				}
 			}
 			if err := v.Click("全选"); err != nil {
 				t.Fatal(err)

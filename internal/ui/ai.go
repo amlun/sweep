@@ -363,18 +363,26 @@ func (a *app) aiView(c *native.Context) {
 func (a *app) aiSummary(c *native.Context, d *pageData) {
 	p, r := a.palette, &d.ai
 	native.Row(c).FillWidth().Height(76).Gap(20).AlignItems(native.Center).BorderWidth(1, 0, 1, 0).BorderColor(p.border).Children(func() {
+		headline, value := i18n.T("removable"), system.Bytes(r.recycleBytes)
+		if d.count > 0 {
+			headline, value = i18n.T("cleanup_selected"), system.Bytes(d.bytes)
+		}
 		native.Column(c).Gap(4).Children(func() {
-			native.Text(c, i18n.T("removable")).FontSize(11).TextColor(p.muted)
-			numericTransition(c, native.Text(c, i18n.Text(system.Bytes(r.recycleBytes))).FontSize(24).Bold().TextColor(p.accent))
+			native.Text(c, headline).FontSize(11).TextColor(p.muted)
+			numericTransition(c, native.Text(c, i18n.Text(value)).FontSize(24).Bold().TextColor(p.accent))
 		})
 		label := system.Bytes(r.bytes)
 		if r.partial {
 			label += " +"
 		}
 		native.Column(c).Grow(1).MinWidth(0).Gap(5).Children(func() {
-			for _, metric := range []struct{ label, value string }{
+			metrics := []struct{ label, value string }{
 				{"已识别占用", label}, {"已识别工具", fmt.Sprintf("%d 个", r.toolCount)},
-			} {
+			}
+			if d.count > 0 {
+				metrics[1] = struct{ label, value string }{i18n.T("removable"), system.Bytes(r.recycleBytes)}
+			}
+			for _, metric := range metrics {
 				native.Row(c).FillWidth().Gap(6).Children(func() {
 					native.Text(c, i18n.Text(metric.label)).FontSize(11).TextColor(p.muted)
 					native.Text(c, i18n.Text(metric.value)).MinWidth(0).FontSize(11).TextColor(p.muted).MaxLines(1)
@@ -445,7 +453,7 @@ func (a *app) aiList(c *native.Context, d *pageData) {
 		if row.Selected() {
 			bg = p.wash(p.violet)
 		}
-		native.Row(c).Key("ai-row-"+aiEntryKey(e)).ContextMenu(a.recycleMenu(d, i)).FillWidth().Height(60).Padding(0, 12).Gap(12).AlignItems(native.Center).Background(bg).BorderWidth(0, 0, 1, 0).BorderColor(p.border).Children(func() {
+		native.Row(c).Key("ai-row-"+aiEntryKey(e)).ContextMenu(a.recycleMenu(d, i)).FillWidth().MinHeight(44).Padding(4, 12).Gap(12).AlignItems(native.Center).Background(bg).BorderWidth(0, 0, 1, 0).BorderColor(p.border).Children(func() {
 			a.aiCheckbox(c, d, i)
 			label := "查看 " + e.Name
 			if e.Directory {
@@ -457,16 +465,13 @@ func (a *app) aiList(c *native.Context, d *pageData) {
 			}
 			b.Children(func() {
 				native.Row(c).FillWidth().Gap(12).AlignItems(native.Center).Children(func() {
-					a.icon(c, aiSymbol(e), 22, p.categoryColor(aiKindLabel(e.AI.Kind)))
-					native.Column(c).Grow(1).MinWidth(0).Gap(6).Children(func() {
-						native.Row(c).FillWidth().MinWidth(0).Gap(10).AlignItems(native.Center).Children(func() {
-							native.Text(c, i18n.Text(e.Name)).MinWidth(0).FontSize(13).Bold().TextColor(p.text).MaxLines(1).Tooltip(i18n.Text(e.Name))
-							native.Text(c, i18n.Text(e.AI.Tool+" · "+aiKindLabel(e.AI.Kind))).MinWidth(0).FontSize(10).TextColor(p.muted).MaxLines(1)
-						})
-						native.Text(c, displayPath(e.Path, a.home)).FillWidth().FontSize(11).TextColor(p.muted).MaxLines(1).TruncateMiddle().Tooltip(i18n.Text(e.Path))
+					a.icon(c, aiSymbol(e), 16, p.categoryColor(aiKindLabel(e.AI.Kind)))
+					native.Column(c).Grow(1).MinWidth(0).Gap(3).Children(func() {
+						native.Text(c, i18n.Text(e.Name)).FillWidth().FontSize(13).TextColor(p.text).MaxLines(1).Tooltip(i18n.Text(e.Name))
+						native.Text(c, i18n.Text(e.AI.Tool+" · "+aiKindLabel(e.AI.Kind)+" · "+displayPath(e.Path, a.home))).FillWidth().FontSize(11).TextColor(p.muted).MaxLines(1).TruncateMiddle().Tooltip(i18n.Text(e.Path))
 					})
-					native.Column(c).Width(148).Shrink(0).AlignItems(native.End).Gap(4).Children(func() {
-						native.Text(c, i18n.Text(spaceSize(e))).FontSize(13).Bold().TextColor(p.text)
+					native.Column(c).Width(148).Shrink(0).AlignItems(native.End).Gap(3).Children(func() {
+						native.Text(c, i18n.Text(spaceSize(e))).FontSize(12).TextColor(p.muted)
 						label, color := aiAvailability(e), p.muted
 						if summary := r.groups[i]; summary.cleanable > 0 {
 							label, color = "可清理 "+system.Bytes(summary.bytes), p.accent
@@ -477,7 +482,7 @@ func (a *app) aiList(c *native.Context, d *pageData) {
 							color = p.accent
 						}
 						if label != "仅查看" {
-							native.Text(c, i18n.Text(label)).FontSize(10).TextColor(color).MaxLines(1).Tooltip(i18n.Text(label))
+							native.Text(c, i18n.Text(label)).FontSize(11).TextColor(color).MaxLines(1).Tooltip(i18n.Text(label))
 						}
 					})
 					a.icon(c, "arrow", 12, p.muted)
@@ -772,7 +777,7 @@ func (a *app) aiFolderChildRow(c *native.Context, d *pageData, index, row int) {
 		background = p.wash(p.violet)
 	}
 	native.Column(c).Key("ai-folder-child-"+e.Path).ContextMenu(a.recycleMenu(d, index)).FillWidth().BorderWidth(0, 0, 1, 0).BorderColor(p.border).Children(func() {
-		native.Row(c).FillWidth().Height(60).PaddingX(12).Gap(12).AlignItems(native.Center).Background(background).Children(func() {
+		native.Row(c).FillWidth().MinHeight(44).Padding(4, 12).Gap(12).AlignItems(native.Center).Background(background).Children(func() {
 			if a.aiCheckbox(c, d, index) {
 				r.folderList.Choose(row)
 			}
@@ -786,27 +791,27 @@ func (a *app) aiFolderChildRow(c *native.Context, d *pageData, index, row int) {
 			}
 			b.Children(func() {
 				native.Row(c).FillWidth().Gap(12).AlignItems(native.Center).Children(func() {
-					a.icon(c, aiSymbol(e), 22, p.categoryColor(aiKindLabel(e.AI.Kind)))
-					native.Column(c).Grow(1).MinWidth(0).Gap(6).Children(func() {
+					a.icon(c, aiSymbol(e), 16, p.categoryColor(aiKindLabel(e.AI.Kind)))
+					native.Column(c).Grow(1).MinWidth(0).Gap(3).Children(func() {
 						name := e.Name
 						if relative, err := filepath.Rel(r.folderPath, e.Path); err == nil {
 							name = relative
 						}
-						native.Text(c, i18n.Text(name)).FillWidth().FontSize(13).Bold().TextColor(p.text).MaxLines(1).Tooltip(i18n.Text(e.Path))
+						native.Text(c, i18n.Text(name)).FillWidth().FontSize(13).TextColor(p.text).MaxLines(1).Tooltip(i18n.Text(e.Path))
 						summary := aiKindLabel(e.AI.Kind)
 						if !e.Modified.IsZero() {
 							summary += " · 修改于 " + e.Modified.Local().Format("2006-01-02")
 						}
 						native.Text(c, i18n.Text(summary)).FillWidth().FontSize(11).TextColor(p.muted).MaxLines(1).Tooltip(i18n.Text(detail))
 					})
-					native.Column(c).Width(92).Shrink(0).AlignItems(native.End).Gap(6).Children(func() {
-						native.Text(c, i18n.Text(spaceSize(e))).FontSize(13).Bold().TextColor(p.text)
+					native.Column(c).Width(92).Shrink(0).AlignItems(native.End).Gap(3).Children(func() {
+						native.Text(c, i18n.Text(spaceSize(e))).FontSize(12).TextColor(p.muted)
 						color := p.muted
 						if aiCanRecycle(e) {
 							color = p.accent
 						}
 						if aiAvailability(e) != "仅查看" {
-							native.Text(c, i18n.Text(aiAvailability(e))).FontSize(10).TextColor(color)
+							native.Text(c, i18n.Text(aiAvailability(e))).FontSize(11).TextColor(color)
 						}
 					})
 					arrow := a.icon(c, "arrow", 12, p.muted)
