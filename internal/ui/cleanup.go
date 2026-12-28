@@ -261,6 +261,26 @@ func cleanupKindLabel(kind cleanupKind) string {
 	}
 }
 
+func cleanupKindActionLabel(kind cleanupKind, expand bool) string {
+	switch kind {
+	case cleanupConfirm:
+		if expand {
+			return i18n.T("expand_cleanup_confirm")
+		}
+		return i18n.T("select_cleanup_confirm")
+	case cleanupHold:
+		if expand {
+			return i18n.T("expand_cleanup_hold")
+		}
+		return i18n.T("select_cleanup_hold")
+	default:
+		if expand {
+			return i18n.T("expand_cleanup_suggested")
+		}
+		return i18n.T("select_cleanup_suggested")
+	}
+}
+
 func (a *app) selectCleanupGroup(d *pageData, group cleanupGroup, on bool) {
 	if !on {
 		for _, i := range group.indices {
@@ -365,13 +385,13 @@ func (a *app) cleanupGroupHeader(c *native.Context, d *pageData, group cleanupGr
 	}
 	native.Row(c).Key("cleanup-group-"+cleanupKindKey(group.kind)).FillWidth().MinHeight(44).Padding(6, 12).Gap(12).AlignItems(native.Center).Background(p.wash(p.muted)).BorderWidth(0, 0, 1, 0).BorderColor(p.border).Transition(colorTransition).Children(func() {
 		if group.selectable > 0 {
-			if native.CheckboxState(c.Key("group-select-"+cleanupKindKey(group.kind)), &state, "").Label(i18n.Text("选择" + label)).Disabled(a.busy || d.needsRescan() || a.retention != nil).Changed() {
+			if native.CheckboxState(c.Key("group-select-"+cleanupKindKey(group.kind)), &state, "").Label(cleanupKindActionLabel(group.kind, false)).Disabled(a.busy || d.needsRescan() || a.retention != nil).Changed() {
 				a.selectCleanupGroup(d, group, state == native.CheckOn)
 			}
 		} else {
 			native.Box(c).Width(16).Shrink(0)
 		}
-		b := native.ButtonBase(c.Key("group-open-" + cleanupKindKey(group.kind))).Grow(1).MinWidth(0).Height(32).Background(native.Transparent).Label(i18n.Text("展开" + label)).Expanded(open)
+		b := native.ButtonBase(c.Key("group-open-" + cleanupKindKey(group.kind))).Grow(1).MinWidth(0).Height(32).Background(native.Transparent).Label(cleanupKindActionLabel(group.kind, true)).Expanded(open)
 		b.Children(func() {
 			native.Row(c).FillWidth().Gap(12).AlignItems(native.Center).Children(func() {
 				native.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {

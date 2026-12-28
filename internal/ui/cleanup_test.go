@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/amlun/sweep/internal/i18n"
 	"github.com/amlun/sweep/internal/scan"
 
 	native "github.com/egoist/mygo/ui"
@@ -263,5 +264,21 @@ func TestCleanupReviewSnapshots(t *testing.T) {
 				}
 			}
 		}
+	}
+}
+
+func TestCleanupSectionControlsUseTheCurrentLanguage(t *testing.T) {
+	previous := i18n.Current()
+	t.Cleanup(func() { i18n.Set(previous) })
+	i18n.Set(i18n.English)
+	a, _ := cleanupFixture()
+	v := native.NewTester(a.view, 960, 680)
+	for _, label := range []string{"Select Suggested", "Expand Suggested"} {
+		if _, ok := v.Find(label); !ok {
+			t.Fatalf("English section control %q missing in %v", label, v.Texts())
+		}
+	}
+	if _, ok := v.Find("选择Suggested"); ok {
+		t.Fatal("English section control kept a Chinese prefix")
 	}
 }

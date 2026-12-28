@@ -327,7 +327,8 @@ func (a *app) uninstallView(c *native.Context) {
 					native.Text(c, i18n.Text(g.Application.Name)).Grow(1).MinWidth(0).FontSize(13).Bold().MaxLines(1).Tooltip(i18n.Text(g.Application.Name))
 				})
 				if len(g.Warnings) > 0 {
-					native.Text(c, i18n.Text(strings.Join(g.Warnings, " · "))).FillWidth().FontSize(11).TextColor(p.muted).MaxLines(2)
+					warnings := i18n.Text(strings.Join(g.Warnings, "\n"))
+					native.Text(c, warnings).FillWidth().FontSize(11).TextColor(p.muted).Tooltip(warnings)
 				}
 			})
 			return
