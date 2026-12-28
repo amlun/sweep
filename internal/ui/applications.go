@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"path/filepath"
 	"strings"
 
 	"github.com/amlun/sweep/internal/apps"
@@ -107,15 +108,31 @@ func (a *app) applicationIcon(c *native.Context, e scan.Entry, size float32) {
 }
 
 func applicationSecondary(e scan.Entry, home string) string {
-	category := e.Category
-	if category == "" {
-		category = "应用程序"
+	path := displayPath(e.Path, home)
+	if e.Version == "" {
+		return path
 	}
-	secondary := i18n.Text(category)
-	if e.Version != "" {
-		secondary += " · " + e.Version
+	return e.Version + " · " + path
+}
+
+func uninstallRowTitle(target apps.Target, application bool) string {
+	if application {
+		if base := filepath.Base(target.Entry.Path); base != "" && base != "." && base != string(filepath.Separator) {
+			return base
+		}
 	}
-	return secondary + " · " + displayPath(e.Path, home)
+	if target.Entry.Name != "" {
+		return target.Entry.Name
+	}
+	return filepath.Base(target.Entry.Path)
+}
+
+func uninstallRowSecondary(target apps.Target, home string) string {
+	path := displayPath(target.Entry.Path, home)
+	if target.Entry.Category == "" {
+		return path
+	}
+	return i18n.Text(target.Entry.Category) + " · " + path
 }
 
 func applicationVisibleBytes(d *pageData) int64 {
@@ -183,8 +200,7 @@ func (a *app) applicationEntry(c *native.Context, d *pageData, i int) {
 		} else {
 			native.Box(c).Width(16).Shrink(0)
 		}
-		a.applicationIcon(c, e, 24)
-		a.applicationRunningDot(c, e.Path)
+		a.applicationMark(c, e, 24)
 		detail := e.Path
 		if e.Version != "" {
 			detail += "\n" + e.Version
@@ -307,8 +323,7 @@ func (a *app) uninstallView(c *native.Context) {
 		if row.heading {
 			native.Column(c).FillWidth().MinHeight(44).Padding(6, 12).Gap(3).Background(p.wash(p.muted)).BorderWidth(0, 0, 1, 0).BorderColor(p.border).Children(func() {
 				native.Row(c).FillWidth().Gap(12).AlignItems(native.Center).Children(func() {
-					a.applicationIcon(c, g.Application, 24)
-					a.applicationRunningDot(c, g.Application.Path)
+					a.applicationMark(c, g.Application, 24)
 					native.Text(c, i18n.Text(g.Application.Name)).Grow(1).MinWidth(0).FontSize(13).Bold().MaxLines(1).Tooltip(i18n.Text(g.Application.Name))
 				})
 				if len(g.Warnings) > 0 {
@@ -321,7 +336,7 @@ func (a *app) uninstallView(c *native.Context) {
 		native.Row(c).FillWidth().MinHeight(44).Padding(4, 12).Gap(12).AlignItems(native.Center).BorderWidth(0, 0, 1, 0).BorderColor(p.border).Children(func() {
 			native.Checkbox(c, &target.Selected, "").Label(i18n.Text("卸载选择 " + target.Entry.Path)).Disabled(a.busy || row.target == 0 || target.Protected)
 			if row.target == 0 {
-				a.applicationIcon(c, target.Entry, 20)
+				a.applicationMark(c, target.Entry, 20)
 			} else {
 				symbol := "file"
 				if target.Entry.Directory {
@@ -329,10 +344,7 @@ func (a *app) uninstallView(c *native.Context) {
 				}
 				a.icon(c, symbol, 16, p.categoryColor(target.Entry.Category))
 			}
-			name := target.Entry.Category
-			if name == "" {
-				name = target.Entry.Name
-			}
+			name := uninstallRowTitle(*target, row.target == 0)
 			detail := target.Entry.Path
 			if target.Entry.RuleName != "" {
 				detail += i18n.T("source") + i18n.Text(target.Entry.RuleName)
@@ -340,7 +352,7 @@ func (a *app) uninstallView(c *native.Context) {
 			reason := ""
 			if target.Protected {
 				reason = i18n.T("protected_kept_this_time")
-			} else if target.Entry.Note != "" && target.Entry.Note != name {
+			} else if target.Entry.Note != "" && target.Entry.Note != name && target.Entry.Note != target.Entry.Category {
 				reason = target.Entry.Note
 			}
 			if reason != "" {
@@ -348,7 +360,7 @@ func (a *app) uninstallView(c *native.Context) {
 			}
 			native.Column(c).Grow(1).MinWidth(0).Gap(3).Children(func() {
 				native.Text(c, i18n.Text(name)).FillWidth().FontSize(13).MaxLines(1).Tooltip(i18n.Text(detail))
-				native.Text(c, displayPath(target.Entry.Path, a.home)).FillWidth().FontSize(11).TextColor(p.muted).MaxLines(1).TruncateMiddle().Tooltip(i18n.Text(detail))
+				native.Text(c, uninstallRowSecondary(*target, a.home)).FillWidth().FontSize(11).TextColor(p.muted).MaxLines(1).TruncateMiddle().Tooltip(i18n.Text(detail))
 			})
 			if reason != "" {
 				native.Text(c, i18n.Text(reason)).Width(156).Shrink(0).FontSize(11).TextColor(p.muted).MaxLines(1).TextAlign(native.End).Tooltip(i18n.Text(reason))

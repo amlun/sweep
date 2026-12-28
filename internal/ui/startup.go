@@ -8,6 +8,7 @@ import (
 
 	"github.com/amlun/sweep/internal/i18n"
 	"github.com/amlun/sweep/internal/scan"
+	"github.com/amlun/sweep/internal/startup"
 	native "github.com/egoist/mygo/ui"
 )
 
@@ -16,6 +17,13 @@ type startupRow struct {
 	label    string
 	count    int
 	entry    int // -1 is a non-interactive section header
+}
+
+func startupTitle(e scan.Entry, item startup.Item) string {
+	if item.Label != "" {
+		return item.Label
+	}
+	return strings.TrimSuffix(e.Name, ".plist")
 }
 
 func startupLocation(home string, e scan.Entry) (directory, label string, order int) {
@@ -112,24 +120,25 @@ func (a *app) startupList(c *native.Context, d *pageData) {
 			} else {
 				a.icon(c, "launch", 16, p.categoryColor(e.Category))
 			}
+			title := startupTitle(e, item)
 			detail := e.Path
 			if e.Note != "" {
 				detail += "\n" + e.Note
 			}
 			native.Column(c).Grow(1).MinWidth(0).Gap(3).Children(func() {
-				native.Text(c, i18n.Text(e.Name)).FillWidth().FontSize(13).MaxLines(1).Tooltip(i18n.Text(detail))
-				native.Row(c).FillWidth().MinWidth(0).Gap(0).AlignItems(native.Center).Children(func() {
-					if e.Note != "" {
-						native.Text(c, i18n.Text(e.Note)).Shrink(0).FontSize(11).TextColor(p.muted).MaxLines(1).Tooltip(i18n.Text(e.Note))
-						native.Text(c, " · ").Shrink(0).FontSize(11).TextColor(p.muted)
-					}
-					native.Text(c, displayPath(e.Path, a.home)).Grow(1).MinWidth(0).FontSize(11).TextColor(p.muted).MaxLines(1).TruncateMiddle().Tooltip(i18n.Text(e.Path))
-				})
+				native.Text(c, i18n.Text(title)).FillWidth().FontSize(13).MaxLines(1).Tooltip(i18n.Text(detail))
+				native.Text(c, displayPath(e.Path, a.home)).FillWidth().FontSize(11).TextColor(p.muted).MaxLines(1).TruncateMiddle().Tooltip(i18n.Text(e.Path))
 			})
+			if e.Note != "" {
+				native.Text(c, i18n.Text(e.Note)).Width(88).Shrink(0).FontSize(11).TextColor(p.muted).MaxLines(1).TextAlign(native.End).Tooltip(i18n.Text(e.Note))
+			}
 			if item.Known {
 				on := item.Enabled
-				if native.Switch(c.Key("startup-switch-"+e.Path), &on).Label(i18n.Text("启用 " + e.Name)).Disabled(!item.Mutable || a.startupPending || a.busy || a.choosingDirectory).Changed() {
+				if native.Switch(c.Key("startup-switch-"+e.Path), &on).Label(i18n.Text("启用 " + title)).Disabled(!item.Mutable || a.startupPending || a.busy || a.choosingDirectory).Changed() {
 					a.toggleStartup(e.Path, on)
+				}
+				if !item.Mutable {
+					native.Text(c, i18n.T("read_only")).FontSize(11).TextColor(p.muted)
 				}
 			}
 			a.revealButton(c, "reveal-"+e.Path, e.Path)

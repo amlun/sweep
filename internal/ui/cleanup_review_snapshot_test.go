@@ -167,6 +167,14 @@ func TestCleanupReviewMixedStateSnapshot(t *testing.T) {
 	a, d = cleanupOriginalLikeFixture(t)
 	v = native.NewTester(a.view, 1120, 760)
 	saveAIReviewSnapshot(t, v, "cleanup-original-like-unselected-light-1120")
+	v.Scroll(560, 480, 0, 2000)
+	v.Frame()
+	last, lastOK := v.Find("blocked.log")
+	footer, footerOK := v.Find("移入废纸篓…")
+	if !lastOK || !footerOK || last.H < 15 || last.Y+last.H > footer.Y {
+		t.Fatalf("last cleanup row stays clipped: last=%+v footer=%+v", last, footer)
+	}
+	saveAIReviewSnapshot(t, v, "cleanup-original-like-scrolled-light-1120")
 	for i, e := range d.result.Entries {
 		if e.PolicyKept() {
 			d.result.Entries[i].Override = true

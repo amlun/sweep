@@ -322,6 +322,30 @@ func (a *app) fileCleanupToolbar(c *native.Context, d *pageData) {
 	})
 }
 
+func fileCleanupSecondary(current page, e scan.Entry, home string) string {
+	path := displayPath(e.Path, home)
+	category := e.Category
+	if category == "" || category == fileCleanupPageCategory(current) {
+		return path
+	}
+	return i18n.Text(category) + " · " + path
+}
+
+func fileCleanupPageCategory(current page) string {
+	switch current {
+	case page(scan.Large):
+		return "大型文件"
+	case page(scan.Old):
+		return "陈旧文件"
+	case page(scan.Duplicates):
+		return "重复文件"
+	case page(scan.Trash):
+		return "废纸篓"
+	default:
+		return ""
+	}
+}
+
 func fileCleanupReason(current page, e scan.Entry) string {
 	if current == page(scan.Old) && !e.Modified.IsZero() {
 		return i18n.T("last_modified") + " " + e.Modified.Local().Format("2006-01-02")
@@ -427,11 +451,7 @@ func (a *app) fileCleanupEntry(c *native.Context, d *pageData, i int, grouped bo
 		if reason != "" {
 			detail += "\n" + reason
 		}
-		category := e.Category
-		if category == "" {
-			category = "其他"
-		}
-		secondary := i18n.Text(category) + " · " + displayPath(e.Path, a.home)
+		secondary := fileCleanupSecondary(a.page, e, a.home)
 		native.Column(c).Grow(1).MinWidth(0).Gap(3).Children(func() {
 			native.Text(c, i18n.Text(e.Name)).FillWidth().FontSize(13).MaxLines(1).Tooltip(i18n.Text(detail))
 			native.Text(c, secondary).FillWidth().FontSize(11).TextColor(p.muted).MaxLines(1).TruncateMiddle().Tooltip(i18n.Text(detail))

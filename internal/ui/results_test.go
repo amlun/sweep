@@ -37,12 +37,12 @@ func TestFileCleanupListsUseTheSharedReviewRow(t *testing.T) {
 	ld.selected = make([]bool, 2)
 	ld.filter()
 	v := native.NewTester(large.view, 1120, 760)
-	for _, want := range []string{"可清理", "2.4 GB", "export.mov", "大型文件 · ~/Downloads/export.mov", "打开所在文件"} {
+	for _, want := range []string{"可清理", "2.4 GB", "export.mov", "~/Downloads/export.mov", "打开所在文件"} {
 		if !v.HasText(want) && want != "打开所在文件" {
 			t.Fatalf("large-file list missing %q in %v", want, v.Texts())
 		}
 	}
-	if _, ok := v.Find("打开所在文件"); !ok || v.HasText("2 个项目") || v.HasText("视频") || !v.HasText("archive.zip") {
+	if _, ok := v.Find("打开所在文件"); !ok || v.HasText("2 个项目") || v.HasText("视频") || v.HasText("大型文件 · ") || !v.HasText("archive.zip") {
 		t.Fatalf("large-file list kept the old summary or repeated the type note: %v", v.Texts())
 	}
 	saveReviewSnapshot(t, v, "list-large-files-light-1120.png")
@@ -67,7 +67,7 @@ func TestFileCleanupListsUseTheSharedReviewRow(t *testing.T) {
 	od.selected = make([]bool, 2)
 	od.filter()
 	v = native.NewTester(old.view, 1120, 760)
-	if !v.HasText("最后修改 2025-03-02") || !v.HasText("陈旧文件 · ~/Documents/old-report.pdf") {
+	if !v.HasText("最后修改 2025-03-02") || !v.HasText("~/Documents/old-report.pdf") || v.HasText("陈旧文件 · ") {
 		t.Fatalf("old-file list lost its date or path: %v", v.Texts())
 	}
 	saveReviewSnapshot(t, v, "list-old-files-light-1120.png")
@@ -88,7 +88,7 @@ func TestFileCleanupListsUseTheSharedReviewRow(t *testing.T) {
 	dd.selected = make([]bool, 3)
 	dd.filter()
 	v = native.NewTester(dup.view, 1120, 760)
-	if !v.HasText("保留 keep-a.jpg · 2 个副本") || !v.HasText("保留 keep-b.jpg · 1 个副本") || !v.HasText("重复文件 · ~/Pictures/copy-a.jpg") {
+	if !v.HasText("保留 keep-a.jpg · 2 个副本") || !v.HasText("保留 keep-b.jpg · 1 个副本") || !v.HasText("~/Pictures/copy-a.jpg") || v.HasText("重复文件 · ") {
 		t.Fatalf("duplicate list lost the kept copy or row path: %v", v.Texts())
 	}
 	saveReviewSnapshot(t, v, "list-duplicates-grouped-light-1120.png")
@@ -118,10 +118,18 @@ func TestApplicationAndStartupListsUseTheSharedReviewRow(t *testing.T) {
 	ad.selected = make([]bool, len(ad.result.Entries))
 	ad.filter()
 	v := native.NewTester(appsPage.view, 1120, 760)
-	for _, want := range []string{"应用程序", "207 MB", "编辑器", "应用程序 · 1.2.3 · /Applications/Editor.app", "笔记", "应用程序 · 4.0 · /Applications/Notes.app", "邮件", "应用程序 · /Applications/Mail.app"} {
+	for _, want := range []string{"应用程序", "207 MB", "编辑器", "1.2.3 · /Applications/Editor.app", "笔记", "4.0 · /Applications/Notes.app", "邮件", "/Applications/Mail.app"} {
 		if !v.HasText(want) {
 			t.Fatalf("application list missing %q in %v", want, v.Texts())
 		}
+	}
+	if v.HasText("应用程序 · ") {
+		t.Fatalf("application list repeated its category: %v", v.Texts())
+	}
+	runningName, runningOK := v.Find("编辑器")
+	idleName, idleOK := v.Find("笔记")
+	if !runningOK || !idleOK || runningName.X != idleName.X {
+		t.Fatalf("application names are not aligned: running=%+v idle=%+v", runningName, idleName)
 	}
 	if _, ok := v.Find("打开所在文件"); !ok || v.HasText("3 个项目") {
 		t.Fatalf("application list kept the old summary: %v", v.Texts())
@@ -146,7 +154,7 @@ func TestApplicationAndStartupListsUseTheSharedReviewRow(t *testing.T) {
 		{Entry: scan.Entry{Path: "/Users/demo/Library/Application Support/com.example.editor", Category: "支持文件 · 可能含个人数据", Size: 8_000_000, Directory: true}, Personal: true},
 	}}}}, rows: []uninstallRow{{group: 0, heading: true}, {group: 0, target: 0}, {group: 0, target: 1}, {group: 0, target: 2}}}
 	v = native.NewTester(appsPage.view, 1120, 760)
-	if !v.HasText("支持文件 · 可能含个人数据") || !v.HasText("~/Library/Application Support/com.example.editor") || !v.HasText("应用缓存") {
+	if !v.HasText("Editor.app") || !v.HasText("com.example.editor") || !v.HasText("支持文件 · 可能含个人数据") || !v.HasText("~/Library/Application Support/com.example.editor") || !v.HasText("应用缓存") {
 		t.Fatalf("uninstall review lost related files: %v", v.Texts())
 	}
 	if appsPage.uninstall.plan.Groups[0].Targets[2].Selected {
@@ -159,13 +167,13 @@ func TestApplicationAndStartupListsUseTheSharedReviewRow(t *testing.T) {
 
 	startup, sd := startupFixture()
 	v = native.NewTester(startup.view, 1120, 760)
-	if !v.HasText("定时备份 · /Library/LaunchDaemons/com.example.backup.plist") && !v.HasText("定时备份") {
-		t.Fatalf("startup list lost its note: %v", v.Texts())
+	if !v.HasText("定时备份") || !v.HasText("只读") {
+		t.Fatalf("startup list lost its note or read-only mark: %v", v.Texts())
 	}
-	if !v.HasText("com.example.alpha.plist") || !v.HasText("~/Library/LaunchAgents/com.example.alpha.plist") {
+	if !v.HasText("com.example.alpha") || !v.HasText("~/Library/LaunchAgents/com.example.alpha.plist") {
 		t.Fatalf("startup list lost name or path: %v", v.Texts())
 	}
-	if _, ok := v.Find("启用 com.example.alpha.plist"); !ok {
+	if _, ok := v.Find("启用 com.example.alpha"); !ok {
 		t.Fatal("startup list lost the enable switch")
 	}
 	if _, ok := v.Find("打开所在文件"); !ok {

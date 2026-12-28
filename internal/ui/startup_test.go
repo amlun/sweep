@@ -104,9 +104,10 @@ func TestDesignSnapshotsStartup(t *testing.T) {
 					v := native.NewTester(a.view, size[0], size[1])
 					v.SetVibrancy(glass)
 					v.Frame()
-					labels := []string{"用户启动项", "系统启动项", "系统守护进程", "2 项", "1 项", "打开所在文件", "管理登录项…", "定时备份"}
+					labels := []string{"用户启动项", "系统启动项", "系统守护进程", "2 项", "1 项", "打开所在文件", "管理登录项…", "定时备份", "只读"}
 					for _, e := range d.result.Entries {
-						labels = append(labels, e.Name, displayPath(e.Path, a.home), "启用 "+e.Name)
+						title := strings.TrimSuffix(e.Name, ".plist")
+						labels = append(labels, title, displayPath(e.Path, a.home), "启用 "+title)
 					}
 					for _, label := range labels {
 						r, ok := v.Find(label)
@@ -177,7 +178,7 @@ func TestStartupUnknownStateHidesSwitch(t *testing.T) {
 	a.startupItems = nil
 	v := native.NewTester(a.view, 960, 680)
 	for _, e := range d.result.Entries {
-		if _, ok := v.Find("启用 " + e.Name); ok {
+		if _, ok := v.Find("启用 " + strings.TrimSuffix(e.Name, ".plist")); ok {
 			t.Fatal("unknown state shows switch")
 		}
 	}
@@ -190,8 +191,8 @@ func TestStartupSystemSwitchUnavailable(t *testing.T) {
 	a, d := startupFixture()
 	v := native.NewTester(a.view, 960, 680)
 	v.Frame()
-	user := "启用 com.example.alpha.plist"
-	system := "启用 com.example.helper.plist"
+	user := "启用 com.example.alpha"
+	system := "启用 com.example.helper"
 	if !v.HasText(user) || !v.HasText(system) {
 		t.Fatal("missing switches")
 	}
