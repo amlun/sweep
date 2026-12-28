@@ -246,7 +246,7 @@ func TestConfirmedWholeDirectoryStillRequiresExactSnapshot(t *testing.T) {
 
 func TestCodexUnknownProcessStillChecksBundleErrors(t *testing.T) {
 	boom := errors.New("bundle probe failed")
-	for _, kind := range []string{"temp", "runtime"} {
+	for _, kind := range []string{"temp", "runtime", "cache"} {
 		t.Run(kind, func(t *testing.T) {
 			home := testDir(t)
 			opts := sessionOptions(home)
@@ -258,6 +258,8 @@ func TestCodexUnknownProcessStillChecksBundleErrors(t *testing.T) {
 				temp := testDir(t)
 				useCodexDesktopTempDir(t, temp)
 				path = writeCodexDesktopTemp(t, temp, ".com.openai.codex.Ab12Cd", "resource-copy", true)
+			case "cache":
+				path = writeCodexDesktopCacheLeaf(t, filepath.Join(home, "Library/Caches/Codex/Default/Cache"), "http-cache", true)
 			default:
 				path = writeCodexRuntimeInstall(t, home, "codex-runtime-install-Ab12Cd", "runtime-archive", true)
 			}

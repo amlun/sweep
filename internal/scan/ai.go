@@ -170,6 +170,11 @@ func scanAI(ctx context.Context, o Options, r *Result, tick func(int64), add fun
 			return err
 		}
 	}
+	if err := scanAICodexDesktopCache(ctx, o, r, tick, add); err != nil {
+		if !errors.Is(err, errAIMeasureBudget) {
+			return err
+		}
+	}
 	if err := scanAIClaudeVersions(ctx, o, r, tick, add); err != nil {
 		if !errors.Is(err, errAIMeasureBudget) {
 			return err

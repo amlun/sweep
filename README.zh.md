@@ -43,7 +43,7 @@ Sweep 是一款开源的 macOS 清理与空间整理工具，用 Go 和 [mygo](h
 | --- | --- |
 | **日常清理** | 常用应用缓存、Chrome / Safari / Edge / Brave / Chromium / Dia / Helium / QQ 浏览器 / Firefox / 微信 / 飞书缓存、日志、诊断报告、超过 30 天的崩溃报告、沙盒缓存、部分系统容器缓存和 Xcode 构建缓存。Obsidian、Discord 等 Application Support 里的可再生成缓存也会列出。<br>最近 7 天内修改的一般缓存和日志会列出，确认后可选。浏览器或微信的已知缓存目录可整项清理，不受该期限限制。<br>Firefox 覆盖 `Library/Caches/Firefox/{Profiles/*,*}/cache2` 和 `Library/Application Support/Firefox/Profiles/*/cache2`。 |
 | **空间整理** | 开发工具缓存，以及 VS Code、Cursor、CodeBuddy CN、VS Code Insiders、VSCodium、Trae、Trae CN、Windsurf、Kiro、Google Antigravity、Antigravity IDE、GitHub Desktop、Discord、Legcord、Vesktop、Slack、Teams、Obsidian 和钉钉的可再生成缓存或日志。Google Antigravity、Antigravity IDE 与 GitHub Desktop 仅检查 Cache、Code Cache、GPUCache、DawnGraphiteCache 和 DawnWebGPUCache。Postman 分区仅检查 Cache 和 Code Cache。另检查 Notion、Figma、飞书和 Lark 的指定缓存目录。<br>Xcode 构建产物、默认项目目录与已登记项目里的构建产物。按 Bundle ID 盘点应用归属不明的数据。<br>下载和桌面中的旧安装包，可在子目录中查找。ZIP 只有在内容完整且确认为应用或安装包时才会列出。 |
-| **AI 与开发** | Codex、Claude Code、Gemini CLI、Cursor、Ollama、LM Studio、Hugging Face 等工具的数据。<br>会话、模型、运行环境和项目产物分开列出。可清理项显示可选容量，筛选可切换“可清理”和“仅查看”。已验证的 Codex 日志，以及 Claude Code 日志和文件历史，在保留期后可以清理；只因策略保留的项目确认后才能勾选。 |
+| **AI 与开发** | Codex、Claude Code、Gemini CLI、Cursor、Ollama、LM Studio、Hugging Face 等工具的数据。<br>会话、模型、运行环境和项目产物分开列出。可清理项显示可选容量，筛选可切换“可清理”和“仅查看”。已验证的 Codex 日志，以及 Claude Code 日志和文件历史，在保留期后可以清理；只因策略保留的项目确认后才能勾选。仅此页列出 `~/Library/Caches/Codex` 下已核对的 `Cache` 和 `Code Cache` 叶目录，包括 `Default`、`codex-browser-app` 以及 `Default/Partitions` 直属分区中的这两类目录。Cookie、Local Storage、IndexedDB、会话和偏好设置保留。 |
 | **空间分析** | 目录列表与矩形图联动，一层层看清空间去了哪里。已有明细的目录直接显示；打开还没有明细的子目录时，自动以它为新的分析起点。<br>“常见大占用”入口点击后计量设备备份、模拟器、归档、容器数据、依赖缓存、系统日志及旧下载，不提供清理操作。 |
 | **状态监控** | CPU、内存、磁盘、网络、电池和最活跃的进程；只在页面可见时每 2 秒采样。 |
 | **更多工具** | 应用管理与卸载、大型文件、陈旧文件、按内容比对的重复文件、废纸篓、启动项目、保护清单、签名规则。 |
@@ -87,8 +87,9 @@ Sweep 会在这台 Mac 上记下自己的工作：启动、扫描、清理和错
 - **uv 缓存**由 uv 自己管理。
   - Sweep 会保护 `~/.cache/uv` 和 `~/Library/Caches/uv`。
   - 请改用 [uv 官方缓存命令](https://docs.astral.sh/uv/concepts/cache/#cache-safety)。
-- **Codex 桌面版缓存**内容未核实，不作为通用用户缓存清理。
-  - Sweep 会跳过 `~/Library/Caches/Codex` 及其子路径。
+- **Codex 桌面版缓存**不作为通用用户缓存清理。
+  - 日常清理和空间整理会跳过 `~/Library/Caches/Codex` 及其子路径。
+  - 仅“AI 与开发”列出已核对的 `Cache` 和 `Code Cache` 叶目录。叶目录及其父路径不能是符号链接。Cookie、Local Storage、IndexedDB、会话、偏好设置和 `~/Library/Application Support/Codex` 保留。
 
 清理缓存或卸载应用前，请先退出相关应用。
 
@@ -204,6 +205,8 @@ Codex 的 `log/` 和 Claude Code 的 `debug/`、`file-history/` 会列出已验�
 macOS 用户临时目录里，仅列出 Codex 桌面版留下的直属普通文件，名称须为 `.com.openai.codex.` 加 6 位字母或数字。过期、Codex 已退出、文件未占用且属主可确认的项可以清理；仍在保留期限内或 Codex 确知正在运行时要先确认。剪贴板图片、套接字、目录、无前导点的同名文件和其他临时项不列入。这些项不进入“选择可重建产物”。
 
 `~/.cache/codex-runtimes` 里，仅列出 Codex 桌面版安装运行环境时留下的直属目录，名称须为 `codex-runtime-install-` 加至少一位字母、数字、`.`、`_` 或 `-`。候选目录本身以及 `~/.cache`、`~/.cache/codex-runtimes` 不能是符号链接。目录内部的运行时符号链接不跟随，但允许存在。单目录最多 50,000 个节点，全部此类残留另有独立的 200,000 节点扫描上限；超过上限时跳过并提示。过期、Codex 已退出、目录未占用且属主可确认的项可以清理；仍在保留期限内或 Codex 确知正在运行时要先确认。已安装的运行环境、备份目录、`manual-install-*`、文件、作为符号链接的候选目录和整个 `codex-runtimes` 不列入。这些项不进入“选择可重建产物”。
+
+`~/Library/Caches/Codex` 里，仅列出已核对的 Chromium 缓存叶目录：`Default/Cache`、`Default/Code Cache`、`codex-browser-app/Cache`、`codex-browser-app/Code Cache`，以及 `Default/Partitions` 每个直属子目录下的 `Cache` 和 `Code Cache`。只匹配完整目录名，且叶目录必须是真实目录。不列出缓存根目录、`Default`、`Partitions`、分区目录本身、`GPUCache`、Cookie、Local Storage、IndexedDB、Session Storage 或偏好设置。叶目录及其父路径不能是符号链接。过期、Codex 已退出、目录未占用且属主可确认的项可以清理；仍在保留期限内或 Codex 确知正在运行时要先确认。文件正在使用、探测失败、保护路径或路径变化时保留。这些项不进入“选择可重建产物”。日常清理和空间整理仍跳过整个 `~/Library/Caches/Codex`。
 
 `~/.local/share/claude/versions` 里，仅列出 Claude Code 留下的直属旧版本，名称须为带点的版本号，可带 `-` 后缀。`~/.local/bin/claude` 必须是指向该目录直属子项的符号链接；缺失、断链或指向目录外时保留全部版本。当前活跃版本和除它以外最新修改的 1 个版本不列入。过期、Claude Code 已退出、文件未占用且属主可确认的项可以清理；仍在保留期限内或 Claude Code 确知正在运行时要先确认。文件仍被占用时不能选。占用或运行状态无法确认时，确认后可选。非版本号命名项、符号链接、套接字、整个 `versions` 目录，以及 `~/.claude/projects`、`~/.claude/settings.json`、`~/.claude/paste-cache` 不列入。这些项不进入“选择可重建产物”。
 
