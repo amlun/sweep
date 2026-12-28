@@ -171,7 +171,7 @@ func scanRuleScopes(ctx context.Context, o Options, r *Result, tick func(int64),
 			continue
 		}
 		var npxHold string
-		if !scope.BrowserCache && len(scope.Processes) > 0 {
+		if !scope.BrowserCache && !steamHTMLCacheRoot(scope.Root) && len(scope.Processes) > 0 {
 			if _, err := os.Lstat(scope.Root); errors.Is(err, os.ErrNotExist) {
 				continue
 			}
