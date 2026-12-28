@@ -514,6 +514,10 @@ func (a *app) recycle() {
 		a.message = "所选路径已受保护"
 		return
 	}
+	a.confirmRecycle(d, entries, false)
+}
+
+func (a *app) confirmRecycle(d *pageData, entries []scan.Entry, single bool) {
 	page := a.page
 	options := recycleConfirmation(entries)
 	a.openConfirmation(options, "等待清理确认", func(ctx context.Context) {
@@ -529,7 +533,7 @@ func (a *app) recycle() {
 		a.post(func() {
 			a.busy = false
 			a.cancel = nil
-			a.recycledSelection(d, report, entries)
+			a.recycledSelection(d, report, entries, single)
 			a.refreshDisk()
 		})
 	})
@@ -545,33 +549,62 @@ func (a *app) recycled(d *pageData, report scan.RecycleReport) {
 			reviewed = append(reviewed, d.result.Entries[i])
 		}
 	}
-	a.recycledSelection(d, report, reviewed)
+	a.recycledSelection(d, report, reviewed, false)
 }
 
-func (a *app) recycledSelection(d *pageData, report scan.RecycleReport, reviewed []scan.Entry) {
+func (a *app) recycledSelection(d *pageData, report scan.RecycleReport, reviewed []scan.Entry, single bool) {
 	a.logRecycle(a.page, report)
 	a.operation = newOperationReview(a.page, "清理结果", "已回收", operationTargets(reviewed), report.Removed, report.Failed, report.Canceled)
 	d.dropEntries(report.Removed)
 	for id, data := range a.pages {
 		if data != d && id != page(scan.Applications) {
-			a.markPageStale(id)
+			if single && len(report.Removed) > 0 {
+				data.deselectRemoved(report.Removed)
+			}
+			a.invalidatePage(id, single)
 		}
 	}
 	// Vanished or changed snapshots cannot be retried from this list; align the
 	// page state with the "重新扫描" outcome so cleanup stays disabled.
-	if cleanupNeedsRescan(report.Failed) {
+	if cleanupNeedsRescan(report.Failed) || (a.page == page(scan.AI) && report.Moved > 0) {
 		d.stale = true
-		clear(d.selected)
-		d.recount()
-	}
-	if a.page == page(scan.AI) && report.Moved > 0 {
-		d.stale = true
-		clear(d.selected)
-		d.recount()
+		// A row action leaves the other checks visible, even on a stale page.
+		if !single {
+			clear(d.selected)
+			d.recount()
+		}
 	}
 	a.message = recycleOutcome(report.Moved, report.Bytes, report.Failed, report.Canceled)
 	if len(report.Failed) > 0 && classifyCleanup(report.Failed[0]) != "canceled" {
 		a.message += "：" + report.Failed[0]
+	}
+}
+
+// directoryCaseInsensitiveProbe reports whether names in dir compare without
+// regard to case. Tests replace it to cover both volume kinds.
+var directoryCaseInsensitiveProbe = directoryCaseInsensitive
+
+func (d *pageData) deselectRemoved(paths []string) {
+	// Compare whole path components, so case-equivalent characters with
+	// different UTF-8 lengths still line up. Components that differ only by
+	// case match only on a case-insensitive volume: project roots and
+	// user-selected scopes can spell the same directory differently there,
+	// while a case-sensitive volume can hold both spellings as distinct items.
+	removed := removedPathMatcher(paths, directoryCaseInsensitiveProbe)
+	changed := false
+	for i := range d.result.Entries {
+		e := &d.result.Entries[i]
+		if !removed(e.Path) {
+			continue
+		}
+		e.Override = false
+		if i < len(d.selected) && d.selected[i] {
+			d.selected[i] = false
+			changed = true
+		}
+	}
+	if changed {
+		d.recount()
 	}
 }
 
@@ -616,6 +649,10 @@ func (d *pageData) dropEntries(paths []string) {
 }
 
 func (a *app) markPageStale(p page) {
+	a.invalidatePage(p, false)
+}
+
+func (a *app) invalidatePage(p page, preserveSelection bool) {
 	data, ok := a.pages[p]
 	if !ok || p == page(scan.Startup) || p == homePage || p == settingsPage || p == statusPage {
 		return
@@ -632,8 +669,10 @@ func (a *app) markPageStale(p page) {
 	// Space is an expensive read-only measurement: keep the last hierarchy so
 	// returning to the page (and drilling down) still works. A soft stale flag
 	// invites refresh without forcing another full analysis.
-	clear(data.selected)
-	data.recount()
+	if !preserveSelection {
+		clear(data.selected)
+		data.recount()
+	}
 	if data.scanned {
 		data.stale = true
 	}
