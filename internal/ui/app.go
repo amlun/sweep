@@ -580,21 +580,21 @@ func (a *app) recycledSelection(d *pageData, report scan.RecycleReport, reviewed
 	}
 }
 
+// directoryCaseInsensitiveProbe reports whether names in dir compare without
+// regard to case. Tests replace it to cover both volume kinds.
+var directoryCaseInsensitiveProbe = directoryCaseInsensitive
+
 func (d *pageData) deselectRemoved(paths []string) {
-	// Project roots and user-selected scopes can spell the same directory
-	// differently on case-insensitive volumes.
-	roots := make([]string, len(paths))
-	for i, path := range paths {
-		roots[i] = filepath.Clean(path)
-	}
+	// Compare whole path components, so case-equivalent characters with
+	// different UTF-8 lengths still line up. Components that differ only by
+	// case match only on a case-insensitive volume: project roots and
+	// user-selected scopes can spell the same directory differently there,
+	// while a case-sensitive volume can hold both spellings as distinct items.
+	removed := removedPathMatcher(paths, directoryCaseInsensitiveProbe)
 	changed := false
 	for i := range d.result.Entries {
 		e := &d.result.Entries[i]
-		path := filepath.Clean(e.Path)
-		if !slices.ContainsFunc(roots, func(root string) bool {
-			return strings.EqualFold(path, root) ||
-				(len(path) > len(root) && path[len(root)] == filepath.Separator && strings.EqualFold(path[:len(root)], root))
-		}) {
+		if !removed(e.Path) {
 			continue
 		}
 		e.Override = false

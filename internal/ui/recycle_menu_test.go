@@ -99,6 +99,9 @@ func TestRecycleMenuOtherPageDescendants(t *testing.T) {
 	if other.hiddenSelected != 2 {
 		t.Fatal("expected two hidden selections before recycling")
 	}
+	// The differently spelled hidden descendant is the same item only when
+	// the volume ignores case.
+	stubCaseSensitivity(t, true)
 
 	report := scan.RecycleReport{Moved: 1, Removed: []string{target.Path}}
 	a.recycledSelection(d, report, []scan.Entry{target}, true)
@@ -128,6 +131,73 @@ func TestRecycleMenuKeepsSelectedAncestor(t *testing.T) {
 	a.recycledSelection(d, report, []scan.Entry{file}, true)
 	if !other.selected[0] || !other.result.Entries[0].Override {
 		t.Fatal("recycling a file cleared its parent selection or override")
+	}
+}
+
+func stubCaseSensitivity(t *testing.T, insensitive bool) {
+	t.Helper()
+	previous := directoryCaseInsensitiveProbe
+	directoryCaseInsensitiveProbe = func(string) bool { return insensitive }
+	t.Cleanup(func() { directoryCaseInsensitiveProbe = previous })
+}
+
+func TestRecycleMenuCaseSensitiveVolumeKeepsDistinctSpelling(t *testing.T) {
+	a, d := cleanupFixture()
+	root := a.home + "/dev/site/node_modules"
+	target := scan.Entry{Path: root, Directory: true, Removable: true}
+	d.result.Entries[0] = target
+	other := a.pages[page(scan.Large)]
+	other.scanned = true
+	other.result.Entries = []scan.Entry{
+		{Path: root + "/pkg/same.js", Size: 1, Override: true},
+		{Path: a.home + "/Dev/site/node_modules/pkg/distinct.js", Size: 2, Override: true},
+		{Path: a.home + "/Dev/site/node_modules", Size: 4, Directory: true, Override: true},
+	}
+	other.selected = []bool{true, true, true}
+	other.recount()
+	stubCaseSensitivity(t, false)
+
+	report := scan.RecycleReport{Moved: 1, Removed: []string{target.Path}}
+	a.recycledSelection(d, report, []scan.Entry{target}, true)
+	want := []bool{false, true, true}
+	for i, e := range other.result.Entries {
+		if other.selected[i] != want[i] || e.Override != want[i] {
+			t.Errorf("%s selected=%t override=%t, want both %t", e.Path, other.selected[i], e.Override, want[i])
+		}
+	}
+	if other.count != 2 || other.bytes != 6 {
+		t.Fatalf("remaining count=%d bytes=%d", other.count, other.bytes)
+	}
+}
+
+func TestRecycleMenuUnicodeCaseEquivalentDescendant(t *testing.T) {
+	a, d := cleanupFixture()
+	// U+023A and U+2C65 are case equivalents with different UTF-8 lengths.
+	root := a.home + "/Ⱥ/cache"
+	target := scan.Entry{Path: root, Directory: true, Removable: true}
+	d.result.Entries[0] = target
+	other := a.pages[page(scan.Old)]
+	other.scanned = true
+	descendant := a.home + "/ⱥ/cache/file.bin"
+	sibling := a.home + "/ⱥ/cache2/file.bin"
+	other.result.Entries = []scan.Entry{
+		{Path: descendant, Size: 3, Override: true},
+		{Path: sibling, Size: 5, Override: true},
+	}
+	other.selected = []bool{true, true}
+	other.recount()
+	stubCaseSensitivity(t, true)
+
+	report := scan.RecycleReport{Moved: 1, Removed: []string{target.Path}}
+	a.recycledSelection(d, report, []scan.Entry{target}, true)
+	if other.selected[0] || other.result.Entries[0].Override {
+		t.Error("case-equivalent descendant kept its selection or override")
+	}
+	if !other.selected[1] || !other.result.Entries[1].Override {
+		t.Error("similarly prefixed sibling lost its selection or override")
+	}
+	if other.count != 1 || other.bytes != 5 {
+		t.Fatalf("remaining count=%d bytes=%d", other.count, other.bytes)
 	}
 }
 
