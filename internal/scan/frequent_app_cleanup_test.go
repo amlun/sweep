@@ -23,8 +23,8 @@ func TestFrequentAppCachesAreOfferedWithoutPersonalData(t *testing.T) {
 	want[filepath.Join(home, "Library/Application Support/Claude/logs")] = "app.claude.logs"
 	add("Library/Application Support/Steam/appcache", "app.steam.appcache")
 	add("Library/Application Support/Steam/depotcache", "app.steam.depotcache")
-	add("Library/Application Support/Steam/htmlcache", "app.steam.htmlcache")
-	add("Library/Application Support/Steam/config/htmlcache", "app.steam.config-htmlcache")
+	add("Library/Application Support/Steam/htmlcache/Default/Cache", "app.steam.htmlcache")
+	add("Library/Application Support/Steam/config/htmlcache/Default/Cache", "app.steam.config-htmlcache")
 	add("Library/Application Support/Steam/steamapps/shadercache", "app.steam.shadercache")
 	writeFile(t, filepath.Join(home, "Library/Application Support/Steam/logs/content.log"), "old log")
 	want[filepath.Join(home, "Library/Application Support/Steam/logs")] = "app.steam.logs"
@@ -39,6 +39,10 @@ func TestFrequentAppCachesAreOfferedWithoutPersonalData(t *testing.T) {
 		"Library/Application Support/Steam/userdata/123/config/localconfig.vdf",
 		"Library/Application Support/Steam/steamapps/common/Game/game.bin",
 		"Library/Application Support/Steam/config/config.vdf",
+		"Library/Application Support/Steam/htmlcache/Default/Cookies",
+		"Library/Application Support/Steam/config/htmlcache/Default/Cookies",
+		"Library/Application Support/Steam/htmlcache/Network/Cookies",
+		"Library/Application Support/Steam/config/htmlcache/Default/Network/Cookies",
 		"Library/Application Support/obsidian/vault/note.md",
 	}
 	for _, rel := range keep {

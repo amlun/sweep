@@ -144,12 +144,12 @@ var appSupportCacheOwners = map[string][]string{
 	"Claude/DawnGraphiteCache":             {"Claude", "Claude Helper", "Electron"},
 	"Claude/DawnWebGPUCache":               {"Claude", "Claude Helper", "Electron"},
 	"Claude/logs":                          {"Claude", "Claude Helper", "Electron"},
-	"Steam/appcache":                       {"Steam"},
-	"Steam/depotcache":                     {"Steam"},
-	"Steam/htmlcache":                      {"Steam"},
-	"Steam/config/htmlcache":               {"Steam"},
-	"Steam/steamapps/shadercache":          {"Steam"},
-	"Steam/logs":                           {"Steam"},
+	"Steam/appcache":                       {"Steam", "steam_osx", "steamwebhelper", "Steam Helper"},
+	"Steam/depotcache":                     {"Steam", "steam_osx", "steamwebhelper", "Steam Helper"},
+	"Steam/htmlcache":                      {"Steam", "steam_osx", "steamwebhelper", "Steam Helper"},
+	"Steam/config/htmlcache":               {"Steam", "steam_osx", "steamwebhelper", "Steam Helper"},
+	"Steam/steamapps/shadercache":          {"Steam", "steam_osx", "steamwebhelper", "Steam Helper"},
+	"Steam/logs":                           {"Steam", "steam_osx", "steamwebhelper", "Steam Helper"},
 	"Microsoft/Teams/logs":                 {"Microsoft Teams", "Teams", "Electron"},
 	"iDingTalk/log":                        {"DingTalk"},
 	"iDingTalk/holmeslogs":                 {"DingTalk"},
@@ -640,7 +640,7 @@ func validateProcesses(names []string) error {
 	seen := make(map[string]bool)
 	for _, name := range names {
 		// Keep arbitrary commands invalid; these are known macOS executable names.
-		knownSpacedName := slices.Contains([]string{"Google Chrome", "Google Chrome Helper", "Microsoft Edge", "Microsoft Edge Helper", "Brave Browser", "Brave Browser Helper", "Microsoft Teams", "Microsoft Word", "Microsoft Excel", "Microsoft PowerPoint", "Arc Helper", "Vivaldi Helper", "Chromium Helper", "Dia Helper", "Helium Helper", "QQBrowser3 Helper", "Opera Helper", "Claude Helper", "Code - Insiders", "Trae CN", "Antigravity IDE", "GitHub Desktop"}, name)
+		knownSpacedName := slices.Contains([]string{"Google Chrome", "Google Chrome Helper", "Microsoft Edge", "Microsoft Edge Helper", "Brave Browser", "Brave Browser Helper", "Microsoft Teams", "Microsoft Word", "Microsoft Excel", "Microsoft PowerPoint", "Arc Helper", "Vivaldi Helper", "Chromium Helper", "Dia Helper", "Helium Helper", "QQBrowser3 Helper", "Opera Helper", "Claude Helper", "Steam Helper", "Code - Insiders", "Trae CN", "Antigravity IDE", "GitHub Desktop"}, name)
 		if seen[name] || len(name) > 64 || !identifier(name) && !knownSpacedName {
 			return errors.New("owner process must be an executable name")
 		}

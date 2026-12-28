@@ -211,6 +211,12 @@ func scanRuleScopes(ctx context.Context, o Options, r *Result, tick func(int64),
 			}
 			continue
 		}
+		if steamHTMLCacheRoot(scope.Root) {
+			if err := continueScan(ctx, r, scanSteamHTMLCache(ctx, scope, options, r, tick, add)); err != nil {
+				return err
+			}
+			continue
+		}
 		if scope.ChromiumCache {
 			shared, err := chromiumSharedBlocks(ctx, scope.Root)
 			if errors.Is(err, os.ErrNotExist) {
@@ -320,6 +326,11 @@ func (p *cleanupPolicy) validate(ctx context.Context, e Entry, snap treeSnapshot
 			return errors.New("浏览器缓存必须整项清理")
 		}
 		if err := validateBrowserCachePath(p.scope, e.Path); err != nil {
+			return err
+		}
+	}
+	if steamHTMLCacheRoot(p.scope.Root) {
+		if err := validateSteamHTMLCachePath(p.scope, e.Path); err != nil {
 			return err
 		}
 	}
