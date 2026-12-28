@@ -118,13 +118,16 @@ func cleanupOriginalLikeFixture(t *testing.T) (*app, *pageData) {
 func TestCleanupReviewMixedStateSnapshot(t *testing.T) {
 	a, d := cleanupReviewFixture(t)
 	v := native.NewTester(a.view, 1120, 760)
-	for _, want := range []string{"建议清理", "不建议现在清理", "不建议清理"} {
+	for _, want := range []string{"建议清理", "暂不清理", "不建议清理"} {
 		if !v.HasText(want) {
 			t.Fatalf("unselected review missing %q in %v", want, v.Texts())
 		}
 	}
-	if d.count != 0 || v.HasText("需确认") || strings.Contains(strings.Join(v.Texts(), "\n"), "已保留  ") {
+	if d.count != 0 || v.HasText("需确认") || v.HasText("不建议现在清理") || v.HasText("定位") || strings.Contains(strings.Join(v.Texts(), "\n"), "已保留  ") {
 		t.Fatal("review selected items or kept the old retained size label")
+	}
+	if _, ok := v.Find("打开所在文件"); !ok {
+		t.Fatal("reveal control lost its folder label")
 	}
 	saveAIReviewSnapshot(t, v, "cleanup-mixed-unselected-light-1120")
 	for i, e := range d.result.Entries {
@@ -136,7 +139,7 @@ func TestCleanupReviewMixedStateSnapshot(t *testing.T) {
 	d.recount()
 	d.cleanup.dirty = true
 	v = native.NewTester(a.view, 1120, 760)
-	for _, want := range []string{"已选", "建议清理", "不建议现在清理", "不建议清理", "仍在保留期限内", "文件仍在使用"} {
+	for _, want := range []string{"已选", "建议清理", "暂不清理", "不建议清理", "未到清理时间", "文件仍在使用"} {
 		if !v.HasText(want) {
 			t.Fatalf("missing %q in %v", want, v.Texts())
 		}
@@ -174,7 +177,7 @@ func TestCleanupReviewMixedStateSnapshot(t *testing.T) {
 	d.cleanup.collapsed = map[string]bool{"0": true}
 	d.cleanup.dirty = true
 	v = native.NewTester(a.view, 1120, 760)
-	if !v.HasText("已选") || !v.HasText("不建议现在清理") || !v.HasText("KeepThis-bondxmwydtsglcqfxhsvarqukuw") {
+	if !v.HasText("已选") || !v.HasText("暂不清理") || !v.HasText("KeepThis-bondxmwydtsglcqfxhsvarqukuw") {
 		t.Fatalf("original-like selection lost the redesigned sections: %v", v.Texts())
 	}
 	saveAIReviewSnapshot(t, v, "cleanup-original-like-selected-light-1120")

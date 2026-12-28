@@ -82,6 +82,18 @@ func cleanupDisplayReason(reason string) string {
 	for _, suffix := range []string{"，已保留", "; kept", ", kept"} {
 		text = strings.TrimSuffix(text, suffix)
 	}
+	switch text {
+	case "仍在保留期限内", "Still within the retention period":
+		return i18n.T("cleanup_reason_recent")
+	case "无法确认文件占用", "Could not confirm file use":
+		return i18n.T("cleanup_reason_use_unknown")
+	}
+	if name, ok := strings.CutSuffix(text, " 是否在运行"); ok {
+		return strings.TrimPrefix(name, "无法确认 ") + i18n.T("cleanup_reason_state_unknown")
+	}
+	if name, ok := strings.CutSuffix(text, " running state unknown"); ok {
+		return strings.TrimSpace(strings.TrimPrefix(name, "Unable to confirm ")) + i18n.T("cleanup_reason_state_unknown")
+	}
 	return text
 }
 

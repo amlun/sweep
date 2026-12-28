@@ -338,9 +338,7 @@ func (a *app) operationResultsView(c *native.Context) {
 				}
 				native.Text(c, i18n.Text(label)).FontSize(11).TextColor(color).Padding(4, 7).Radius(5).Background(p.wash(color))
 				if item.path != "" && item.status != operationSucceeded {
-					if native.Button(c.Key(fmt.Sprintf("operation-reveal-%d", r.visible[row])), i18n.T("show")).Label(i18n.Text("在 Finder 中显示 " + item.path)).FontSize(11).Clicked() {
-						mygo.Shell.ShowItemInFolder(item.path)
-					}
+					a.revealButton(c, fmt.Sprintf("operation-reveal-%d", r.visible[row]), item.path)
 				}
 			})
 		}).Grow(1).MinHeight(0).FillWidth()
