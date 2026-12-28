@@ -132,6 +132,76 @@ func TestAIScannedSessionCanBeReviewedSelectedAndRecycled(t *testing.T) {
 	}
 }
 
+func TestAICodexDesktopCacheStartsUnselected(t *testing.T) {
+	home, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(home, "Library/Caches/Codex/Default/Cache/Cache_Data/entry")
+	if err := os.MkdirAll(filepath.Dir(path), 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte("http-cache"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	old := time.Now().AddDate(0, 0, -30)
+	if err := filepath.Walk(filepath.Join(home, "Library/Caches/Codex"), func(p string, info os.FileInfo, err error) error {
+		if err != nil {
+			return err
+		}
+		return os.Chtimes(p, old, old)
+	}); err != nil {
+		t.Fatal(err)
+	}
+	a := newApp(home)
+	a.page = page(scan.AI)
+	d := a.pages[a.page]
+	d.scanned = true
+	d.result = scan.Run(context.Background(), scan.Options{
+		Mode: scan.AI, Home: home,
+		Process:        func(context.Context, []string) (bool, bool, error) { return false, true, nil },
+		OpenFile:       func(context.Context, string) (bool, bool, error) { return false, true, nil },
+		RunningBundles: func(context.Context) (map[string]struct{}, bool, error) { return nil, true, nil },
+	}, nil)
+	d.selected = make([]bool, len(d.result.Entries))
+	d.filter()
+	leaf := filepath.Join(home, "Library/Caches/Codex/Default/Cache")
+	index := -1
+	for i, e := range d.result.Entries {
+		if e.Path == leaf {
+			index = i
+			if !e.Removable || e.AI == nil || e.AI.Kind != scan.AICache || e.AI.Action != scan.AIActionCleanup {
+				t.Fatalf("cache leaf was not a cleanup candidate: %+v", e)
+			}
+			if !aiCanRecycle(e) || aiRebuildable(e) {
+				t.Fatalf("cache leaf recycle flags were wrong: %+v", e)
+			}
+		}
+	}
+	if index < 0 {
+		t.Fatalf("cache leaf was not listed: %+v", d.result.Entries)
+	}
+	if d.count != 0 || d.selected[index] {
+		t.Fatal("cache leaf began selected")
+	}
+	v := native.NewTester(a.view, 960, 680)
+	if err := v.Click("筛选清理状态"); err != nil {
+		t.Fatal(err)
+	}
+	if err := v.Click("可清理"); err != nil {
+		t.Fatal(err)
+	}
+	if d.count != 0 {
+		t.Fatal("filtering cleanable cache leaves selected them")
+	}
+	if err := v.Click(aiSelectionLabel(d.result.Entries[index])); err != nil {
+		t.Fatal(err)
+	}
+	if d.count != 1 || !d.selected[index] {
+		t.Fatal("cache leaf could not be selected after review")
+	}
+}
+
 func TestAIDetailSelectionRespectsWorkflowGuards(t *testing.T) {
 	for _, guard := range []string{"busy", "stale", "canceled", "configuration"} {
 		t.Run(guard, func(t *testing.T) {

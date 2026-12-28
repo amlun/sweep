@@ -80,7 +80,7 @@ func aiCanRecycle(e scan.Entry) bool {
 	return e.AI.Kind == scan.AIArtifact ||
 		e.AI.Kind == scan.AISession && e.AI.Action == scan.AIActionSession ||
 		e.AI.Kind == scan.AIModel && e.AI.Action == scan.AIActionModel ||
-		e.AI.Action == scan.AIActionCleanup && (e.AI.Kind == scan.AILog || e.AI.Kind == scan.AIOutput || e.AI.Kind == scan.AIRuntime)
+		e.AI.Action == scan.AIActionCleanup && (e.AI.Kind == scan.AILog || e.AI.Kind == scan.AIOutput || e.AI.Kind == scan.AIRuntime || e.AI.Kind == scan.AICache)
 }
 
 func aiRebuildable(e scan.Entry) bool {
@@ -101,6 +101,8 @@ func aiSelectionLabel(e scan.Entry) string {
 			label = "选择临时数据 "
 		case scan.AIRuntime:
 			label = "选择运行环境 "
+		case scan.AICache:
+			label = "选择缓存 "
 		}
 	}
 	return label + e.Name

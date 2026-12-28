@@ -1518,5 +1518,12 @@
   "rule.browser.qqbrowser-support.name": "QQ 浏览器缓存",
   "rule.browser.qqbrowser-support.reason": "可重新生成",
   "rule.browser.qqbrowser-crashpad.name": "QQ 浏览器崩溃报告",
-  "rule.browser.qqbrowser-crashpad.reason": "可重新生成"
+  "rule.browser.qqbrowser-crashpad.reason": "可重新生成",
+  "codex_desktop_cache_evidence": "Codex 桌面版缓存",
+  "codex_desktop_cache_changed": "缓存目录在准备期间变化，已保留",
+  "codex_desktop_cache_mismatch": "缓存目录归属已变化，重新扫描",
+  "codex_desktop_cache_protected": "缓存目录已受保护",
+  "codex_desktop_cache_not_standalone": "无法确认缓存目录为独立目录，已保留",
+  "codex_desktop_cache_tree_limit": "Codex 桌面版缓存超过扫描节点上限，已跳过",
+  "select_cache": "选择缓存 "
 }

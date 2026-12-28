@@ -1518,5 +1518,12 @@
   "rule.browser.qqbrowser-support.name": "QQ Browser cache",
   "rule.browser.qqbrowser-support.reason": "Can be recreated",
   "rule.browser.qqbrowser-crashpad.name": "QQ Browser crash reports",
-  "rule.browser.qqbrowser-crashpad.reason": "Can be recreated"
+  "rule.browser.qqbrowser-crashpad.reason": "Can be recreated",
+  "codex_desktop_cache_evidence": "Codex desktop cache",
+  "codex_desktop_cache_changed": "Cache folder changed while preparing; kept",
+  "codex_desktop_cache_mismatch": "Cache folder ownership changed; scan again",
+  "codex_desktop_cache_protected": "Cache folder is protected",
+  "codex_desktop_cache_not_standalone": "Could not confirm the cache folder is a standalone directory; kept",
+  "codex_desktop_cache_tree_limit": "Codex desktop cache exceeded the scan node limit; skipped",
+  "select_cache": "Select cache "
 }
