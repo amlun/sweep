@@ -75,10 +75,13 @@ func TestCleanupCountsSeparateKeptEntries(t *testing.T) {
 	d.filter()
 	d.cleanup.dirty = true
 	v := native.NewTester(a.view, 960, 680)
-	for _, want := range []string{"可清理 5 项 · 保留 3 项", "1 项 · 保留 1 项", "已保留"} {
+	for _, want := range []string{"建议清理", "建议 5 项 · 保留 3 项", "建议 1 项 · 保留 1 项", "cargo 运行中，已保留"} {
 		if !v.HasText(want) {
 			t.Fatalf("missing %q in %v", want, v.Texts())
 		}
+	}
+	if v.HasText("可清理 5 项 · 保留 3 项") || v.HasText(" / ") {
+		t.Fatalf("summary still mixes removable and kept counts: %v", v.Texts())
 	}
 	if v.HasText("8 个项目") {
 		t.Fatal("footer repeated a count that mixes kept and cleanable entries")

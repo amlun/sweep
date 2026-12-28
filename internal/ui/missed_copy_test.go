@@ -54,13 +54,16 @@ func TestRemovableSummaryLanguages(t *testing.T) {
 	for _, tc := range []struct {
 		lang i18n.Lang
 		want string
-	}{{i18n.English, "Removable: 4 · kept: 1"}, {i18n.Chinese, "可清理 4 项 · 保留 1 项"}} {
+	}{{i18n.English, "Suggested 4 · Kept: 1"}, {i18n.Chinese, "建议 4 项 · 保留 1 项"}} {
 		i18n.Set(tc.lang)
-		if got := keptLabel(i18n.T("d_removable_2", 4), 1); got != tc.want {
+		if got := cleanupCountSummary(4, 0, 1); got != tc.want {
 			t.Fatalf("%s summary = %q, want %q", tc.lang, got, tc.want)
 		}
-		if got := keptLabel(i18n.T("d_removable_2", 0), 0); got != i18n.T("d_removable_2", 0) {
-			t.Fatalf("empty kept count added text: %q", got)
+		if got := cleanupCountSummary(0, 2, 0); got != i18n.T("cleanup_confirm_d", 2) {
+			t.Fatalf("confirmable count missing: %q", got)
+		}
+		if got := cleanupCountSummary(0, 0, 0); got != i18n.T("cleanup_suggested_d", 0) {
+			t.Fatalf("empty summary = %q", got)
 		}
 	}
 }

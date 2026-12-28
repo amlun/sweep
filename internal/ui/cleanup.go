@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"fmt"
 	"slices"
 	"strings"
 
@@ -11,17 +12,29 @@ import (
 	native "github.com/egoist/mygo/ui"
 )
 
+type cleanupKind int
+
+const (
+	cleanupSuggested cleanupKind = iota
+	cleanupConfirm
+	cleanupHold
+)
+
 type cleanupGroup struct {
-	category             string
-	indices              []int
-	bytes, selectedBytes int64
-	removable, selected  int
-	selectable           int
+	category                           string
+	indices                            []int
+	bytes, confirmBytes, selectedBytes int64
+	removable, confirmable, held       int
+	selected, selectable               int
 }
 
 type cleanupRow struct {
-	group int
-	entry int // -1 is a group header
+	group  int
+	entry  int // -1 group header, -2 kind band, otherwise an entry index
+	kind   cleanupKind
+	reason string
+	count  int
+	bytes  int64
 }
 
 type cleanupReview struct {
@@ -33,13 +46,37 @@ type cleanupReview struct {
 	searchQuery     string
 	searchCollapsed map[string]bool
 	candidateBytes  int64
+	confirmBytes    int64
 	candidates      int
-	kept            int // hard safety holds stay listed; policy holds can be confirmed
+	confirmable     int
+	held            int
 	hiddenSelected  int
 }
 
 func cleanupPage(p page) bool {
 	return p == page(scan.Smart) || p == page(scan.Deep)
+}
+
+func cleanupKindOf(e scan.Entry) cleanupKind {
+	switch {
+	case e.Removable:
+		return cleanupSuggested
+	case e.PolicyKept() || e.ConfirmedHold():
+		return cleanupConfirm
+	default:
+		return cleanupHold
+	}
+}
+
+func cleanupShowsSize(e scan.Entry) bool {
+	return e.Removable || e.PolicyKept() || e.ConfirmedHold()
+}
+
+func cleanupReason(e scan.Entry) string {
+	if e.Note != "" {
+		return e.Note
+	}
+	return e.PolicyHold
 }
 
 // Review data is rebuilt only after results, filters or selection change.
@@ -59,13 +96,18 @@ func (d *pageData) prepareCleanup() {
 		clear(r.searchCollapsed)
 	}
 	r.groups = make([]cleanupGroup, 0)
-	r.candidateBytes, r.candidates, r.kept = 0, 0, 0
+	r.candidateBytes, r.confirmBytes = 0, 0
+	r.candidates, r.confirmable, r.held = 0, 0, 0
 	for _, e := range d.result.Entries {
-		if e.Removable {
+		switch cleanupKindOf(e) {
+		case cleanupSuggested:
 			r.candidates++
 			r.candidateBytes += e.Size
-		} else {
-			r.kept++
+		case cleanupConfirm:
+			r.confirmable++
+			r.confirmBytes += e.Size
+		default:
+			r.held++
 		}
 	}
 	byCategory := make(map[string]int)
@@ -83,9 +125,15 @@ func (d *pageData) prepareCleanup() {
 		}
 		group := &r.groups[g]
 		group.indices = append(group.indices, i)
-		if e.Removable {
+		switch cleanupKindOf(e) {
+		case cleanupSuggested:
 			group.removable++
 			group.bytes += e.Size
+		case cleanupConfirm:
+			group.confirmable++
+			group.confirmBytes += e.Size
+		default:
+			group.held++
 		}
 		if e.Removable || e.PolicyKept() || e.ConfirmedHold() {
 			group.selectable++
@@ -104,6 +152,12 @@ func (d *pageData) prepareCleanup() {
 		}
 		return strings.Compare(a.category, b.category)
 	})
+	for g := range r.groups {
+		group := &r.groups[g]
+		slices.SortStableFunc(group.indices, func(a, b int) int {
+			return int(cleanupKindOf(d.result.Entries[a])) - int(cleanupKindOf(d.result.Entries[b]))
+		})
+	}
 	d.cleanupSelection()
 	d.cleanupRows()
 }
@@ -138,20 +192,110 @@ func (d *pageData) cleanupRows() {
 	rows := make([]cleanupRow, 0, len(d.cleanup.groups))
 	for g, group := range d.cleanup.groups {
 		rows = append(rows, cleanupRow{group: g, entry: -1})
-		if d.cleanupOpen(group.category) {
+		if !d.cleanupOpen(group.category) {
+			continue
+		}
+		var present [3]bool
+		kinds := 0
+		for _, i := range group.indices {
+			kind := cleanupKindOf(d.result.Entries[i])
+			if !present[kind] {
+				present[kind] = true
+				kinds++
+			}
+		}
+		if kinds <= 1 {
 			for _, i := range group.indices {
-				rows = append(rows, cleanupRow{group: g, entry: i})
+				rows = append(rows, cleanupRow{group: g, entry: i, kind: cleanupKindOf(d.result.Entries[i])})
+			}
+			continue
+		}
+		for kind := cleanupSuggested; kind <= cleanupHold; kind++ {
+			if !present[kind] {
+				continue
+			}
+			band := cleanupRow{group: g, entry: -2, kind: kind}
+			reason, same := "", true
+			for _, i := range group.indices {
+				e := d.result.Entries[i]
+				if cleanupKindOf(e) != kind {
+					continue
+				}
+				band.count++
+				if cleanupShowsSize(e) {
+					band.bytes += e.Size
+				}
+				current := cleanupReason(e)
+				if band.count == 1 {
+					reason = current
+				} else if current != reason {
+					same = false
+				}
+			}
+			if same && kind != cleanupSuggested {
+				band.reason = reason
+			}
+			rows = append(rows, band)
+			for _, i := range group.indices {
+				if cleanupKindOf(d.result.Entries[i]) == kind {
+					rows = append(rows, cleanupRow{group: g, entry: i, kind: kind, reason: band.reason})
+				}
 			}
 		}
 	}
 	d.cleanup.rows = rows
 }
 
-func keptLabel(label string, kept int) string {
-	if kept > 0 {
-		label += i18n.T("kept_d_items", kept)
+func cleanupCountSummary(suggested, confirmable, held int) string {
+	var parts []string
+	if suggested > 0 {
+		parts = append(parts, i18n.T("cleanup_suggested_d", suggested))
 	}
-	return label
+	if confirmable > 0 {
+		parts = append(parts, i18n.T("cleanup_confirm_d", confirmable))
+	}
+	if held > 0 {
+		parts = append(parts, i18n.T("kept_d_items_2", held))
+	}
+	if len(parts) == 0 {
+		return i18n.T("cleanup_suggested_d", 0)
+	}
+	return strings.Join(parts, " · ")
+}
+
+func cleanupKindLabel(kind cleanupKind) string {
+	switch kind {
+	case cleanupConfirm:
+		return i18n.T("cleanup_confirm")
+	case cleanupHold:
+		return i18n.T("cleanup_hold")
+	default:
+		return i18n.T("cleanup_suggested")
+	}
+}
+
+func cleanupGroupSizeLines(group cleanupGroup) (string, string) {
+	primary, secondary := "", ""
+	if group.selected > 0 {
+		primary = i18n.T("cleanup_selected_size", system.Bytes(group.selectedBytes))
+	}
+	if group.removable > 0 {
+		suggested := i18n.T("cleanup_suggested_size", system.Bytes(group.bytes))
+		if primary == "" {
+			primary = suggested
+		} else if group.selectedBytes != group.bytes || group.selected != group.removable {
+			secondary = suggested
+		}
+	}
+	if primary == "" && group.confirmable > 0 {
+		primary = i18n.T("cleanup_confirm_size", system.Bytes(group.confirmBytes))
+	} else if secondary == "" && group.selected == 0 && group.removable > 0 && group.confirmable > 0 {
+		secondary = i18n.T("cleanup_confirm_size", system.Bytes(group.confirmBytes))
+	}
+	if primary == "" && group.held > 0 {
+		primary = i18n.T("cleanup_hold")
+	}
+	return primary, secondary
 }
 
 func (a *app) selectCleanupGroup(d *pageData, group cleanupGroup, on bool) {
@@ -182,19 +326,23 @@ func (a *app) cleanupToolbar(c *native.Context, d *pageData) {
 	d.prepareCleanup()
 	p := a.palette
 	native.Row(c).FillWidth().Height(76).Gap(20).AlignItems(native.Center).BorderWidth(1, 0, 1, 0).BorderColor(p.border).Children(func() {
+		headline, value := i18n.T("cleanup_suggested"), system.Bytes(d.cleanup.candidateBytes)
+		if d.count > 0 {
+			headline, value = i18n.T("cleanup_selected"), system.Bytes(d.bytes)
+		}
 		native.Column(c).Gap(4).Children(func() {
-			native.Text(c, i18n.T("removable")).FontSize(11).TextColor(p.muted)
-			numericTransition(c, native.Text(c, i18n.Text(system.Bytes(d.cleanup.candidateBytes))).FontSize(24).Bold().TextColor(p.accent).Tooltip(i18n.T("logical_size_emptying_trash_is_required_to_free_space_after_movi")))
+			native.Text(c, headline).FontSize(11).TextColor(p.muted)
+			numericTransition(c, native.Text(c, i18n.Text(value)).FontSize(24).Bold().TextColor(p.accent).Tooltip(i18n.T("logical_size_emptying_trash_is_required_to_free_space_after_movi")))
 		})
 		native.Column(c).Grow(1).MinWidth(0).Gap(5).Children(func() {
-			label := keptLabel(i18n.T("d_removable_2", d.cleanup.candidates), d.cleanup.kept)
+			label := cleanupCountSummary(d.cleanup.candidates, d.cleanup.confirmable, d.cleanup.held)
+			if d.count > 0 {
+				label = i18n.T("cleanup_suggested_size", system.Bytes(d.cleanup.candidateBytes)) + " · " + label
+			}
 			if strings.TrimSpace(d.query) != "" || d.category != "" {
 				label += i18n.T("matched_d_items", len(d.visible))
 			}
 			native.Text(c, i18n.Text(label)).FillWidth().FontSize(11).TextColor(p.muted).MaxLines(2)
-			if d.count > 0 {
-				numericTransition(c, native.Text(c, i18n.Text("已选 "+system.Bytes(d.bytes))).FontSize(12).TextColor(p.accent))
-			}
 		})
 		if native.TextInput(c, &d.query).Placeholder(i18n.T("search_name_or_path")).Label(i18n.T("search_scan_results")).Width(184).Height(30).Changed() {
 			d.filter()
@@ -217,17 +365,24 @@ func (a *app) cleanupList(c *native.Context, d *pageData) {
 	}
 	d.list.Key = func(i int) any {
 		row := rows[i]
-		if row.entry < 0 {
+		switch {
+		case row.entry >= 0:
+			return "entry:" + d.result.Entries[row.entry].Path
+		case row.entry == -2:
+			return fmt.Sprintf("band:%s:%d", groups[row.group].category, row.kind)
+		default:
 			return "group:" + groups[row.group].category
 		}
-		return "entry:" + d.result.Entries[row.entry].Path
 	}
 	native.List(c, &d.list, len(rows), func(i int) {
 		row := rows[i]
-		if row.entry < 0 {
+		switch {
+		case row.entry == -1:
 			a.cleanupGroupHeader(c, d, groups[row.group])
-		} else {
-			a.cleanupEntry(c, d, row.entry)
+		case row.entry == -2:
+			a.cleanupKindBand(c, row)
+		default:
+			a.cleanupEntry(c, d, row)
 		}
 	}).Grow(1).MinHeight(0).FillWidth()
 }
@@ -263,23 +418,20 @@ func (a *app) cleanupGroupHeader(c *native.Context, d *pageData, group cleanupGr
 			native.Row(c).FillWidth().Gap(12).AlignItems(native.Center).Children(func() {
 				native.Column(c).Grow(1).MinWidth(0).Gap(6).Children(func() {
 					native.Text(c, i18n.Text(group.category)).FontSize(15).Bold().MaxLines(1)
-					label := keptLabel(i18n.T("d_items_2", group.removable), len(group.indices)-group.removable)
-					if group.removable == 0 {
-						label = i18n.T("kept_d_items_2", len(group.indices))
-					}
+					label := cleanupCountSummary(group.removable, group.confirmable, group.held)
 					if group.selected > 0 {
 						label += i18n.T("selected_d_items", group.selected)
 					}
 					native.Text(c, i18n.Text(label)).FontSize(11).TextColor(p.muted)
 				})
-				native.Column(c).AlignItems(native.End).Gap(6).Children(func() {
-					label := system.Bytes(group.bytes)
-					if group.selected > 0 {
-						label = system.Bytes(group.selectedBytes) + " / " + label
-					} else if group.removable == 0 {
-						label = "已保留"
+				primary, secondary := cleanupGroupSizeLines(group)
+				native.Column(c).AlignItems(native.End).Gap(2).Children(func() {
+					if primary != "" {
+						native.Text(c, i18n.Text(primary)).FontSize(13).Bold()
 					}
-					native.Text(c, i18n.Text(label)).FontSize(13).Bold().Tooltip(i18n.T("selected_size_current_filter_candidate_size"))
+					if secondary != "" {
+						native.Text(c, i18n.Text(secondary)).FontSize(11).TextColor(p.muted)
+					}
 				})
 				angle := float32(0)
 				if open {
@@ -309,7 +461,32 @@ func (a *app) cleanupGroupHeader(c *native.Context, d *pageData, group cleanupGr
 	})
 }
 
-func (a *app) cleanupEntry(c *native.Context, d *pageData, i int) {
+func (a *app) cleanupKindBand(c *native.Context, row cleanupRow) {
+	p := a.palette
+	color := p.muted
+	switch row.kind {
+	case cleanupSuggested:
+		color = p.accent
+	case cleanupConfirm:
+		color = p.amber
+	}
+	label := cleanupKindLabel(row.kind)
+	if row.count > 0 {
+		label += " · " + i18n.T("d_items_2", row.count)
+	}
+	if row.kind != cleanupHold && row.bytes > 0 {
+		label += " · " + system.Bytes(row.bytes)
+	}
+	native.Row(c).Key(fmt.Sprintf("cleanup-band-%d-%d", row.group, row.kind)).FillWidth().MinHeight(30).Padding(4, 12, 4, 40).Gap(10).AlignItems(native.Center).BorderWidth(0, 0, 1, 0).BorderColor(p.border).Children(func() {
+		native.Text(c, i18n.Text(label)).FontSize(11).TextColor(color).MaxLines(1)
+		if row.reason != "" {
+			native.Text(c, i18n.Text(row.reason)).Grow(1).MinWidth(0).FontSize(11).TextColor(p.muted).MaxLines(1).Tooltip(i18n.Text(row.reason))
+		}
+	})
+}
+
+func (a *app) cleanupEntry(c *native.Context, d *pageData, row cleanupRow) {
+	i := row.entry
 	e, p := d.result.Entries[i], a.palette
 	native.Row(c).Key("cleanup-entry-"+e.Path).ContextMenu(a.recycleMenu(d, i)).FillWidth().MinHeight(52).Padding(8, 12, 8, 28).Gap(12).AlignItems(native.Center).BorderWidth(0, 0, 1, 0).BorderColor(p.border).Transition(colorTransition).Children(func() {
 		if e.Removable || e.PolicyKept() || e.ConfirmedHold() {
@@ -330,18 +507,17 @@ func (a *app) cleanupEntry(c *native.Context, d *pageData, i int) {
 		if e.RuleName != "" {
 			detail += i18n.T("source") + i18n.Text(e.RuleName)
 		}
-		// Kept entries are not measured as trees; keep the path and put the
-		// reason beside the retained size so the location stays checkable.
-		secondary, size := displayPath(e.Path, a.home), system.Bytes(e.Size)
+		// Measured rows keep their size. Unmeasured holds keep the path and
+		// show the reason once, unless the kind band already states it.
+		secondary := displayPath(e.Path, a.home)
 		reason := ""
-		if !e.Removable {
-			size = "已保留"
-			reason = e.Note
-			if reason == "" {
-				reason = e.PolicyHold
-			}
+		if cleanupKindOf(e) != cleanupSuggested {
+			reason = cleanupReason(e)
 			if reason != "" {
 				detail += "\n" + reason
+			}
+			if row.reason != "" {
+				reason = ""
 			}
 		}
 		native.Column(c).Grow(1).MinWidth(0).Gap(4).Children(func() {
@@ -349,9 +525,11 @@ func (a *app) cleanupEntry(c *native.Context, d *pageData, i int) {
 			native.Text(c, i18n.Text(secondary)).FillWidth().FontSize(11).TextColor(p.muted).MaxLines(1).TruncateMiddle().Tooltip(i18n.Text(detail))
 		})
 		if reason != "" {
-			native.Text(c, i18n.Text(reason)).MaxWidth(168).FontSize(11).TextColor(p.muted).MaxLines(1).Tooltip(i18n.Text(reason))
+			native.Text(c, i18n.Text(reason)).MaxWidth(220).FontSize(11).TextColor(p.muted).MaxLines(1).Tooltip(i18n.Text(reason))
 		}
-		native.Text(c, i18n.Text(size)).FontSize(12).TextColor(p.muted)
+		if cleanupShowsSize(e) {
+			native.Text(c, i18n.Text(system.Bytes(e.Size))).FontSize(12).TextColor(p.muted)
+		}
 		a.revealButton(c, "reveal-"+e.Path, e.Path)
 	})
 }
