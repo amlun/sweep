@@ -140,14 +140,14 @@ func TestDesignSnapshots(t *testing.T) {
 				}
 				v.Frame()
 				v.Advance(time.Second)
-				if state == "empty" && !v.HasText("常用缓存、日志和构建缓存") {
+				if state == "empty" && !v.HasText("常用缓存与日志") {
 					t.Fatal("daily cleanup description is missing")
 				}
 				if state == "results" {
 					if r, ok := v.Find("移入废纸篓…"); !ok || r.Y+r.H > float32(height) {
 						t.Fatal("result action outside window")
 					}
-					if !v.HasText("可清理") || !v.HasText("常用缓存、日志和构建缓存") {
+					if !v.HasText("可清理") || !v.HasText("常用缓存与日志") {
 						t.Fatal("daily cleanup results lost their summary labels")
 					}
 				}

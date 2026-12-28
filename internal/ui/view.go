@@ -216,7 +216,7 @@ func (a *app) emptyState(c *native.Context, title, detail string) {
 func initialDescription(p page) string {
 	switch p {
 	case page(scan.Smart):
-		return "常用缓存、日志和构建缓存"
+		return "常用缓存与日志"
 	case page(scan.Deep):
 		return "开发缓存、项目产物和旧安装包"
 	case page(scan.Applications):

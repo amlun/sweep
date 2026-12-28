@@ -203,7 +203,7 @@ func TestAIInventoryRefreshAndFailureStates(t *testing.T) {
 				t.Fatal("canceled inventory can select artifacts")
 			}
 		case "empty":
-			if !v.HasText("暂无已识别的工具数据") {
+			if !v.HasText("没有工具数据") {
 				t.Fatal("missing empty inventory state")
 			}
 		case "unscanned":

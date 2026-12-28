@@ -158,7 +158,7 @@ func (a *app) preferenceSections(c *native.Context) {
 				}
 			}
 		})
-		a.settingRow(c, "缓存保护", "近期修改会保留", func() {
+		a.settingRow(c, "缓存保护", "近期缓存会保留", func() {
 			for _, days := range []int{1, 7, 30} {
 				b := a.preferenceOption(c, fmt.Sprint("cache-", days), fmt.Sprintf("%d 天", days), a.config.CacheDays == days)
 				if b.Clicked() && a.config.CacheDays != days {

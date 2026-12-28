@@ -341,7 +341,7 @@ func (a *app) aiView(c *native.Context) {
 			native.Progress(c, -1).FillWidth().Height(2)
 		}
 		if len(d.result.Entries) == 0 {
-			title, detail := "暂无已识别的工具数据", "扫描 AI 工具和项目目录"
+			title, detail := "没有工具数据", "工作目录、会话和模型"
 			if d.result.Canceled {
 				title, detail = "扫描已取消", "重新扫描"
 			} else if d.result.Skipped > 0 {

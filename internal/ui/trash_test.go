@@ -130,7 +130,7 @@ func TestTrashPageSnapshotsAndSelection(t *testing.T) {
 			d.selected = nil
 			d.filter()
 			v.Frame()
-			if !v.HasText("废纸篓暂无可清理项目") {
+			if !v.HasText("废纸篓为空") {
 				t.Fatal("missing trash empty state")
 			}
 		}

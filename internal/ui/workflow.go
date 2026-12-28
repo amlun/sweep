@@ -38,7 +38,7 @@ func (a *app) workflow(c *native.Context) {
 				}
 			}
 			if a.page == page(scan.Trash) {
-				title, detail = "废纸篓暂无可清理项目", "没有可处理的条目"
+				title, detail = "废纸篓为空", "当前用户废纸篓"
 				if d.result.Skipped > 0 {
 					title, detail = "部分内容无法读取", "废纸篓访问受限"
 				}
@@ -90,7 +90,7 @@ func (a *app) workflowHeader(c *native.Context, d *pageData) {
 					break
 				}
 			}
-			label := "常用缓存、日志和构建缓存"
+			label := "常用缓存与日志"
 			switch a.page {
 			case page(scan.Deep):
 				label = "开发缓存、项目产物和旧安装包"
