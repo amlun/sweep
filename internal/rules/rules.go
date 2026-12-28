@@ -94,6 +94,9 @@ var bases = map[string]capability{
 	"cargo_registry_cache":  {".cargo/registry/cache", true, false, false},
 	"bun_install_cache":     {".bun/install/cache", true, false, false},
 	"xcode_products":        {"Library/Developer/Xcode/Products", true, false, false},
+	"xcode_docs_cache":      {"Library/Developer/Xcode/DocumentationCache", true, false, false},
+	"xcode_docs_index":      {"Library/Developer/Xcode/DocumentationIndex", true, false, false},
+	"coresimulator_caches":  {"Library/Developer/CoreSimulator/Caches", true, false, false},
 	"app_support_cache":     {"Library/Application Support", true, false, false},
 	"crash_reporter":        {"Library/Application Support/CrashReporter", true, false, false},
 	"vscode_extensions":     {".vscode/extensions", true, false, false},
@@ -117,17 +120,36 @@ var bases = map[string]capability{
 var appSupportCacheOwners = map[string][]string{
 	"obsidian/Cache":                       {"Obsidian", "Electron"},
 	"obsidian/Code Cache":                  {"Obsidian", "Electron"},
+	"obsidian/GPUCache":                    {"Obsidian", "Electron"},
 	"obsidian/Service Worker/CacheStorage": {"Obsidian", "Electron"},
 	"Microsoft/Teams/Application Cache":    {"Microsoft Teams", "Teams", "Electron"},
 	"discord/Cache":                        {"Discord", "Electron"},
 	"discord/Code Cache":                   {"Discord", "Electron"},
 	"discord/GPUCache":                     {"Discord", "Electron"},
+	"discord/DawnGraphiteCache":            {"Discord", "Electron"},
+	"discord/DawnWebGPUCache":              {"Discord", "Electron"},
 	"Slack/Cache":                          {"Slack", "Electron"},
 	"Slack/Code Cache":                     {"Slack", "Electron"},
 	"Slack/GPUCache":                       {"Slack", "Electron"},
+	"Slack/DawnGraphiteCache":              {"Slack", "Electron"},
+	"Slack/DawnWebGPUCache":                {"Slack", "Electron"},
 	"Microsoft/Teams/Cache":                {"Microsoft Teams", "Teams", "Electron"},
 	"Microsoft/Teams/Code Cache":           {"Microsoft Teams", "Teams", "Electron"},
 	"Microsoft/Teams/GPUCache":             {"Microsoft Teams", "Teams", "Electron"},
+	"Microsoft/Teams/DawnGraphiteCache":    {"Microsoft Teams", "Teams", "Electron"},
+	"Microsoft/Teams/DawnWebGPUCache":      {"Microsoft Teams", "Teams", "Electron"},
+	"Claude/Cache":                         {"Claude", "Claude Helper", "Electron"},
+	"Claude/Code Cache":                    {"Claude", "Claude Helper", "Electron"},
+	"Claude/GPUCache":                      {"Claude", "Claude Helper", "Electron"},
+	"Claude/DawnGraphiteCache":             {"Claude", "Claude Helper", "Electron"},
+	"Claude/DawnWebGPUCache":               {"Claude", "Claude Helper", "Electron"},
+	"Claude/logs":                          {"Claude", "Claude Helper", "Electron"},
+	"Steam/appcache":                       {"Steam"},
+	"Steam/depotcache":                     {"Steam"},
+	"Steam/htmlcache":                      {"Steam"},
+	"Steam/config/htmlcache":               {"Steam"},
+	"Steam/steamapps/shadercache":          {"Steam"},
+	"Steam/logs":                           {"Steam"},
 	"Microsoft/Teams/logs":                 {"Microsoft Teams", "Teams", "Electron"},
 	"iDingTalk/log":                        {"DingTalk"},
 	"iDingTalk/holmeslogs":                 {"DingTalk"},
@@ -150,6 +172,10 @@ var appSupportCacheOwners = map[string][]string{
 	"Code/Cache":                           {"Code", "Electron"},
 	"Code/CachedData":                      {"Code", "Electron"},
 	"Code/CachedExtensionVSIXs":            {"Code", "Electron"},
+	"Code/Code Cache":                      {"Code", "Electron"},
+	"Code/GPUCache":                        {"Code", "Electron"},
+	"Code/DawnGraphiteCache":               {"Code", "Electron"},
+	"Code/DawnWebGPUCache":                 {"Code", "Electron"},
 	"Code/logs":                            {"Code", "Electron"},
 	"Cursor/Cache":                         {"Cursor", "Electron"},
 	"Cursor/CachedData":                    {"Cursor", "Electron"},
@@ -170,10 +196,18 @@ var appSupportCacheOwners = map[string][]string{
 	"Code - Insiders/Cache":                {"Code - Insiders", "Electron"},
 	"Code - Insiders/CachedData":           {"Code - Insiders", "Electron"},
 	"Code - Insiders/CachedExtensionVSIXs": {"Code - Insiders", "Electron"},
+	"Code - Insiders/Code Cache":           {"Code - Insiders", "Electron"},
+	"Code - Insiders/GPUCache":             {"Code - Insiders", "Electron"},
+	"Code - Insiders/DawnGraphiteCache":    {"Code - Insiders", "Electron"},
+	"Code - Insiders/DawnWebGPUCache":      {"Code - Insiders", "Electron"},
 	"Code - Insiders/logs":                 {"Code - Insiders", "Electron"},
 	"VSCodium/Cache":                       {"VSCodium", "Electron"},
 	"VSCodium/CachedData":                  {"VSCodium", "Electron"},
 	"VSCodium/CachedExtensionVSIXs":        {"VSCodium", "Electron"},
+	"VSCodium/Code Cache":                  {"VSCodium", "Electron"},
+	"VSCodium/GPUCache":                    {"VSCodium", "Electron"},
+	"VSCodium/DawnGraphiteCache":           {"VSCodium", "Electron"},
+	"VSCodium/DawnWebGPUCache":             {"VSCodium", "Electron"},
 	"VSCodium/logs":                        {"VSCodium", "Electron"},
 	"Antigravity/Cache":                    {"Antigravity", "Electron"},
 	"Antigravity/Code Cache":               {"Antigravity", "Electron"},
@@ -260,6 +294,7 @@ var containerCacheOwners = map[string][]string{
 	"com.wuziqi.SenPlayer/Data/tmp/videoCache":                                         {"SenPlayer"},
 	"com.microsoft.Word/Data/tmp":                                                      {"Microsoft Word"},
 	"com.microsoft.Excel/Data/tmp":                                                     {"Microsoft Excel"},
+	"com.microsoft.Powerpoint/Data/tmp":                                                {"Microsoft PowerPoint"},
 	"com.apple.AppStore/Data/Library/Caches":                                           {"AppStore", "appstoreagent"},
 	"com.apple.stocks/Data/Library/Caches":                                             {"Stocks", "StocksKitService"},
 	"com.apple.AvatarUI.AvatarPickerMemojiPicker/Data/Library/Caches":                  {"AvatarPickerMemojiPicker"},
@@ -313,6 +348,8 @@ var browserCacheOwners = map[string][]string{
 	"Application Support/net.imput.helium":                                          {"Helium", "Helium Helper"},
 	"Caches/com.tencent.QQBrowser3":                                                 {"QQBrowser3", "QQBrowser3 Helper"},
 	"Application Support/QQBrowser3":                                                {"QQBrowser3", "QQBrowser3 Helper"},
+	"Caches/com.operasoftware.Opera":                                                {"Opera", "Opera Helper"},
+	"Application Support/com.operasoftware.Opera":                                   {"Opera", "Opera Helper"},
 	"Caches/LarkShell":                                                              {"Feishu", "Lark"},
 	"Caches/LarkInternational":                                                      {"Feishu", "Lark"},
 	"Caches/com.tencent.xinWeChat":                                                  {"WeChat", "Weixin", "WeChatAppEx"},
@@ -509,7 +546,7 @@ func validate(r rule) error {
 		if err := validateProcesses(r.Processes); err != nil {
 			return err
 		}
-		fixedCache := r.Target.Base == "gradle_caches" || r.Target.Base == "cargo_registry_cache" || r.Target.Base == "bun_install_cache" || r.Target.Base == "pyenv_cache" || r.Target.Base == "xcode_products"
+		fixedCache := r.Target.Base == "gradle_caches" || r.Target.Base == "cargo_registry_cache" || r.Target.Base == "bun_install_cache" || r.Target.Base == "pyenv_cache" || r.Target.Base == "xcode_products" || r.Target.Base == "xcode_docs_cache" || r.Target.Base == "xcode_docs_index" || r.Target.Base == "coresimulator_caches"
 		if fixedCache && (path != "" || len(r.Processes) == 0 || len(r.Modes) != 1 || r.Modes[0] != "deep") {
 			return errors.New("rebuildable tool cache must stay on its own root and name an owner process")
 		}
@@ -518,6 +555,12 @@ func validate(r rule) error {
 		}
 		if r.Target.Base == "xcode_products" && (r.Category != "开发缓存" || !slices.Equal(r.Processes, []string{"Xcode", "xcodebuild", "swift", "swift-frontend"})) {
 			return errors.New("Xcode products require the known root and build processes")
+		}
+		if (r.Target.Base == "xcode_docs_cache" || r.Target.Base == "xcode_docs_index") && (r.Category != "开发缓存" || !slices.Equal(r.Processes, []string{"Xcode", "xcodebuild"})) {
+			return errors.New("Xcode documentation caches require the known root and Xcode processes")
+		}
+		if r.Target.Base == "coresimulator_caches" && (r.Category != "开发缓存" || !slices.Equal(r.Processes, []string{"Simulator", "com.apple.CoreSimulator.CoreSimulatorService"})) {
+			return errors.New("simulator caches require the known root and Simulator processes")
 		}
 		if r.Target.Base == "app_support_cache" {
 			if r.ProfileCache {
@@ -597,7 +640,7 @@ func validateProcesses(names []string) error {
 	seen := make(map[string]bool)
 	for _, name := range names {
 		// Keep arbitrary commands invalid; these are known macOS executable names.
-		knownSpacedName := slices.Contains([]string{"Google Chrome", "Google Chrome Helper", "Microsoft Edge", "Microsoft Edge Helper", "Brave Browser", "Brave Browser Helper", "Microsoft Teams", "Microsoft Word", "Microsoft Excel", "Arc Helper", "Vivaldi Helper", "Chromium Helper", "Dia Helper", "Helium Helper", "QQBrowser3 Helper", "Code - Insiders", "Trae CN", "Antigravity IDE", "GitHub Desktop"}, name)
+		knownSpacedName := slices.Contains([]string{"Google Chrome", "Google Chrome Helper", "Microsoft Edge", "Microsoft Edge Helper", "Brave Browser", "Brave Browser Helper", "Microsoft Teams", "Microsoft Word", "Microsoft Excel", "Microsoft PowerPoint", "Arc Helper", "Vivaldi Helper", "Chromium Helper", "Dia Helper", "Helium Helper", "QQBrowser3 Helper", "Opera Helper", "Claude Helper", "Code - Insiders", "Trae CN", "Antigravity IDE", "GitHub Desktop"}, name)
 		if seen[name] || len(name) > 64 || !identifier(name) && !knownSpacedName {
 			return errors.New("owner process must be an executable name")
 		}
