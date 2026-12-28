@@ -79,6 +79,58 @@ func TestRecycleMenuOtherPageSelections(t *testing.T) {
 	}
 }
 
+func TestRecycleMenuOtherPageDescendants(t *testing.T) {
+	a, d := cleanupFixture()
+	root := a.home + "/workspace/site/node_modules"
+	target := scan.Entry{Path: root + "/", Directory: true, Removable: true}
+	d.result.Entries[0] = target
+	other := a.pages[page(scan.Large)]
+	other.scanned = true
+	other.result.Entries = []scan.Entry{
+		{Path: root + "/pkg/visible.js", Size: 1, Override: true},
+		{Path: a.home + "/Workspace/site/./node_modules/pkg/hidden.js", Size: 2, Override: true},
+		{Path: root + "2/visible.js", Size: 4, Override: true},
+		{Path: root + "-old/hidden.js", Size: 8, Override: true},
+	}
+	other.selected = []bool{true, true, true, true}
+	other.recount()
+	other.query = "visible"
+	other.filter()
+	if other.hiddenSelected != 2 {
+		t.Fatal("expected two hidden selections before recycling")
+	}
+
+	report := scan.RecycleReport{Moved: 1, Removed: []string{target.Path}}
+	a.recycledSelection(d, report, []scan.Entry{target}, true)
+	for i, e := range other.result.Entries {
+		want := i >= 2
+		if other.selected[i] != want || e.Override != want {
+			t.Errorf("%s selected=%t override=%t, want both %t", e.Path, other.selected[i], e.Override, want)
+		}
+	}
+	if other.count != 2 || other.bytes != 12 || other.hiddenSelected != 1 {
+		t.Fatalf("remaining count=%d bytes=%d hidden=%d", other.count, other.bytes, other.hiddenSelected)
+	}
+}
+
+func TestRecycleMenuKeepsSelectedAncestor(t *testing.T) {
+	a, d := cleanupFixture()
+	parent := d.result.Entries[0]
+	parent.Override = true
+	other := a.pages[page(scan.Smart)]
+	other.scanned = true
+	other.result.Entries = []scan.Entry{parent}
+	other.selected = []bool{true}
+	other.recount()
+	file := scan.Entry{Path: parent.Path + "/child.log", Removable: true}
+	d.result.Entries[0] = file
+	report := scan.RecycleReport{Moved: 1, Removed: []string{file.Path}}
+	a.recycledSelection(d, report, []scan.Entry{file}, true)
+	if !other.selected[0] || !other.result.Entries[0].Override {
+		t.Fatal("recycling a file cleared its parent selection or override")
+	}
+}
+
 func TestRecycleMenuRetentionAuthorizesOnlySnapshot(t *testing.T) {
 	a, d := cleanupFixture()
 	d.result.Entries[0] = policyHoldFixture(t)

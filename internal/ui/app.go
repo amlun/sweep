@@ -581,10 +581,20 @@ func (a *app) recycledSelection(d *pageData, report scan.RecycleReport, reviewed
 }
 
 func (d *pageData) deselectRemoved(paths []string) {
+	// Project roots and user-selected scopes can spell the same directory
+	// differently on case-insensitive volumes.
+	roots := make([]string, len(paths))
+	for i, path := range paths {
+		roots[i] = filepath.Clean(path)
+	}
 	changed := false
 	for i := range d.result.Entries {
 		e := &d.result.Entries[i]
-		if !slices.Contains(paths, e.Path) {
+		path := filepath.Clean(e.Path)
+		if !slices.ContainsFunc(roots, func(root string) bool {
+			return strings.EqualFold(path, root) ||
+				(len(path) > len(root) && path[len(root)] == filepath.Separator && strings.EqualFold(path[:len(root)], root))
+		}) {
 			continue
 		}
 		e.Override = false
