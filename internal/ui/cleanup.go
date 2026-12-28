@@ -183,7 +183,7 @@ func (a *app) cleanupToolbar(c *native.Context, d *pageData) {
 	p := a.palette
 	native.Row(c).FillWidth().Height(76).Gap(20).AlignItems(native.Center).BorderWidth(1, 0, 1, 0).BorderColor(p.border).Children(func() {
 		native.Column(c).Gap(4).Children(func() {
-			native.Text(c, i18n.T("removable_candidates")).FontSize(11).TextColor(p.muted)
+			native.Text(c, i18n.T("removable")).FontSize(11).TextColor(p.muted)
 			numericTransition(c, native.Text(c, i18n.Text(system.Bytes(d.cleanup.candidateBytes))).FontSize(24).Bold().TextColor(p.accent).Tooltip(i18n.T("logical_size_emptying_trash_is_required_to_free_space_after_movi")))
 		})
 		native.Column(c).Grow(1).MinWidth(0).Gap(5).Children(func() {
@@ -206,8 +206,12 @@ func (a *app) cleanupList(c *native.Context, d *pageData) {
 	d.prepareCleanup()
 	rows, groups := d.cleanup.rows, d.cleanup.groups
 	if len(rows) == 0 {
-		native.Column(c).Grow(1).FillWidth().Center().Children(func() {
-			native.Text(c, i18n.T("no_matching_items")).FontSize(13).TextColor(a.palette.muted)
+		native.Column(c).Grow(1).FillWidth().Center().Gap(8).Children(func() {
+			native.Text(c, i18n.T("no_matching_items")).FontSize(14)
+			if native.Button(c, i18n.T("clear_search")).FontSize(12).Height(30).Disabled(a.busy).Clicked() {
+				d.query = ""
+				d.filter()
+			}
 		})
 		return
 	}

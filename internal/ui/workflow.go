@@ -90,7 +90,7 @@ func (a *app) workflowHeader(c *native.Context, d *pageData) {
 					break
 				}
 			}
-			label := "常用缓存与日志"
+			label := "常用缓存、日志和构建缓存"
 			switch a.page {
 			case page(scan.Deep):
 				label = "开发缓存、项目产物和旧安装包"
@@ -119,6 +119,8 @@ func (a *app) workflowHeader(c *native.Context, d *pageData) {
 				label = displayPath(d.scope, a.home)
 				if d.scope == scan.KnownLocationsScope {
 					label = "常见大占用"
+				} else if d.scope == a.home {
+					label = "个人目录"
 				}
 			}
 			if a.confirmation != nil {
@@ -130,7 +132,7 @@ func (a *app) workflowHeader(c *native.Context, d *pageData) {
 				if a.page == page(scan.Space) && d.scope != d.scopeRoot && !a.busy {
 					root := filepath.Base(d.scopeRoot)
 					if d.scopeRoot == a.home {
-						root = "~"
+						root = "个人目录"
 					}
 					b := native.ButtonBase(c.Key("scope-root")).Label(i18n.T("start_folder")).MaxWidth(140).MinWidth(0).Height(22).PaddingX(0).Background(native.Transparent).Tooltip(i18n.Text(d.scopeRoot))
 					b.Children(func() {

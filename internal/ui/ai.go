@@ -364,7 +364,7 @@ func (a *app) aiSummary(c *native.Context, d *pageData) {
 	p, r := a.palette, &d.ai
 	native.Row(c).FillWidth().Height(76).Gap(20).AlignItems(native.Center).BorderWidth(1, 0, 1, 0).BorderColor(p.border).Children(func() {
 		native.Column(c).Gap(4).Children(func() {
-			native.Text(c, i18n.T("removable_candidates")).FontSize(11).TextColor(p.muted)
+			native.Text(c, i18n.T("removable")).FontSize(11).TextColor(p.muted)
 			numericTransition(c, native.Text(c, i18n.Text(system.Bytes(r.recycleBytes))).FontSize(24).Bold().TextColor(p.accent))
 		})
 		label := system.Bytes(r.bytes)
