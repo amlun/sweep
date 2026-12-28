@@ -31,6 +31,9 @@ func TestRemainingMoleGapsOfferRegenerableCaches(t *testing.T) {
 	addDir("Library/Containers/com.wuziqi.SenPlayer/Data/tmp/videoCache/clip", "app.senplayer.video-cache")
 	addDir("Library/Containers/com.microsoft.Word/Data/tmp/save", "app.word.container-tmp")
 	addDir("Library/Containers/com.microsoft.Excel/Data/tmp/save", "app.excel.container-tmp")
+	addDir("Library/Containers/com.microsoft.Powerpoint/Data/tmp/save", "app.powerpoint.container-tmp")
+	addDir("Library/Application Support/com.operasoftware.Opera/Default/Code Cache", "browser.opera-support")
+	addDir("Library/Caches/com.operasoftware.Opera/Default/Cache", "browser.opera-cache")
 	addDir("Library/Application Support/Chromium/Default/Cache", "browser.chromium-support")
 	addDir("Library/Caches/Chromium/Default/Cache", "browser.chromium-cache")
 	addDir("Library/Application Support/Dia/User Data/Default/GPUCache", "browser.dia-support")
@@ -57,6 +60,10 @@ func TestRemainingMoleGapsOfferRegenerableCaches(t *testing.T) {
 		"Library/Containers/com.utmapp.UTM/Data/tmp/clipboard.png",
 		"Library/Containers/com.wuziqi.SenPlayer/Data/tmp/session/state",
 		"Library/Containers/com.microsoft.Word/Data/tmp/config/settings",
+		"Library/Containers/com.microsoft.Powerpoint/Data/tmp/config/settings",
+		"Library/Containers/com.microsoft.Powerpoint/Data/Library/Preferences/AutoRecovery/deck.pptx",
+		"Library/Application Support/com.operasoftware.Opera/Default/Cookies",
+		"Library/Application Support/com.operasoftware.Opera/Default/History",
 		"Library/Application Support/Chromium/Default/Cookies",
 		"Library/Application Support/Chromium/Default/History",
 		"Library/Application Support/Dia/User Data/Default/Cookies",

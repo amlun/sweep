@@ -107,7 +107,7 @@ func TestDesignSnapshots(t *testing.T) {
 			a.disk = system.Disk{Total: 500_000_000_000, Available: 125_000_000_000}
 			v := native.NewTester(a.view, width, height)
 			v.Advance(time.Second)
-			if !v.HasText("开始扫描") {
+			if !v.HasText("开始扫描") || !v.HasText("本机存储") {
 				t.Fatal("missing primary action")
 			}
 			if dir != "" {
@@ -140,9 +140,15 @@ func TestDesignSnapshots(t *testing.T) {
 				}
 				v.Frame()
 				v.Advance(time.Second)
+				if state == "empty" && !v.HasText("常用缓存与日志") {
+					t.Fatal("daily cleanup description is missing")
+				}
 				if state == "results" {
 					if r, ok := v.Find("移入废纸篓…"); !ok || r.Y+r.H > float32(height) {
 						t.Fatal("result action outside window")
+					}
+					if !v.HasText("可清理") || !v.HasText("常用缓存与日志") {
+						t.Fatal("daily cleanup results lost their summary labels")
 					}
 				}
 				if dir != "" {
@@ -245,6 +251,10 @@ func TestDesignSnapshots(t *testing.T) {
 	spaceResult := scan.Run(t.Context(), scan.Options{Mode: scan.Space, Scope: root}, nil)
 	if !space.acceptSpaceResult(spaceData, spaceResult, time.Now()) {
 		t.Fatal("website space snapshot could not be built")
+	}
+	spaceView := native.NewTester(space.view, 1120, 760)
+	if !spaceView.HasText("个人目录") {
+		t.Fatal("space analysis home heading is unclear")
 	}
 	write("space-analysis-dark-1120.png", space)
 }

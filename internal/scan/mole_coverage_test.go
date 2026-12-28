@@ -17,9 +17,16 @@ func TestMoleAlignedCachesAreFoundWithoutScanningEditorState(t *testing.T) {
 		".pyenv/cache/Python-3.12.0.tar.xz":                                                                   "developer.pyenv-cache",
 		".cache/node/corepack/v1/pnpm.tgz":                                                                    "developer.corepack-cache",
 		"Library/Developer/Xcode/Products/Debug/Sample.app/Contents/Info.plist":                               "developer.xcode-products",
+		"Library/Developer/Xcode/DocumentationCache/docset/index":                                             "developer.xcode-docs-cache",
+		"Library/Developer/Xcode/DocumentationIndex/index.db":                                                 "developer.xcode-docs-index",
+		"Library/Developer/CoreSimulator/Caches/runtime/data":                                                 "developer.coresimulator-caches",
 		"Library/Application Support/Code/Cache/Cache_Data/index":                                             "app.vscode.cache",
 		"Library/Application Support/Code/CachedData/renderer/data.bin":                                       "app.vscode.cached-data",
 		"Library/Application Support/Code/CachedExtensionVSIXs/editor.vsix":                                   "app.vscode.extension-downloads",
+		"Library/Application Support/Code/Code Cache/js/index":                                                "app.vscode.code-cache",
+		"Library/Application Support/Code/GPUCache/data":                                                      "app.vscode.gpu-cache",
+		"Library/Application Support/Code/DawnGraphiteCache/data":                                             "app.vscode.dawn-graphite-cache",
+		"Library/Application Support/Code/DawnWebGPUCache/data":                                               "app.vscode.dawn-webgpu-cache",
 		"Library/Application Support/Code/WebStorage/Profile 1/CacheStorage/index":                            "app.vscode.profile-cache-storage",
 		"Library/Application Support/Code/logs/window/exthost.log":                                            "app.vscode.logs",
 		"Library/Application Support/Cursor/Cache/Cache_Data/index":                                           "app.cursor.cache",
@@ -42,6 +49,10 @@ func TestMoleAlignedCachesAreFoundWithoutScanningEditorState(t *testing.T) {
 		"Library/Application Support/Code - Insiders/Cache/Cache_Data/index":                                  "app.vscode-insiders.cache",
 		"Library/Application Support/Code - Insiders/CachedData/renderer/data.bin":                            "app.vscode-insiders.cached-data",
 		"Library/Application Support/Code - Insiders/CachedExtensionVSIXs/editor.vsix":                        "app.vscode-insiders.extension-downloads",
+		"Library/Application Support/Code - Insiders/Code Cache/js/index":                                     "app.vscode-insiders.code-cache",
+		"Library/Application Support/Code - Insiders/GPUCache/data":                                           "app.vscode-insiders.gpu-cache",
+		"Library/Application Support/Code - Insiders/DawnGraphiteCache/data":                                  "app.vscode-insiders.dawn-graphite-cache",
+		"Library/Application Support/Code - Insiders/DawnWebGPUCache/data":                                    "app.vscode-insiders.dawn-webgpu-cache",
 		"Library/Application Support/Code - Insiders/WebStorage/Profile 1/CacheStorage/index":                 "app.vscode-insiders.profile-cache-storage",
 		"Library/Application Support/Code - Insiders/logs/window/exthost.log":                                 "app.vscode-insiders.logs",
 		"Library/Application Support/Antigravity/Cache/Cache_Data/index":                                      "app.antigravity.cache",
@@ -94,6 +105,10 @@ func TestMoleAlignedCachesAreFoundWithoutScanningEditorState(t *testing.T) {
 		"Library/Application Support/VSCodium/Cache/Cache_Data/index":                                         "app.vscodium.cache",
 		"Library/Application Support/VSCodium/CachedData/renderer/data.bin":                                   "app.vscodium.cached-data",
 		"Library/Application Support/VSCodium/CachedExtensionVSIXs/editor.vsix":                               "app.vscodium.extension-downloads",
+		"Library/Application Support/VSCodium/Code Cache/js/index":                                            "app.vscodium.code-cache",
+		"Library/Application Support/VSCodium/GPUCache/data":                                                  "app.vscodium.gpu-cache",
+		"Library/Application Support/VSCodium/DawnGraphiteCache/data":                                         "app.vscodium.dawn-graphite-cache",
+		"Library/Application Support/VSCodium/DawnWebGPUCache/data":                                           "app.vscodium.dawn-webgpu-cache",
 		"Library/Application Support/VSCodium/WebStorage/Profile 1/CacheStorage/index":                        "app.vscodium.profile-cache-storage",
 		"Library/Application Support/VSCodium/logs/window/exthost.log":                                        "app.vscodium.logs",
 		"Library/Application Support/Code/WebStorage/Profile 1/Local Storage/leveldb/000001.log":              "durable",
@@ -135,21 +150,23 @@ func TestMoleAlignedCachesAreFoundWithoutScanningEditorState(t *testing.T) {
 		"Library/Application Support/Trae CN/User/settings.json":                                              "durable",
 		"Library/Application Support/VSCodium/User/settings.json":                                             "durable",
 		"Library/Application Support/VSCodium/workspaceStorage/workspace/state.vscdb":                         "durable",
+		"Library/Developer/CoreSimulator/Devices/AAAA/data/data.db":                                           "durable",
+		"Library/Developer/Xcode/Archives/App.xcarchive/Info.plist":                                           "durable",
 		"Library/Application Support/VSCodium/WebStorage/Profile 1/Local Storage/leveldb/000001.log":          "durable",
 		"Library/Application Support/VSCodium/WebStorage/Profile 1/IndexedDB/https_example/000001.log":        "durable",
 	}
 	for _, app := range []struct{ id, path string }{{"discord", "discord"}, {"slack", "Slack"}, {"teams", "Microsoft/Teams"}} {
-		for _, leaf := range []struct{ id, path string }{{"cache", "Cache/Cache_Data/index"}, {"code-cache", "Code Cache/js/index"}, {"gpucache", "GPUCache/data"}} {
+		for _, leaf := range []struct{ id, path string }{{"cache", "Cache/Cache_Data/index"}, {"code-cache", "Code Cache/js/index"}, {"gpucache", "GPUCache/data"}, {"dawn-graphite-cache", "DawnGraphiteCache/data"}, {"dawn-webgpu-cache", "DawnWebGPUCache/data"}} {
 			fixtures["Library/Application Support/"+app.path+"/"+leaf.path] = "app." + app.id + "." + leaf.id
 		}
 		for _, leaf := range []string{"Cookies", "Local Storage/leveldb/data", "IndexedDB/data", "Service Worker/CacheStorage/data"} {
 			fixtures["Library/Application Support/"+app.path+"/"+leaf] = "durable"
 		}
 	}
-	for _, leaf := range []struct{ id, path string }{{"cache", "Cache/Cache_Data/index"}, {"code-cache", "Code Cache/js/index"}} {
+	for _, leaf := range []struct{ id, path string }{{"cache", "Cache/Cache_Data/index"}, {"code-cache", "Code Cache/js/index"}, {"gpu-cache", "GPUCache/data"}} {
 		fixtures["Library/Application Support/obsidian/"+leaf.path] = "app.obsidian." + leaf.id
 	}
-	for _, leaf := range []string{"Cookies", "Local Storage/db", "IndexedDB/db", "Service Worker/ScriptCache/data", "vault/note.md", "GPUCache/data"} {
+	for _, leaf := range []string{"Cookies", "Local Storage/db", "IndexedDB/db", "Service Worker/ScriptCache/data", "vault/note.md"} {
 		fixtures["Library/Application Support/obsidian/"+leaf] = "durable"
 	}
 	fixtures["Library/Application Support/Microsoft/Teams/Application Cache/data"] = "app.teams.application-cache"

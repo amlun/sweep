@@ -49,7 +49,7 @@ func TestAIInventoryTotalsAvoidDoubleCountingAndKeepReviewData(t *testing.T) {
 		t.Fatalf("included artifacts were not grouped beneath their workspace: rows=%v children=%v", d.ai.listEntries, d.ai.children)
 	}
 	v := native.NewTester(a.view, 960, 680)
-	for _, text := range []string{"AI 与开发", "已识别占用", "14.7 GB", "可清理候选", "2.5 GB", "5 个", "扫描于 11-26 15:04"} {
+	for _, text := range []string{"AI 与开发", "已识别占用", "14.7 GB", "可清理", "2.5 GB", "5 个", "扫描于 11-26 15:04"} {
 		if !v.HasText(text) {
 			t.Fatalf("missing AI review information %q in %v", text, v.Texts())
 		}
@@ -203,7 +203,7 @@ func TestAIInventoryRefreshAndFailureStates(t *testing.T) {
 				t.Fatal("canceled inventory can select artifacts")
 			}
 		case "empty":
-			if !v.HasText("暂无已识别的工具数据") {
+			if !v.HasText("没有工具数据") {
 				t.Fatal("missing empty inventory state")
 			}
 		case "unscanned":

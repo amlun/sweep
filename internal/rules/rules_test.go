@@ -240,9 +240,16 @@ func TestBuiltinMoleAlignedCacheScopesHaveNarrowRootsAndOwners(t *testing.T) {
 		"developer.pyenv-cache":                     {"/Users/demo/.pyenv/cache", []string{"pyenv", "python-build", "python", "python3"}},
 		"developer.corepack-cache":                  {"/Users/demo/.cache/node/corepack", []string{"corepack", "node", "pnpm", "yarn"}},
 		"developer.xcode-products":                  {"/Users/demo/Library/Developer/Xcode/Products", []string{"Xcode", "xcodebuild", "swift", "swift-frontend"}},
+		"developer.xcode-docs-cache":                {"/Users/demo/Library/Developer/Xcode/DocumentationCache", []string{"Xcode", "xcodebuild"}},
+		"developer.xcode-docs-index":                {"/Users/demo/Library/Developer/Xcode/DocumentationIndex", []string{"Xcode", "xcodebuild"}},
+		"developer.coresimulator-caches":            {"/Users/demo/Library/Developer/CoreSimulator/Caches", []string{"Simulator", "com.apple.CoreSimulator.CoreSimulatorService"}},
 		"app.vscode.cache":                          {"/Users/demo/Library/Application Support/Code/Cache", []string{"Code", "Electron"}},
 		"app.vscode.cached-data":                    {"/Users/demo/Library/Application Support/Code/CachedData", []string{"Code", "Electron"}},
 		"app.vscode.extension-downloads":            {"/Users/demo/Library/Application Support/Code/CachedExtensionVSIXs", []string{"Code", "Electron"}},
+		"app.vscode.code-cache":                     {"/Users/demo/Library/Application Support/Code/Code Cache", []string{"Code", "Electron"}},
+		"app.vscode.gpu-cache":                      {"/Users/demo/Library/Application Support/Code/GPUCache", []string{"Code", "Electron"}},
+		"app.vscode.dawn-graphite-cache":            {"/Users/demo/Library/Application Support/Code/DawnGraphiteCache", []string{"Code", "Electron"}},
+		"app.vscode.dawn-webgpu-cache":              {"/Users/demo/Library/Application Support/Code/DawnWebGPUCache", []string{"Code", "Electron"}},
 		"app.vscode.profile-cache-storage":          {"/Users/demo/Library/Application Support/Code/WebStorage", []string{"Code", "Electron"}},
 		"app.vscode.logs":                           {"/Users/demo/Library/Application Support/Code/logs", []string{"Code", "Electron"}},
 		"app.cursor.cache":                          {"/Users/demo/Library/Application Support/Cursor/Cache", []string{"Cursor", "Electron"}},
@@ -265,6 +272,10 @@ func TestBuiltinMoleAlignedCacheScopesHaveNarrowRootsAndOwners(t *testing.T) {
 		"app.vscode-insiders.cache":                 {"/Users/demo/Library/Application Support/Code - Insiders/Cache", []string{"Code - Insiders", "Electron"}},
 		"app.vscode-insiders.cached-data":           {"/Users/demo/Library/Application Support/Code - Insiders/CachedData", []string{"Code - Insiders", "Electron"}},
 		"app.vscode-insiders.extension-downloads":   {"/Users/demo/Library/Application Support/Code - Insiders/CachedExtensionVSIXs", []string{"Code - Insiders", "Electron"}},
+		"app.vscode-insiders.code-cache":            {"/Users/demo/Library/Application Support/Code - Insiders/Code Cache", []string{"Code - Insiders", "Electron"}},
+		"app.vscode-insiders.gpu-cache":             {"/Users/demo/Library/Application Support/Code - Insiders/GPUCache", []string{"Code - Insiders", "Electron"}},
+		"app.vscode-insiders.dawn-graphite-cache":   {"/Users/demo/Library/Application Support/Code - Insiders/DawnGraphiteCache", []string{"Code - Insiders", "Electron"}},
+		"app.vscode-insiders.dawn-webgpu-cache":     {"/Users/demo/Library/Application Support/Code - Insiders/DawnWebGPUCache", []string{"Code - Insiders", "Electron"}},
 		"app.vscode-insiders.profile-cache-storage": {"/Users/demo/Library/Application Support/Code - Insiders/WebStorage", []string{"Code - Insiders", "Electron"}},
 		"app.vscode-insiders.logs":                  {"/Users/demo/Library/Application Support/Code - Insiders/logs", []string{"Code - Insiders", "Electron"}},
 		"app.antigravity.cache":                     {"/Users/demo/Library/Application Support/Antigravity/Cache", []string{"Antigravity", "Electron"}},
@@ -317,6 +328,10 @@ func TestBuiltinMoleAlignedCacheScopesHaveNarrowRootsAndOwners(t *testing.T) {
 		"app.vscodium.cache":                        {"/Users/demo/Library/Application Support/VSCodium/Cache", []string{"VSCodium", "Electron"}},
 		"app.vscodium.cached-data":                  {"/Users/demo/Library/Application Support/VSCodium/CachedData", []string{"VSCodium", "Electron"}},
 		"app.vscodium.extension-downloads":          {"/Users/demo/Library/Application Support/VSCodium/CachedExtensionVSIXs", []string{"VSCodium", "Electron"}},
+		"app.vscodium.code-cache":                   {"/Users/demo/Library/Application Support/VSCodium/Code Cache", []string{"VSCodium", "Electron"}},
+		"app.vscodium.gpu-cache":                    {"/Users/demo/Library/Application Support/VSCodium/GPUCache", []string{"VSCodium", "Electron"}},
+		"app.vscodium.dawn-graphite-cache":          {"/Users/demo/Library/Application Support/VSCodium/DawnGraphiteCache", []string{"VSCodium", "Electron"}},
+		"app.vscodium.dawn-webgpu-cache":            {"/Users/demo/Library/Application Support/VSCodium/DawnWebGPUCache", []string{"VSCodium", "Electron"}},
 		"app.vscodium.profile-cache-storage":        {"/Users/demo/Library/Application Support/VSCodium/WebStorage", []string{"VSCodium", "Electron"}},
 		"app.vscodium.logs":                         {"/Users/demo/Library/Application Support/VSCodium/logs", []string{"VSCodium", "Electron"}},
 	}
@@ -328,7 +343,7 @@ func TestBuiltinMoleAlignedCacheScopesHaveNarrowRootsAndOwners(t *testing.T) {
 		{"slack", "Slack", []string{"Slack", "Electron"}},
 		{"teams", "Microsoft/Teams", []string{"Microsoft Teams", "Teams", "Electron"}},
 	} {
-		for _, leaf := range []struct{ id, path string }{{"cache", "Cache"}, {"code-cache", "Code Cache"}, {"gpucache", "GPUCache"}} {
+		for _, leaf := range []struct{ id, path string }{{"cache", "Cache"}, {"code-cache", "Code Cache"}, {"gpucache", "GPUCache"}, {"dawn-graphite-cache", "DawnGraphiteCache"}, {"dawn-webgpu-cache", "DawnWebGPUCache"}} {
 			want["app."+app.name+"."+leaf.id] = struct {
 				root    string
 				process []string
@@ -422,7 +437,7 @@ func TestRuleResolutionIsImmutableAndBounded(t *testing.T) {
 		t.Fatal(err)
 	}
 	items, err := set.Cleanup("/Users/demo", "deep", 30)
-	if err != nil || len(items) != 221 {
+	if err != nil || len(items) != 258 {
 		t.Fatalf("unexpected cleanup rules: %+v %v", items, err)
 	}
 	roots := map[string]bool{}
@@ -1135,12 +1150,12 @@ func TestEditorSupportPathsUseWholeComponents(t *testing.T) {
 }
 
 func TestKnownSpacedEditorNamesStayExact(t *testing.T) {
-	for _, name := range []string{"Trae CN", "Antigravity IDE", "GitHub Desktop"} {
-		if err := validateProcesses([]string{name, "Electron"}); err != nil {
+	for _, name := range []string{"Trae CN", "Antigravity IDE", "GitHub Desktop", "Opera Helper", "Claude Helper", "Microsoft PowerPoint"} {
+		if err := validateProcesses([]string{name}); err != nil {
 			t.Fatalf("%s rejected: %v", name, err)
 		}
 	}
-	for _, name := range []string{"Trae CN Helper", "Antigravity IDE Extra", "Not An Editor"} {
+	for _, name := range []string{"Trae CN Helper", "Antigravity IDE Extra", "Not An Editor", "Opera Helper Extra"} {
 		if err := validateProcesses([]string{name}); err == nil {
 			t.Fatalf("unknown spaced process accepted: %s", name)
 		}

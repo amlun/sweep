@@ -341,7 +341,7 @@ func (a *app) aiView(c *native.Context) {
 			native.Progress(c, -1).FillWidth().Height(2)
 		}
 		if len(d.result.Entries) == 0 {
-			title, detail := "暂无已识别的工具数据", "扫描 AI 工具和项目目录"
+			title, detail := "没有工具数据", "工作目录、会话和模型"
 			if d.result.Canceled {
 				title, detail = "扫描已取消", "重新扫描"
 			} else if d.result.Skipped > 0 {
@@ -364,7 +364,7 @@ func (a *app) aiSummary(c *native.Context, d *pageData) {
 	p, r := a.palette, &d.ai
 	native.Row(c).FillWidth().Height(76).Gap(20).AlignItems(native.Center).BorderWidth(1, 0, 1, 0).BorderColor(p.border).Children(func() {
 		native.Column(c).Gap(4).Children(func() {
-			native.Text(c, i18n.T("removable_candidates")).FontSize(11).TextColor(p.muted)
+			native.Text(c, i18n.T("removable")).FontSize(11).TextColor(p.muted)
 			numericTransition(c, native.Text(c, i18n.Text(system.Bytes(r.recycleBytes))).FontSize(24).Bold().TextColor(p.accent))
 		})
 		label := system.Bytes(r.bytes)

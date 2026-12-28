@@ -38,7 +38,7 @@ func (a *app) workflow(c *native.Context) {
 				}
 			}
 			if a.page == page(scan.Trash) {
-				title, detail = "废纸篓暂无可清理项目", "没有可处理的条目"
+				title, detail = "废纸篓为空", "当前用户废纸篓"
 				if d.result.Skipped > 0 {
 					title, detail = "部分内容无法读取", "废纸篓访问受限"
 				}
@@ -119,6 +119,8 @@ func (a *app) workflowHeader(c *native.Context, d *pageData) {
 				label = displayPath(d.scope, a.home)
 				if d.scope == scan.KnownLocationsScope {
 					label = "常见大占用"
+				} else if d.scope == a.home {
+					label = "个人目录"
 				}
 			}
 			if a.confirmation != nil {
@@ -130,7 +132,7 @@ func (a *app) workflowHeader(c *native.Context, d *pageData) {
 				if a.page == page(scan.Space) && d.scope != d.scopeRoot && !a.busy {
 					root := filepath.Base(d.scopeRoot)
 					if d.scopeRoot == a.home {
-						root = "~"
+						root = "个人目录"
 					}
 					b := native.ButtonBase(c.Key("scope-root")).Label(i18n.T("start_folder")).MaxWidth(140).MinWidth(0).Height(22).PaddingX(0).Background(native.Transparent).Tooltip(i18n.Text(d.scopeRoot))
 					b.Children(func() {

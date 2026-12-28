@@ -172,8 +172,14 @@ func TestCleanupSearchKeepsSelectionScopeAndExpansion(t *testing.T) {
 	d.query = "no-such-result"
 	d.filter()
 	v.Frame()
-	if !v.HasText("没有匹配项目") || !v.HasText("已选 2 项 · 筛选外 2 项") {
+	if !v.HasText("没有匹配项目") || !v.HasText("清除搜索") || !v.HasText("已选 2 项 · 筛选外 2 项") {
 		t.Fatal("empty filter hid selected candidates without explaining them")
+	}
+	if err := v.Click("清除搜索"); err != nil {
+		t.Fatal(err)
+	}
+	if d.query != "" || !v.HasText("Browser") || d.count != 2 {
+		t.Fatal("clearing search did not restore cleanup results or keep selection")
 	}
 }
 

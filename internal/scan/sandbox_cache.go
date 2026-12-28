@@ -73,7 +73,7 @@ func appleContainerLeaf(root string) bool {
 }
 
 func containerTmpRoot(root string) bool {
-	return strings.HasSuffix(root, "/Containers/com.utmapp.UTM/Data/tmp") || strings.HasSuffix(root, "/Containers/com.microsoft.Word/Data/tmp") || strings.HasSuffix(root, "/Containers/com.microsoft.Excel/Data/tmp")
+	return strings.HasSuffix(root, "/Containers/com.utmapp.UTM/Data/tmp") || strings.HasSuffix(root, "/Containers/com.microsoft.Word/Data/tmp") || strings.HasSuffix(root, "/Containers/com.microsoft.Excel/Data/tmp") || strings.HasSuffix(root, "/Containers/com.microsoft.Powerpoint/Data/tmp")
 }
 
 func containerCacheChildren(root string) bool {
