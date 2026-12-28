@@ -54,7 +54,7 @@ func TestRemovableSummaryLanguages(t *testing.T) {
 	for _, tc := range []struct {
 		lang i18n.Lang
 		want string
-	}{{i18n.English, "Suggested 4 · Kept: 1"}, {i18n.Chinese, "建议 4 项 · 保留 1 项"}} {
+	}{{i18n.English, "Suggested 4 · Not suggested 1"}, {i18n.Chinese, "建议 4 项 · 不建议清理 1 项"}} {
 		i18n.Set(tc.lang)
 		if got := cleanupCountSummary(4, 0, 1); got != tc.want {
 			t.Fatalf("%s summary = %q, want %q", tc.lang, got, tc.want)

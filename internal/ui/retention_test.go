@@ -73,11 +73,11 @@ func TestPolicyHoldAsksBeforeSelection(t *testing.T) {
 	if d.count != 0 || d.result.Entries[1].Override {
 		t.Fatal("clear selection left a confirmation in place")
 	}
-	if err := v.Click("选择分类 应用缓存"); err != nil {
+	if err := v.Click("选择不建议现在清理"); err != nil {
 		t.Fatal(err)
 	}
-	if !v.HasText("仍要选择这些保留项？") || !d.selected[0] || d.selected[1] {
-		t.Fatalf("group selection skipped the warning: selected=%v", d.selected)
+	if !v.HasText("仍要选择这些保留项？") || d.selected[0] || d.selected[1] {
+		t.Fatalf("section selection skipped the warning: selected=%v", d.selected)
 	}
 	if err := v.Click("取消"); err != nil {
 		t.Fatal(err)
