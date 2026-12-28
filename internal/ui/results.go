@@ -73,6 +73,10 @@ func (a *app) resultList(c *native.Context, d *pageData) {
 		a.startupList(c, d)
 		return
 	}
+	if a.page == page(scan.Applications) {
+		a.applicationList(c, d)
+		return
+	}
 	p := a.palette
 	if len(d.visible) == 0 {
 		native.Column(c).Grow(1).MinHeight(0).FillWidth().Center().Gap(8).Children(func() {
@@ -140,15 +144,7 @@ func (a *app) resultList(c *native.Context, d *pageData) {
 			if e.Directory {
 				symbol = "folder"
 			}
-			if a.page == page(scan.Applications) {
-				symbol = "apps"
-			}
-			if a.page == page(scan.Applications) {
-				a.applicationIcon(c, e)
-				a.applicationRunningDot(c, e.Path)
-			} else {
-				a.icon(c, symbol, 21, p.categoryColor(e.Category))
-			}
+			a.icon(c, symbol, 21, p.categoryColor(e.Category))
 			native.Column(c).Grow(1).MinWidth(0).Gap(5).Children(func() {
 				native.Text(c, i18n.Text(e.Name)).FillWidth().FontSize(13).Bold().MaxLines(1).Tooltip(i18n.Text(e.Name))
 				note := resultNote(a.page, e)
@@ -178,9 +174,6 @@ func (a *app) resultList(c *native.Context, d *pageData) {
 					label = spaceSize(e)
 				}
 				native.Text(c, i18n.Text(label)).FontSize(13).Bold()
-				if a.page == page(scan.Applications) && e.Version != "" {
-					native.Text(c, i18n.Text(e.Version)).FillWidth().FontSize(10).TextColor(p.muted).MaxLines(1).Tooltip(i18n.Text(e.Version))
-				}
 			})
 			if d.scope == scan.KnownLocationsScope && e.Directory {
 				if native.Button(c.Key("analyze-"+e.Path), i18n.T("analyze")).FontSize(11).Border(0, native.Transparent).Background(native.Transparent).Tooltip(i18n.T("analyze_disk_usage_of_this_folder")).Disabled(a.busy).Clicked() {
@@ -258,7 +251,7 @@ func (a *app) resultFooter(c *native.Context, d *pageData) {
 			if d.hiddenSelected > 0 {
 				summary += fmt.Sprintf(" · 筛选外 %d 项", d.hiddenSelected)
 			}
-			if cleanupPage(a.page) || fileCleanupListPage(a.page) {
+			if cleanupPage(a.page) || fileCleanupListPage(a.page) || a.page == page(scan.Applications) {
 				summary = fmt.Sprintf("已选 %d 项", d.count)
 				hidden := d.hiddenSelected
 				if cleanupPage(a.page) {

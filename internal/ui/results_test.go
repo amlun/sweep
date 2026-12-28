@@ -4,7 +4,9 @@ import (
 	"testing"
 	"time"
 
+	"github.com/amlun/sweep/internal/apps"
 	"github.com/amlun/sweep/internal/scan"
+	"github.com/amlun/sweep/internal/system"
 	native "github.com/egoist/mygo/ui"
 )
 
@@ -99,4 +101,82 @@ func TestFileCleanupListsUseTheSharedReviewRow(t *testing.T) {
 	v.Frame()
 	v.Advance(time.Second)
 	saveReviewSnapshot(t, v, "list-duplicates-selected-light-1120.png")
+}
+
+func TestApplicationAndStartupListsUseTheSharedReviewRow(t *testing.T) {
+	appsPage := newApp("/Users/demo")
+	appsPage.page = page(scan.Applications)
+	ad := appsPage.pages[appsPage.page]
+	ad.scanned, ad.cached = true, true
+	ad.scannedAt = time.Date(2026, 11, 12, 10, 30, 0, 0, time.Local)
+	ad.result.Entries = []scan.Entry{
+		{Path: "/Applications/Editor.app", Name: "编辑器", BundleID: "com.example.editor", Version: "1.2.3", Size: 123_000_000, Removable: true, Directory: true, Category: "应用程序"},
+		{Path: "/Applications/Notes.app", Name: "笔记", BundleID: "com.example.notes", Version: "4.0", Size: 48_000_000, Removable: true, Directory: true, Category: "应用程序"},
+		{Path: "/Applications/Mail.app", Name: "邮件", BundleID: "com.example.mail", Size: 36_000_000, Removable: true, Directory: true, Category: "应用程序"},
+	}
+	appsPage.appRunning = map[string]bool{ad.result.Entries[0].Path: true}
+	ad.selected = make([]bool, len(ad.result.Entries))
+	ad.filter()
+	v := native.NewTester(appsPage.view, 1120, 760)
+	for _, want := range []string{"应用程序", "207 MB", "编辑器", "应用程序 · 1.2.3 · /Applications/Editor.app", "笔记", "应用程序 · 4.0 · /Applications/Notes.app", "邮件", "应用程序 · /Applications/Mail.app"} {
+		if !v.HasText(want) {
+			t.Fatalf("application list missing %q in %v", want, v.Texts())
+		}
+	}
+	if _, ok := v.Find("打开所在文件"); !ok || v.HasText("3 个项目") {
+		t.Fatalf("application list kept the old summary: %v", v.Texts())
+	}
+	saveReviewSnapshot(t, v, "list-applications-light-1120.png")
+	if err := v.Click("选择 编辑器"); err != nil {
+		t.Fatal(err)
+	}
+	v.Frame()
+	v.Advance(time.Second)
+	if ad.count != 1 || ad.bytes != 123_000_000 || !v.HasText("已选") || !v.HasText("123 MB") {
+		t.Fatalf("application selection kept the list total: count=%d bytes=%d texts=%v", ad.count, ad.bytes, v.Texts())
+	}
+	saveReviewSnapshot(t, v, "list-applications-selected-light-1120.png")
+	v = native.NewTester(appsPage.view, 960, 680)
+	saveReviewSnapshot(t, v, "list-applications-selected-light-960.png")
+
+	app := ad.result.Entries[0]
+	appsPage.uninstall = &uninstallState{plan: apps.Plan{Groups: []apps.Group{{Application: app, Targets: []apps.Target{
+		{Entry: app, Selected: true},
+		{Entry: scan.Entry{Path: "/Users/demo/Library/Caches/com.example.editor", Category: "应用缓存", Size: 24_000_000, Directory: true}, Selected: true},
+		{Entry: scan.Entry{Path: "/Users/demo/Library/Application Support/com.example.editor", Category: "支持文件 · 可能含个人数据", Size: 8_000_000, Directory: true}, Personal: true},
+	}}}}, rows: []uninstallRow{{group: 0, heading: true}, {group: 0, target: 0}, {group: 0, target: 1}, {group: 0, target: 2}}}
+	v = native.NewTester(appsPage.view, 1120, 760)
+	if !v.HasText("支持文件 · 可能含个人数据") || !v.HasText("~/Library/Application Support/com.example.editor") || !v.HasText("应用缓存") {
+		t.Fatalf("uninstall review lost related files: %v", v.Texts())
+	}
+	if appsPage.uninstall.plan.Groups[0].Targets[2].Selected {
+		t.Fatal("personal data was selected by default")
+	}
+	if _, ok := v.Find("打开所在文件"); !ok {
+		t.Fatal("uninstall review lost the folder icon")
+	}
+	saveReviewSnapshot(t, v, "list-uninstall-light-1120.png")
+
+	startup, sd := startupFixture()
+	v = native.NewTester(startup.view, 1120, 760)
+	if !v.HasText("定时备份 · /Library/LaunchDaemons/com.example.backup.plist") && !v.HasText("定时备份") {
+		t.Fatalf("startup list lost its note: %v", v.Texts())
+	}
+	if !v.HasText("com.example.alpha.plist") || !v.HasText("~/Library/LaunchAgents/com.example.alpha.plist") {
+		t.Fatalf("startup list lost name or path: %v", v.Texts())
+	}
+	if _, ok := v.Find("启用 com.example.alpha.plist"); !ok {
+		t.Fatal("startup list lost the enable switch")
+	}
+	if _, ok := v.Find("打开所在文件"); !ok {
+		t.Fatal("startup list lost the folder icon")
+	}
+	for _, e := range sd.result.Entries {
+		if v.HasText(system.Bytes(e.Size)) {
+			t.Fatalf("startup shows file size: %v", v.Texts())
+		}
+	}
+	saveReviewSnapshot(t, v, "list-startup-light-1120.png")
+	v = native.NewTester(startup.view, 960, 680)
+	saveReviewSnapshot(t, v, "list-startup-light-960.png")
 }

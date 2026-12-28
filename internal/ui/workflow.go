@@ -271,6 +271,10 @@ func (a *app) resultToolbar(c *native.Context, d *pageData) {
 		a.fileCleanupToolbar(c, d)
 		return
 	}
+	if a.page == page(scan.Applications) {
+		a.applicationToolbar(c, d)
+		return
+	}
 	native.Row(c).FillWidth().Height(46).Gap(10).AlignItems(native.Center).BorderWidth(1, 0, 1, 0).BorderColor(a.palette.border).Children(func() {
 		native.Text(c, i18n.Text(fmt.Sprintf("%d 个项目", len(d.visible)))).FontSize(12).TextColor(a.palette.muted).Tooltip(i18n.Text(a.message))
 		native.Spacer(c)
