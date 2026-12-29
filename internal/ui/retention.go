@@ -106,9 +106,13 @@ func (a *app) retentionView(c *native.Context) {
 	}
 	p := a.palette
 	native.Modal(c.Key("retention-confirmation"), &prompt.open, func() {
-		native.Column(c).Width(560).MaxWidth(560).Gap(14).Children(func() {
+		native.Column(c).Width(400).MaxWidth(400).Gap(14).Children(func() {
 			native.Text(c, i18n.T("kept_selection_title")).FontSize(20).Bold().TextColor(p.text)
-			native.Text(c, retentionReasons(prompt.targets)).FillWidth().FontSize(12).TextColor(p.muted).MaxLines(6)
+			native.Column(c).FillWidth().Gap(4).Children(func() {
+				for _, line := range retentionReasonLines(prompt.targets) {
+					native.Text(c, line).FillWidth().FontSize(12).TextColor(p.muted)
+				}
+			})
 			native.Row(c).FillWidth().Gap(10).AlignItems(native.Center).Children(func() {
 				native.Spacer(c)
 				cancel := native.Button(c.Key("retention-cancel"), i18n.T("cancel")).Height(36)
@@ -124,13 +128,13 @@ func (a *app) retentionView(c *native.Context) {
 				}
 			})
 		})
-	}).Background(p.card)
+	}).Background(modalSurface(p))
 	if !prompt.open {
 		a.finishRetention(prompt, false)
 	}
 }
 
-func retentionReasons(targets []retentionTarget) string {
+func retentionReasonLines(targets []retentionTarget) []string {
 	seen := map[string]bool{}
 	var lines []string
 	for _, target := range targets {
@@ -141,9 +145,9 @@ func retentionReasons(targets []retentionTarget) string {
 			seen[line] = true
 			lines = append(lines, cleanupDisplayReason(line))
 			if len(lines) == 6 {
-				return strings.Join(lines, "\n")
+				return lines
 			}
 		}
 	}
-	return strings.Join(lines, "\n")
+	return lines
 }

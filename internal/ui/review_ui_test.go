@@ -39,10 +39,10 @@ func TestConfirmationPreviewKeepsEveryItemReachable(t *testing.T) {
 	entries := manyConfirmationEntries()
 	a.openConfirmation(recycleConfirmation(entries[:3]), "等待清理确认", func(context.Context) {})
 	v := native.NewTester(a.view, 1120, 760)
-	if !v.HasText("Cache-00") || !v.HasText("Cache-02") || v.HasText("展开完整清单") {
-		t.Fatalf("short confirmation should list every item: %v", v.Texts())
+	if v.HasText("Cache-00") || v.HasText("Cache-02") || v.HasText("展开完整清单") {
+		t.Fatalf("short confirmation still lists items: %v", v.Texts())
 	}
-	if !v.HasText("等待清理确认 · 3 项 · 90.0 MB") {
+	if !v.HasText("移入废纸篓 3 项（90.0 MB）？") || !v.HasText("等待清理确认 · 3 项 · 90.0 MB") {
 		t.Fatalf("waiting header lost confirmation counts: %v", v.Texts())
 	}
 	saveReviewSnapshot(t, v, "dialog-recycle-few-light-1120.png")
@@ -50,23 +50,16 @@ func TestConfirmationPreviewKeepsEveryItemReachable(t *testing.T) {
 
 	a.openConfirmation(recycleConfirmation(entries), "等待清理确认", func(context.Context) {})
 	v = native.NewTester(a.view, 1120, 760)
-	if !v.HasText("Cache-00") || v.HasText("Cache-39") || !v.HasText("展开完整清单（40 项）") {
-		t.Fatalf("many-item confirmation should preview then expand: %v", v.Texts())
+	if v.HasText("Cache-00") || v.HasText("Cache-39") || v.HasText("展开完整清单") {
+		t.Fatalf("many-item confirmation still lists items: %v", v.Texts())
+	}
+	if !v.HasText("移入废纸篓 40 项") {
+		t.Fatalf("many-item confirmation lost the selected count: %v", v.Texts())
 	}
 	if !v.Focused("取消") {
 		t.Fatal("cancel must keep initial focus")
 	}
 	saveReviewSnapshot(t, v, "dialog-recycle-many-light-1120.png")
-	if err := v.Click("展开完整清单（40 项）"); err != nil {
-		t.Fatal(err)
-	}
-	a.confirmation.list.ScrollToEnd()
-	v.Frame()
-	v.Advance(time.Second)
-	if !v.HasText("Cache-39") {
-		t.Fatal("expanded confirmation hid a selected item")
-	}
-	saveReviewSnapshot(t, v, "dialog-recycle-many-expanded-light-1120.png")
 }
 
 func TestUninstallConfirmationGroupsRelatedFiles(t *testing.T) {
@@ -169,6 +162,45 @@ func TestRetentionPromptOmitsItemDetails(t *testing.T) {
 			t.Fatalf("confirmation did not select held items: selected=%v", d.selected)
 		}
 	}
+}
+
+func TestRetentionPromptKeepsReasonsAboveButtons(t *testing.T) {
+	a, d := cleanupFixture()
+	entry := policyHoldFixture(t)
+	entry.PolicyHold = "会话仍在保留期限内\n可能被索引用\ncodex、Codex、ChatGPT 运行中\ncom.openai.codex 运行中"
+	d.result.Entries = []scan.Entry{entry}
+	d.selected = make([]bool, 1)
+	d.filter()
+	d.cleanup.dirty = true
+	a.askRetention(d, []int{0})
+	d.query = "no-matching-cleanup-item"
+	d.filter()
+	d.cleanup.dirty = true
+
+	v := native.NewTester(a.view, 1120, 760)
+	v.SetVibrancy(true)
+	v.Frame()
+	title, ok := v.Find("仍要选择这些项？")
+	if !ok || title.X < 340 {
+		t.Fatalf("retention prompt is still wide: %+v", title)
+	}
+	reason, ok := v.Find("com.openai.codex 运行中")
+	if !ok {
+		t.Fatalf("retention prompt lost the last reason: %v", v.Texts())
+	}
+	for _, label := range []string{"取消", "仍要选择"} {
+		r, found := v.Find(label)
+		if !found || r.Y < reason.Y+reason.H {
+			t.Fatalf("retention button %s overlaps reasons: button=%+v reason=%+v", label, r, reason)
+		}
+	}
+	img := v.Image()
+	x, y := int(title.X-8), int(title.Y+4)
+	r, g, b, _ := img.At(x, y).RGBA()
+	if r < 0xf000 || g < 0xf000 || b < 0xf000 {
+		t.Fatalf("retention prompt is still translucent at %d,%d: %04x %04x %04x", x, y, r, g, b)
+	}
+	saveReviewSnapshot(t, v, "dialog-retention-glass-1120.png")
 }
 
 func TestDuplicateResultsStayGroupedWithoutChangingSelection(t *testing.T) {

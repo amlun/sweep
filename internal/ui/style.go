@@ -209,6 +209,12 @@ func (a *app) panel(e native.Element) native.Element {
 	return e.Background(p.card).Border(1, p.border).Radius(12).Transition(colorTransition)
 }
 
+// Dialogs sit over lists, so they use an opaque card fill instead of the
+// translucent glass used by page surfaces.
+func modalSurface(p palette) native.Color {
+	return native.RGB(p.card.R, p.card.G, p.card.B)
+}
+
 func (a *app) icon(c *native.Context, name string, size float32, color native.Color) native.Element {
 	if name == "sweep" {
 		return native.Image(c, icons[name]).Size(size, size).Shrink(0)
