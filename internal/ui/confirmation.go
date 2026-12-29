@@ -14,9 +14,9 @@ import (
 )
 
 const (
-	confirmationPreviewLimit = 5
-	confirmationCompactLimit = 6
-	uninstallRelatedPreview  = 2
+	confirmationCompactWidth   = 420
+	confirmationUninstallWidth = 680
+	uninstallRelatedPreview    = 2
 )
 
 type confirmationOptions struct {
@@ -36,7 +36,6 @@ type confirmationRow struct {
 type confirmationPanel struct {
 	options       confirmationOptions
 	open, focused bool
-	expanded      bool
 	groupOpen     map[string]bool
 	rows          []confirmationRow
 	list          native.ListState
@@ -89,17 +88,11 @@ func (s *confirmationPanel) grouped() bool {
 
 func (s *confirmationPanel) rebuildRows() {
 	s.rows = s.rows[:0]
-	if s.grouped() {
-		s.rebuildUninstallRows()
-	} else {
-		limit := len(s.options.Items)
-		if !s.expanded && limit > confirmationCompactLimit {
-			limit = confirmationPreviewLimit
-		}
-		for i := 0; i < limit; i++ {
-			s.rows = append(s.rows, confirmationRow{item: i})
-		}
+	if !s.grouped() {
+		s.listHeight = 0
+		return
 	}
+	s.rebuildUninstallRows()
 	height := 0
 	for _, row := range s.rows {
 		if row.expand {
@@ -189,77 +182,73 @@ func (a *app) confirmationView(c *native.Context) {
 	}
 	p := a.palette
 	s.rebuildRows()
+	width := float32(confirmationCompactWidth)
+	if s.grouped() {
+		width = confirmationUninstallWidth
+	}
 	native.Modal(c.Key("operation-confirmation"), &s.open, func() {
-		native.Column(c).Width(680).MaxWidth(680).Gap(14).Children(func() {
+		native.Column(c).Width(width).MaxWidth(width).Gap(14).Children(func() {
 			native.Text(c, i18n.Text(s.options.Title)).FontSize(20).Bold().TextColor(p.text)
-			native.Text(c, i18n.Text(s.options.Message)).FontSize(14).Bold().TextColor(p.text)
-			// Headings share the same virtual list as targets, so even large uninstall
-			// plans retain a bounded viewport and never create a nested scroll view.
-			s.list.Key = func(i int) any {
-				if i < 0 || i >= len(s.rows) {
-					return i
+			native.Text(c, i18n.Text(s.options.Message)).FillWidth().FontSize(14).Bold().TextColor(p.text)
+			if s.grouped() {
+				// Headings share the same virtual list as targets, so even large uninstall
+				// plans retain a bounded viewport and never create a nested scroll view.
+				s.list.Key = func(i int) any {
+					if i < 0 || i >= len(s.rows) {
+						return i
+					}
+					row := s.rows[i]
+					if row.expand {
+						return "expand:" + row.group
+					}
+					if row.item >= 0 && row.item < len(s.options.Items) {
+						return s.options.Items[row.item].path
+					}
+					return "group:" + row.group
 				}
-				row := s.rows[i]
-				if row.expand {
-					return "expand:" + row.group
-				}
-				if row.item >= 0 && row.item < len(s.options.Items) {
-					return s.options.Items[row.item].path
-				}
-				return "group:" + row.group
-			}
-			native.List(c, &s.list, len(s.rows), func(i int) {
-				row := s.rows[i]
-				if row.expand {
-					native.Row(c).FillWidth().Height(32).PaddingX(10).AlignItems(native.Center).Children(func() {
-						label := i18n.T("show_d_related_files", row.related)
-						if native.Button(c.Key("confirmation-expand-"+row.group), label).FontSize(11).Height(26).PaddingX(8).Background(native.Transparent).Border(0, native.Transparent).TextColor(p.accent).Clicked() {
-							s.groupOpen[row.group] = true
-							s.rebuildRows()
+				native.List(c, &s.list, len(s.rows), func(i int) {
+					row := s.rows[i]
+					if row.expand {
+						native.Row(c).FillWidth().Height(32).PaddingX(10).AlignItems(native.Center).Children(func() {
+							label := i18n.T("show_d_related_files", row.related)
+							if native.Button(c.Key("confirmation-expand-"+row.group), label).FontSize(11).Height(26).PaddingX(8).Background(native.Transparent).Border(0, native.Transparent).TextColor(p.accent).Clicked() {
+								s.groupOpen[row.group] = true
+								s.rebuildRows()
+							}
+						})
+						return
+					}
+					item := operationTarget{}
+					if row.item >= 0 && row.item < len(s.options.Items) {
+						item = s.options.Items[row.item]
+					} else {
+						item = operationTarget{path: row.group, name: s.options.GroupNames[row.group], group: row.group}
+					}
+					name := item.name
+					if name == "" {
+						name = s.options.GroupNames[item.group]
+					}
+					if name == "" {
+						name = filepath.Base(item.path)
+					}
+					indent := float32(10)
+					if !row.appHeader {
+						indent = 28
+					}
+					native.Row(c).FillWidth().Height(36).Padding(0, 10, 0, indent).Gap(12).AlignItems(native.Center).BorderWidth(0, 0, 1, 0).BorderColor(p.border).Children(func() {
+						native.Text(c, i18n.Text(name)).FontSize(12).Bold().MaxWidth(220).MaxLines(1).Tooltip(i18n.Text(name))
+						native.Text(c, displayPath(item.path, a.home)).Grow(1).MinWidth(0).SingleLine().TruncateMiddle().FontSize(11).TextColor(p.muted).Tooltip(i18n.Text(item.path))
+						if item.size > 0 {
+							native.Text(c, i18n.Text(system.Bytes(item.size))).FontSize(11).TextColor(p.muted).Shrink(0)
+						}
+						if row.appHeader && row.related > uninstallRelatedPreview && s.groupOpen[row.group] {
+							if native.Button(c.Key("confirmation-collapse-"+row.group), i18n.T("hide_related_files")).FontSize(11).Height(24).PaddingX(6).Background(native.Transparent).Border(0, native.Transparent).TextColor(p.muted).Clicked() {
+								s.groupOpen[row.group] = false
+								s.rebuildRows()
+							}
 						}
 					})
-					return
-				}
-				item := operationTarget{}
-				if row.item >= 0 && row.item < len(s.options.Items) {
-					item = s.options.Items[row.item]
-				} else {
-					item = operationTarget{path: row.group, name: s.options.GroupNames[row.group], group: row.group}
-				}
-				name := item.name
-				if name == "" {
-					name = s.options.GroupNames[item.group]
-				}
-				if name == "" {
-					name = filepath.Base(item.path)
-				}
-				indent := float32(10)
-				if s.grouped() && !row.appHeader {
-					indent = 28
-				}
-				native.Row(c).FillWidth().Height(36).Padding(0, 10, 0, indent).Gap(12).AlignItems(native.Center).BorderWidth(0, 0, 1, 0).BorderColor(p.border).Children(func() {
-					native.Text(c, i18n.Text(name)).FontSize(12).Bold().MaxWidth(220).MaxLines(1).Tooltip(i18n.Text(name))
-					native.Text(c, displayPath(item.path, a.home)).Grow(1).MinWidth(0).SingleLine().TruncateMiddle().FontSize(11).TextColor(p.muted).Tooltip(i18n.Text(item.path))
-					if item.size > 0 {
-						native.Text(c, i18n.Text(system.Bytes(item.size))).FontSize(11).TextColor(p.muted).Shrink(0)
-					}
-					if row.appHeader && row.related > uninstallRelatedPreview && s.groupOpen[row.group] {
-						if native.Button(c.Key("confirmation-collapse-"+row.group), i18n.T("hide_related_files")).FontSize(11).Height(24).PaddingX(6).Background(native.Transparent).Border(0, native.Transparent).TextColor(p.muted).Clicked() {
-							s.groupOpen[row.group] = false
-							s.rebuildRows()
-						}
-					}
-				})
-			}).FillWidth().Height(s.listHeight).Background(p.soft).Radius(8)
-			if !s.grouped() && len(s.options.Items) > confirmationCompactLimit {
-				label := i18n.T("show_full_item_list", len(s.options.Items))
-				if s.expanded {
-					label = i18n.T("hide_full_item_list")
-				}
-				if native.Button(c.Key("confirmation-toggle-list"), label).FontSize(12).Height(28).PaddingX(0).Background(native.Transparent).Border(0, native.Transparent).TextColor(p.accent).Clicked() {
-					s.expanded = !s.expanded
-					s.rebuildRows()
-				}
+				}).FillWidth().Height(s.listHeight).Background(p.soft).Radius(8)
 			}
 			if s.options.Detail != "" {
 				native.Text(c, i18n.Text(s.options.Detail)).FillWidth().FontSize(12).TextColor(p.muted)
@@ -275,13 +264,13 @@ func (a *app) confirmationView(c *native.Context) {
 					a.finishConfirmation(s, false)
 				}
 				action := native.Button(c.Key("confirmation-accept"), i18n.Text(s.options.Buttons[1])).Height(36).PaddingX(16).
-					Background(p.rose).Border(1, p.rose).TextColor(p.card)
+					Background(p.rose).Border(1, p.rose).TextColor(modalSurface(p))
 				if action.Clicked() {
 					a.finishConfirmation(s, true)
 				}
 			})
 		})
-	}).Background(p.card)
+	}).Background(modalSurface(p))
 	if !s.open {
 		a.finishConfirmation(s, false)
 	}

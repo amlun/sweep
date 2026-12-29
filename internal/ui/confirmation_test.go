@@ -14,6 +14,56 @@ import (
 	native "github.com/egoist/mygo/ui"
 )
 
+func TestCompactConfirmationsAreNarrowAndOpaque(t *testing.T) {
+	assertOpaque := func(t *testing.T, v *native.Tester, title string) {
+		t.Helper()
+		box, ok := v.Find(title)
+		if !ok {
+			t.Fatalf("missing dialog title %q", title)
+		}
+		if box.X < 330 {
+			t.Fatalf("dialog %q is still wide: title=%+v", title, box)
+		}
+		img := v.Image()
+		x, y := int(box.X-8), int(box.Y+4)
+		r, g, b, _ := img.At(x, y).RGBA()
+		if r < 0xf000 || g < 0xf000 || b < 0xf000 {
+			t.Fatalf("dialog %q is still translucent at %d,%d: %04x %04x %04x", title, x, y, r, g, b)
+		}
+	}
+
+	a, d := cleanupFixture()
+	d.selected[0] = true
+	d.recount()
+	a.recycle()
+	v := native.NewTester(a.view, 1120, 760)
+	v.SetVibrancy(true)
+	v.Frame()
+	if v.HasText("展开完整清单") {
+		t.Fatalf("recycle confirmation still offers an item list: %v", v.Texts())
+	}
+	assertOpaque(t, v, "确认移入废纸篓")
+	a.cancel()
+
+	a.page = page(scan.Trash)
+	td := a.pages[a.page]
+	td.scanned = true
+	td.result.Entries = manyConfirmationEntries()[:3]
+	td.selected = []bool{true, true, true}
+	td.recount()
+	a.emptyTrash(false)
+	v = native.NewTester(a.view, 1120, 760)
+	v.SetVibrancy(true)
+	v.Frame()
+	if v.HasText("Cache-00") || v.HasText("展开完整清单") {
+		t.Fatalf("permanent delete confirmation still lists items: %v", v.Texts())
+	}
+	if !v.HasText("无法恢复") {
+		t.Fatal("permanent delete confirmation lost the existing detail")
+	}
+	assertOpaque(t, v, "确认永久删除")
+}
+
 func manyConfirmationEntries() []scan.Entry {
 	var entries []scan.Entry
 	for i := 0; i < 40; i++ {
@@ -91,17 +141,11 @@ func TestConfirmationSnapshotsAndDisclosesEverySelectedItem(t *testing.T) {
 	clear(d.selected)
 	d.result.Entries = nil
 	v := native.NewTester(a.view, 1120, 760)
-	if v.HasText("Cache-39") {
-		t.Fatal("full item list should stay collapsed until requested")
+	if v.HasText("Cache-00") || v.HasText("Cache-39") || v.HasText("展开完整清单") {
+		t.Fatal("recycle confirmation still lists selected items")
 	}
-	if err := v.Click("展开完整清单（40 项）"); err != nil {
-		t.Fatal(err)
-	}
-	s.list.ScrollToEnd()
-	v.Frame()
-	v.Advance(time.Second)
-	if !v.HasText("Cache-39") {
-		t.Fatal("last selected item is not reachable")
+	if !v.HasText("移入废纸篓 40 项") {
+		t.Fatal("recycle confirmation lost the selected count")
 	}
 	if err := v.Click("移入废纸篓"); err != nil {
 		t.Fatal(err)
