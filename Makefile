@@ -24,3 +24,4 @@ snapshots:
 
 icon:
 	go run ./scripts/icon
+	cwebp -quiet -metadata none -resize 160 160 -q 96 website/public/sweep-icon.png -o website/public/sweep.webp

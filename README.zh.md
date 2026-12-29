@@ -174,6 +174,7 @@ internal/rules/      声明式规则包、能力校验与路径解析
 internal/settings/   私有 JSON 偏好配置
 internal/system/     系统指标采集、速率差分与大小格式化
 resources/icon.png   应用图标（由 scripts/icon 生成）
+website/public/sweep-icon.png  官网满版图标（由 scripts/icon 生成）
 scripts/             图标生成、规则签名和资源占用测量
 website/             官网
 ```
