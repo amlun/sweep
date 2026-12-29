@@ -6,6 +6,7 @@ import (
 	"image/png"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -170,8 +171,12 @@ func TestCleanupKeptRowsKeepPathAndReason(t *testing.T) {
 			t.Fatalf("group header still repeats expand text: %v", v.Texts())
 		}
 	}
-	if !v.HasText("~/Library/Caches/com.example.browser-held") || !v.HasText("浏览器运行中，已保留") {
+	if !v.HasText("~/Library/Caches/com.example.browser-held") || !v.HasText("浏览器运行中") {
 		t.Fatalf("kept row lost path or reason: %v", v.Texts())
+	}
+	info, ok := v.Access("BrowserHeld")
+	if !ok || !strings.Contains(info.Description, "浏览器运行中，已保留") {
+		t.Fatalf("full kept reason missing from the tooltip: %+v", info)
 	}
 	saveReviewSnapshot(t, v, "list-cleanup-kept-light-1120.png")
 }

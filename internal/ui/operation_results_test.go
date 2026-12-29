@@ -286,11 +286,14 @@ func TestTrashResultsIdentifyPartialDeletionAndUnstartedItems(t *testing.T) {
 	if !v.HasText("已删除 1 项 · 失败 1 项 · 未处理 1 项") || !v.HasText("无法恢复") {
 		t.Fatal("trash outcomes hide partial or irreversible deletion")
 	}
-	if _, ok := v.Access("在 Finder 中显示 " + entries[1].Path); !ok {
-		t.Fatal("a failed target cannot be located in Finder")
+	reveals := 0
+	for _, node := range v.AccessAll() {
+		if node.Name == "打开所在文件" {
+			reveals++
+		}
 	}
-	if _, ok := v.Access("在 Finder 中显示 " + entries[0].Path); ok {
-		t.Fatal("permanently removed path offers a stale reveal action")
+	if reveals != 2 {
+		t.Fatalf("failed and unstarted targets should stay locatable, got %d reveal controls", reveals)
 	}
 }
 
@@ -306,7 +309,7 @@ func TestOperationResultsStayVirtualAndFitSmallWindow(t *testing.T) {
 		v := native.NewTester(a.view, 960, 680)
 		visibleReveals := 0
 		for _, node := range v.AccessAll() {
-			if strings.HasPrefix(node.Name, "在 Finder 中显示 ") {
+			if node.Name == "打开所在文件" {
 				visibleReveals++
 			}
 		}

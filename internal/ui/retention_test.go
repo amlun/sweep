@@ -48,7 +48,7 @@ func TestPolicyHoldAsksBeforeSelection(t *testing.T) {
 	if err := v.Click("全选"); err != nil {
 		t.Fatal(err)
 	}
-	if !v.HasText("仍要选择这些保留项？") || !d.selected[0] || d.selected[1] || d.selected[2] {
+	if !v.HasText("仍要选择这些项？") || !d.selected[0] || d.selected[1] || d.selected[2] {
 		t.Fatalf("select all included a policy hold before confirmation: selected=%v texts=%v", d.selected, v.Texts())
 	}
 	if err := v.Click("取消"); err != nil {
@@ -57,10 +57,10 @@ func TestPolicyHoldAsksBeforeSelection(t *testing.T) {
 	if d.selected[1] || d.result.Entries[1].Override {
 		t.Fatal("cancel selected the policy hold")
 	}
-	if err := v.Click("全选"); err != nil || !v.HasText("仍要选择这些保留项？") {
+	if err := v.Click("全选"); err != nil || !v.HasText("仍要选择这些项？") {
 		t.Fatal(err)
 	}
-	if err := v.Click("仍然选择"); err != nil {
+	if err := v.Click("仍要选择"); err != nil {
 		t.Fatal(err)
 	}
 	if !d.selected[0] || !d.selected[1] || !d.result.Entries[1].ConfirmedHold() || d.selected[2] {
@@ -73,11 +73,11 @@ func TestPolicyHoldAsksBeforeSelection(t *testing.T) {
 	if d.count != 0 || d.result.Entries[1].Override {
 		t.Fatal("clear selection left a confirmation in place")
 	}
-	if err := v.Click("选择分类 应用缓存"); err != nil {
+	if err := v.Click("选择暂不清理"); err != nil {
 		t.Fatal(err)
 	}
-	if !v.HasText("仍要选择这些保留项？") || !d.selected[0] || d.selected[1] {
-		t.Fatalf("group selection skipped the warning: selected=%v", d.selected)
+	if !v.HasText("仍要选择这些项？") || d.selected[0] || d.selected[1] {
+		t.Fatalf("section selection skipped the warning: selected=%v", d.selected)
 	}
 	if err := v.Click("取消"); err != nil {
 		t.Fatal(err)
@@ -88,7 +88,7 @@ func TestPolicyHoldAsksBeforeSelection(t *testing.T) {
 	if err := v.Click("选择 Kept"); err != nil {
 		t.Fatal(err)
 	}
-	if d.selected[1] || !v.HasText("仍要选择这些保留项？") {
+	if d.selected[1] || !v.HasText("仍要选择这些项？") {
 		t.Fatal("checking a policy hold selected it immediately")
 	}
 	if err := v.Click("取消"); err != nil {
@@ -100,7 +100,7 @@ func TestPolicyHoldAsksBeforeSelection(t *testing.T) {
 	if err := v.Click("选择 Kept"); err != nil {
 		t.Fatal(err)
 	}
-	if err := v.Click("仍然选择"); err != nil {
+	if err := v.Click("仍要选择"); err != nil {
 		t.Fatal(err)
 	}
 	if !d.selected[1] || !d.result.Entries[1].ConfirmedHold() {

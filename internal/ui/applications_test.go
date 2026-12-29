@@ -78,7 +78,7 @@ func TestApplicationCacheAndUninstallReview(t *testing.T) {
 			}}}}, rows: []uninstallRow{{group: 0, heading: true}, {group: 0, target: 0}, {group: 0, target: 1}, {group: 0, target: 2}}}
 			v.Frame()
 			assertStableName()
-			if r, ok := v.Find("支持文件 · 可能含个人数据"); !ok || r.W <= 0 || r.H <= 0 || r.Y+r.H > 680 {
+			if r, ok := v.Find("支持文件 · 可能含个人数据 · ~/Library/Application Support/com.example.editor"); !ok || r.W <= 0 || r.H <= 0 || r.Y+r.H > 680 {
 				t.Fatal("related support file is not visible")
 			}
 			if a.uninstall.plan.Groups[0].Targets[2].Selected {
@@ -107,6 +107,30 @@ func TestApplicationCacheAndUninstallReview(t *testing.T) {
 			if a.uninstall != nil || !d.selected[0] {
 				t.Fatal("return lost application selection")
 			}
+		}
+	}
+}
+
+func TestUninstallReviewShowsEveryGroupWarning(t *testing.T) {
+	a := newApp("/Users/demo")
+	a.page = page(scan.Applications)
+	app := scan.Entry{Path: "/Applications/Editor.app", Name: "编辑器", Size: 123_000_000, Removable: true, Directory: true, Category: "应用程序"}
+	warnings := []string{
+		"无法确认唯一副本，关联文件保留：副本路径过长",
+		"注销或重启后停止",
+		"Homebrew cask：editor，不改安装记录",
+		"还有系统级启动项",
+		"还有系统级辅助工具",
+	}
+	a.uninstall = &uninstallState{plan: apps.Plan{Groups: []apps.Group{{
+		Application: app,
+		Targets:     []apps.Target{{Entry: app, Selected: true}},
+		Warnings:    warnings,
+	}}}, rows: []uninstallRow{{group: 0, heading: true}, {group: 0, target: 0}}}
+	v := native.NewTester(a.view, 960, 680)
+	for _, warning := range warnings {
+		if !v.HasText(warning) {
+			t.Fatalf("uninstall warning %q is not visible: %v", warning, v.Texts())
 		}
 	}
 }

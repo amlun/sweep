@@ -147,7 +147,7 @@ func TestDesignSnapshots(t *testing.T) {
 					if r, ok := v.Find("移入废纸篓…"); !ok || r.Y+r.H > float32(height) {
 						t.Fatal("result action outside window")
 					}
-					if !v.HasText("可清理") || !v.HasText("常用缓存与日志") {
+					if !v.HasText("建议清理") || !v.HasText("常用缓存与日志") {
 						t.Fatal("daily cleanup results lost their summary labels")
 					}
 				}

@@ -6,14 +6,17 @@ import (
 	native "github.com/egoist/mygo/ui"
 )
 
-// revealButton keeps Finder access visible as a compact control without
-// changing the surrounding list theme.
+// revealButton opens the item in its folder. The control is an icon;
+// the name stays on the tooltip and accessibility label.
 func (a *app) revealButton(c *native.Context, key, path string) {
 	p := a.palette
-	b := native.Button(c.Key(key), i18n.T("show")).
-		FontSize(11).Height(26).PaddingX(8).Radius(6).
-		Background(p.soft).Border(1, p.border).TextColor(p.text).
-		Tooltip(i18n.T("show_in_finder")).Disabled(a.busy)
+	label := i18n.T("open_containing_folder")
+	b := native.ButtonBase(c.Key(key)).Size(26, 26).Radius(6).
+		Background(p.soft).Border(1, p.border).
+		Label(label).Tooltip(label).Disabled(a.busy)
+	b.Children(func() {
+		a.icon(c, "reveal", 14, p.muted)
+	})
 	if b.Clicked() {
 		mygo.Shell.ShowItemInFolder(path)
 	}

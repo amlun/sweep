@@ -111,7 +111,7 @@ func (a *app) retentionView(c *native.Context) {
 	native.Modal(c.Key("retention-confirmation"), &prompt.open, func() {
 		native.Column(c).Width(560).MaxWidth(560).Gap(14).Children(func() {
 			native.Text(c, i18n.T("kept_selection_title")).FontSize(20).Bold().TextColor(p.text)
-			native.Text(c, i18n.Text(retentionReasons(prompt.targets))).FillWidth().FontSize(12).TextColor(p.muted).MaxLines(6)
+			native.Text(c, retentionReasons(prompt.targets)).FillWidth().FontSize(12).TextColor(p.muted).MaxLines(6)
 			visible := prompt.targets
 			collapsed := !prompt.expanded && len(prompt.targets) > retentionPreviewLimit
 			if collapsed {
@@ -168,7 +168,7 @@ func retentionReasons(targets []retentionTarget) string {
 				continue
 			}
 			seen[line] = true
-			lines = append(lines, line)
+			lines = append(lines, cleanupDisplayReason(line))
 			if len(lines) == 6 {
 				return strings.Join(lines, "\n")
 			}
