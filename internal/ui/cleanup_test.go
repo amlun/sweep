@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/amlun/sweep/internal/i18n"
 	"github.com/amlun/sweep/internal/scan"
 
 	native "github.com/egoist/mygo/ui"
@@ -76,15 +77,18 @@ func TestCleanupCountsSeparateKeptEntries(t *testing.T) {
 	d.filter()
 	d.cleanup.dirty = true
 	v := native.NewTester(a.view, 960, 680)
-	for _, want := range []string{"可清理 5 项 · 保留 3 项", "1 项 · 保留 1 项", "已保留"} {
+	for _, want := range []string{"建议清理", "建议 5 项 · 不建议清理 3 项", "不建议清理", "cargo 运行中"} {
 		if !v.HasText(want) {
 			t.Fatalf("missing %q in %v", want, v.Texts())
 		}
 	}
+	if v.HasText("可清理 5 项 · 保留 3 项") || v.HasText(" / ") || v.HasText("建议清理 · 1 项") {
+		t.Fatalf("list still repeats the old nested labels: %v", v.Texts())
+	}
 	if v.HasText("8 个项目") {
 		t.Fatal("footer repeated a count that mixes kept and cleanable entries")
 	}
-	if !v.HasText("cargo 运行中，已保留") || v.HasText("64 B") {
+	if !v.HasText("cargo 运行中") || v.HasText("64 B") {
 		t.Fatalf("kept entry hides its reason or shows a directory node size: %v", v.Texts())
 	}
 	d.result.Entries = d.result.Entries[5:]
@@ -103,46 +107,46 @@ func TestCleanupGroupSelectionAndDisclosure(t *testing.T) {
 	if d.count != 0 || !v.HasText("Editor") || !v.HasText("Browser") {
 		t.Fatal("cleanup should start expanded and unselected")
 	}
-	if err := v.Click("选择分类 应用缓存"); err != nil {
+	if err := v.Click("选择建议清理"); err != nil {
 		t.Fatal(err)
 	}
-	if d.count != 2 || d.bytes != 940_000_000 {
-		t.Fatalf("group selection crossed its category: count=%d bytes=%d", d.count, d.bytes)
+	if d.count != 5 || d.bytes != 1_418_000_000 {
+		t.Fatalf("suggested section did not select its items: count=%d bytes=%d", d.count, d.bytes)
 	}
 	if !v.HasText("Editor") || !v.HasText("Browser") {
-		t.Fatal("expanded group did not show its entries")
+		t.Fatal("expanded section did not show its entries")
 	}
 	if err := v.Click("选择 Editor"); err != nil {
 		t.Fatal(err)
 	}
-	state, ok := v.Access("选择分类 应用缓存")
-	if !ok || !state.Mixed || d.count != 1 || d.bytes != 615_000_000 {
-		t.Fatalf("group did not become partly selected: %+v count=%d bytes=%d", state, d.count, d.bytes)
+	state, ok := v.Access("选择建议清理")
+	if !ok || !state.Mixed || d.count != 4 || d.bytes != 1_093_000_000 {
+		t.Fatalf("section did not become partly selected: %+v count=%d bytes=%d", state, d.count, d.bytes)
 	}
-	if err := v.Click("选择分类 应用缓存"); err != nil {
+	if err := v.Click("选择建议清理"); err != nil {
 		t.Fatal(err)
 	}
-	state, _ = v.Access("选择分类 应用缓存")
-	if !state.Checked || state.Mixed || d.count != 2 {
-		t.Fatal("clicking mixed category did not select all candidates")
+	state, _ = v.Access("选择建议清理")
+	if !state.Checked || state.Mixed || d.count != 5 {
+		t.Fatal("clicking mixed section did not select all suggested items")
 	}
-	if err := v.Click("展开分类 应用缓存"); err != nil {
+	if err := v.Click("展开建议清理"); err != nil {
 		t.Fatal(err)
 	}
-	if d.count != 2 || v.HasText("Browser") {
+	if d.count != 5 || v.HasText("Browser") {
 		t.Fatal("collapsing changed selection or left child rows visible")
 	}
 	d.stale = true
 	v.Frame()
-	if state, _ := v.Access("选择分类 应用缓存"); !state.Disabled {
-		t.Fatal("stale group still accepts cleanup selections")
+	if state, _ := v.Access("选择建议清理"); !state.Disabled {
+		t.Fatal("stale section still accepts cleanup selections")
 	}
 }
 
 func TestCleanupSearchKeepsSelectionScopeAndExpansion(t *testing.T) {
 	a, d := cleanupFixture()
 	v := native.NewTester(a.view, 1120, 760)
-	if err := v.Click("选择分类 日志文件"); err != nil {
+	if err := v.Click("选择 build.log"); err != nil {
 		t.Fatal(err)
 	}
 	if err := v.Click("搜索扫描结果"); err != nil {
@@ -152,13 +156,13 @@ func TestCleanupSearchKeepsSelectionScopeAndExpansion(t *testing.T) {
 	if !v.HasText("Browser") || !v.HasText("已选 1 项 · 筛选外 1 项") {
 		t.Fatal("search did not reveal matches and account for hidden selection")
 	}
-	if err := v.Click("选择分类 应用缓存"); err != nil {
+	if err := v.Click("选择建议清理"); err != nil {
 		t.Fatal(err)
 	}
 	if d.selected[0] || !d.selected[1] || !d.selected[2] || d.count != 2 {
-		t.Fatal("filtered category selection included a hidden sibling or lost prior selection")
+		t.Fatal("filtered section selection included a hidden sibling or lost prior selection")
 	}
-	if err := v.Click("展开分类 应用缓存"); err != nil {
+	if err := v.Click("展开建议清理"); err != nil {
 		t.Fatal(err)
 	}
 	if v.HasText("Browser") {
@@ -236,10 +240,10 @@ func TestCleanupReviewSnapshots(t *testing.T) {
 				d.selected[3] = true
 				d.recount()
 				if !expanded {
-					d.cleanup.collapsed = map[string]bool{"应用缓存": true, "日志文件": true, "开发缓存": true, "安装包": true}
+					d.cleanup.collapsed = map[string]bool{"0": true}
 				}
 				v := native.NewTester(a.view, width, 680)
-				for _, label := range []string{"搜索扫描结果", "移入废纸篓…", "选择分类 应用缓存"} {
+				for _, label := range []string{"搜索扫描结果", "移入废纸篓…", "选择建议清理"} {
 					r, ok := v.Find(label)
 					if !ok || r.X < 220 || r.X+r.W > float32(width)-28 || r.Y+r.H > 680 {
 						t.Fatalf("%s leaves the result area: %+v", label, r)
@@ -296,5 +300,21 @@ func TestCursorCompileCachesStartUnchecked(t *testing.T) {
 				t.Fatalf("%s: expected unchecked %s: %+v", mode, name, state)
 			}
 		}
+	}
+}
+
+func TestCleanupSectionControlsUseTheCurrentLanguage(t *testing.T) {
+	previous := i18n.Current()
+	t.Cleanup(func() { i18n.Set(previous) })
+	i18n.Set(i18n.English)
+	a, _ := cleanupFixture()
+	v := native.NewTester(a.view, 960, 680)
+	for _, label := range []string{"Select Suggested", "Expand Suggested"} {
+		if _, ok := v.Find(label); !ok {
+			t.Fatalf("English section control %q missing in %v", label, v.Texts())
+		}
+	}
+	if _, ok := v.Find("选择Suggested"); ok {
+		t.Fatal("English section control kept a Chinese prefix")
 	}
 }

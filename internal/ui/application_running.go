@@ -8,12 +8,17 @@ import (
 	native "github.com/egoist/mygo/ui"
 )
 
-func (a *app) applicationRunningDot(c *native.Context, path string) {
-	// Reserve the slot whether or not the app is running so names stay aligned.
-	native.Box(c).Size(7, 7).Shrink(0).Children(func() {
-		if a.appRunning[path] {
-			native.Box(c).Size(7, 7).Radius(3.5).Background(a.palette.green)
+func (a *app) applicationMark(c *native.Context, e scan.Entry, size float32) {
+	native.Box(c).Size(size, size).Shrink(0).Children(func() {
+		a.applicationIcon(c, e, size)
+		if !a.appRunning[e.Path] {
+			return
 		}
+		const dot = float32(7)
+		ring := dot + 2
+		native.Box(c).Absolute().Left(size-ring).Top(size-ring).Size(ring, ring).Radius(ring / 2).Background(a.palette.canvas).Center().Children(func() {
+			native.Box(c).Size(dot, dot).Radius(dot / 2).Background(a.palette.green)
+		})
 	})
 }
 

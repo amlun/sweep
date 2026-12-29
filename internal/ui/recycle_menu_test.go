@@ -214,7 +214,7 @@ func TestRecycleMenuRetentionAuthorizesOnlySnapshot(t *testing.T) {
 	}
 	v := native.NewTester(a.view, 1120, 760)
 	chooseRecycleRow(t, v, "Kept")
-	if err := v.Click("仍然选择"); err != nil {
+	if err := v.Click("仍要选择"); err != nil {
 		t.Fatal(err)
 	}
 	v.Frame()
@@ -267,7 +267,7 @@ func TestRecycleMenuRetentionAndCancel(t *testing.T) {
 			t.Fatal("missing retention prompt")
 		}
 		if accept {
-			if err := v.Click("仍然选择"); err != nil {
+			if err := v.Click("仍要选择"); err != nil {
 				t.Fatal(err)
 			}
 			v.Frame()
