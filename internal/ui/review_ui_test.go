@@ -91,15 +91,24 @@ func TestUninstallConfirmationGroupsRelatedFiles(t *testing.T) {
 	}
 }
 
-func TestRetentionPromptListsEachKeptItem(t *testing.T) {
+func TestRetentionPromptOmitsItemDetails(t *testing.T) {
 	a, d := cleanupFixture()
 	dir, err := filepath.EvalSymlinks(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}
-	entries := make([]scan.Entry, 0, 8)
-	for i := 0; i < 8; i++ {
-		path := filepath.Join(dir, fmt.Sprintf("kept-%d.bin", i))
+	reasons := []string{
+		"仍在保留期限内，已保留",
+		"Google Chrome 运行中，已保留",
+		"无法确认 Google Chrome Helper 是否在运行",
+		"WeChat 运行中，已保留",
+	}
+	const count = 40
+	entries := make([]scan.Entry, 0, count)
+	indexes := make([]int, 0, count)
+	for i := 0; i < count; i++ {
+		name := fmt.Sprintf("01150a40-ef7b-4bd1-95c8-%012d", i)
+		path := filepath.Join(dir, name)
 		if err := os.WriteFile(path, []byte("old"), 0o600); err != nil {
 			t.Fatal(err)
 		}
@@ -107,28 +116,58 @@ func TestRetentionPromptListsEachKeptItem(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		captured.Name = fmt.Sprintf("Kept-%d", i)
-		entries = append(entries, scan.HoldForPolicy(captured, "应用仍在运行，已保留"))
+		captured.Name = name
+		entries = append(entries, scan.HoldForPolicy(captured, reasons[i%len(reasons)]))
+		indexes = append(indexes, i)
 	}
+	a.page = page(scan.Smart)
+	d = a.pages[a.page]
+	d.scanned = true
 	d.result.Entries = entries
 	d.selected = make([]bool, len(entries))
 	d.filter()
 	d.cleanup.dirty = true
-	indexes := make([]int, len(entries))
-	for i := range entries {
-		indexes[i] = i
-	}
 	a.askRetention(d, indexes)
-	v := native.NewTester(a.view, 1120, 760)
-	if !v.HasText("Kept-0") || !v.HasText("Kept-3") || v.HasText("Kept-0、Kept-1") || !v.HasText("展开完整清单（8 项）") {
-		t.Fatalf("retention prompt should list items separately: %v", v.Texts())
+	for _, size := range [][2]int{{1120, 760}, {960, 680}} {
+		v := native.NewTester(a.view, size[0], size[1])
+		if !v.HasText("仍要选择这些项？") || !v.HasText("未到清理时间") || !v.HasText("仍要选择") || !v.HasText("取消") {
+			t.Fatalf("retention prompt lost confirmation: %dx%d %v", size[0], size[1], v.Texts())
+		}
+		if v.HasText("展开完整清单") || v.HasText("收起清单") {
+			t.Fatalf("retention prompt still offers an item list: %v", v.Texts())
+		}
+		for _, label := range []string{"取消", "仍要选择"} {
+			r, ok := v.Find(label)
+			if !ok || r.Y+r.H > float32(size[1]) || r.X+r.W > float32(size[0]) || r.Y < 0 {
+				t.Fatalf("retention prompt overflowed %s at %dx%d: %+v", label, size[0], size[1], r)
+			}
+		}
+		if size[0] == 1120 {
+			saveReviewSnapshot(t, v, "dialog-retention-many-light-1120.png")
+		} else {
+			saveReviewSnapshot(t, v, "dialog-retention-many-light-960.png")
+		}
 	}
-	saveReviewSnapshot(t, v, "dialog-retention-many-light-1120.png")
-	if err := v.Click("展开完整清单（8 项）"); err != nil {
+	d.query = "no-matching-cleanup-item"
+	d.filter()
+	d.cleanup.dirty = true
+	hidden := native.NewTester(a.view, 1120, 760)
+	for i := 0; i < count; i++ {
+		if hidden.HasText(entries[i].Name) || hidden.HasText(entries[i].Path) {
+			t.Fatalf("retention prompt still shows item details: %v", hidden.Texts())
+		}
+	}
+	v := native.NewTester(a.view, 1120, 760)
+	if err := v.Click("仍要选择"); err != nil {
 		t.Fatal(err)
 	}
-	if !v.HasText("收起清单") {
-		t.Fatal("expanded retention prompt did not offer collapse")
+	if a.retention != nil {
+		t.Fatal("confirmation left the prompt open")
+	}
+	for i := range d.selected {
+		if !d.selected[i] || !d.result.Entries[i].ConfirmedHold() {
+			t.Fatalf("confirmation did not select held items: selected=%v", d.selected)
+		}
 	}
 }
 

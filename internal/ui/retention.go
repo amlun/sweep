@@ -8,19 +8,16 @@ import (
 	native "github.com/egoist/mygo/ui"
 )
 
-const retentionPreviewLimit = 4
-
 type retentionTarget struct {
 	index      int
 	path, hold string
-	name       string
 }
 
 type retentionPrompt struct {
-	open, focused, expanded bool
-	singleRecycle           bool
-	page                    *pageData
-	targets                 []retentionTarget
+	open, focused bool
+	singleRecycle bool
+	page          *pageData
+	targets       []retentionTarget
 }
 
 // notePolicySelection reverts a checkbox that landed on a policy hold and
@@ -58,7 +55,7 @@ func (a *app) askRetention(d *pageData, indexes []int) {
 		if !e.PolicyKept() {
 			continue
 		}
-		prompt.targets = append(prompt.targets, retentionTarget{index: index, path: e.Path, hold: e.PolicyHold, name: e.Name})
+		prompt.targets = append(prompt.targets, retentionTarget{index: index, path: e.Path, hold: e.PolicyHold})
 	}
 	if len(prompt.targets) == 0 {
 		return
@@ -112,32 +109,6 @@ func (a *app) retentionView(c *native.Context) {
 		native.Column(c).Width(560).MaxWidth(560).Gap(14).Children(func() {
 			native.Text(c, i18n.T("kept_selection_title")).FontSize(20).Bold().TextColor(p.text)
 			native.Text(c, retentionReasons(prompt.targets)).FillWidth().FontSize(12).TextColor(p.muted).MaxLines(6)
-			visible := prompt.targets
-			collapsed := !prompt.expanded && len(prompt.targets) > retentionPreviewLimit
-			if collapsed {
-				visible = prompt.targets[:retentionPreviewLimit]
-			}
-			native.Column(c).FillWidth().Gap(6).Padding(8, 10).Background(p.soft).Radius(8).Children(func() {
-				for _, target := range visible {
-					name := target.name
-					if name == "" {
-						name = target.path
-					}
-					native.Row(c).FillWidth().Gap(10).AlignItems(native.Center).Children(func() {
-						native.Text(c, i18n.Text(name)).FontSize(12).Bold().MaxWidth(180).MaxLines(1).Tooltip(i18n.Text(name))
-						native.Text(c, displayPath(target.path, a.home)).Grow(1).MinWidth(0).FontSize(11).TextColor(p.muted).MaxLines(1).TruncateMiddle().Tooltip(i18n.Text(target.path))
-					})
-				}
-			})
-			if len(prompt.targets) > retentionPreviewLimit {
-				label := i18n.T("show_full_item_list", len(prompt.targets))
-				if prompt.expanded {
-					label = i18n.T("hide_full_item_list")
-				}
-				if native.Button(c.Key("retention-toggle-list"), label).FontSize(12).Height(28).PaddingX(0).Background(native.Transparent).Border(0, native.Transparent).TextColor(p.accent).Clicked() {
-					prompt.expanded = !prompt.expanded
-				}
-			}
 			native.Row(c).FillWidth().Gap(10).AlignItems(native.Center).Children(func() {
 				native.Spacer(c)
 				cancel := native.Button(c.Key("retention-cancel"), i18n.T("cancel")).Height(36)
