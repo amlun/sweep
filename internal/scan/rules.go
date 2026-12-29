@@ -101,7 +101,15 @@ func scanRuleScopes(ctx context.Context, o Options, r *Result, tick func(int64),
 		if err := ctx.Err(); err != nil {
 			return err
 		}
-		if _, err := os.Lstat(scope.Root); errors.Is(err, os.ErrNotExist) {
+		rootInfo, statErr := os.Lstat(scope.Root)
+		if errors.Is(statErr, os.ErrNotExist) {
+			continue
+		}
+		if scope.WholeCacheDir && statErr != nil {
+			r.warnError(statErr)
+			continue
+		}
+		if scope.WholeCacheDir && !rootInfo.IsDir() {
 			continue
 		}
 		options := o
@@ -198,6 +206,13 @@ func scanRuleScopes(ctx context.Context, o Options, r *Result, tick func(int64),
 				}
 				continue
 			}
+		}
+		if scope.WholeCacheDir {
+			options.policy.exact = scope.Root
+			if err := continueScan(ctx, r, deepCandidate(ctx, options.policy.approvedRoot(), scope.Root, scope.Category, maxCleanupCandidateDepth, options, r, tick, add)); err != nil {
+				return err
+			}
+			continue
 		}
 		if scope.Installers {
 			if err := continueScan(ctx, r, scanInstallers(ctx, scope, options, r, tick, add)); err != nil {

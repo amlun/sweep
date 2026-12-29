@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "version": "2026.12.28.1",
+  "version": "2026.12.29.1",
   "rules": [
     {"id":"browser.arc-support","name":"Arc 缓存","kind":"cleanup","modes":["smart","deep"],"target":{"base":"browser_cache","path":"Application Support/Arc/User Data"},"category":"应用缓存","reason":"可重新生成","processes":["Arc","Arc Helper"],"idleFile":true},
     {"id":"browser.arc-direct","name":"Arc 缓存","kind":"cleanup","modes":["smart","deep"],"target":{"base":"browser_cache","path":"Application Support/Arc"},"category":"应用缓存","reason":"可重新生成","processes":["Arc","Arc Helper"],"idleFile":true},
@@ -102,6 +102,8 @@
     {"id":"app.vscode.profile-cache-storage","name":"VS Code 配置缓存","kind":"cleanup","modes":["smart","deep"],"target":{"base":"app_support_cache","path":"Code/WebStorage"},"category":"应用缓存","reason":"CacheStorage","processes":["Code","Electron"],"profileCache":true},
     {"id":"app.vscode.logs","name":"VS Code 日志","kind":"cleanup","modes":["smart","deep"],"target":{"base":"app_support_cache","path":"Code/logs"},"category":"日志文件","reason":"过期日志","minAgeDays":7,"processes":["Code","Electron"],"idleFile":true},
     {"id":"app.cursor.cache","name":"Cursor 缓存","kind":"cleanup","modes":["smart","deep"],"target":{"base":"app_support_cache","path":"Cursor/Cache"},"category":"应用缓存","reason":"可重新生成","processes":["Cursor","Electron"]},
+    {"id":"app.cursor.compile-cache","name":"Cursor 缓存","kind":"cleanup","modes":["smart","deep"],"target":{"base":"user_caches","path":"cursor-compile-cache"},"category":"应用缓存","reason":"可重新生成","processes":["Cursor","Electron"]},
+    {"id":"app.cursor.molten-compile-cache","name":"Cursor 缓存","kind":"cleanup","modes":["smart","deep"],"target":{"base":"app_support_cache","path":"Cursor/molten/compile-cache"},"category":"应用缓存","reason":"可重新生成","processes":["Cursor","Electron"]},
     {"id":"app.cursor.cached-data","name":"Cursor 缓存数据","kind":"cleanup","modes":["smart","deep"],"target":{"base":"app_support_cache","path":"Cursor/CachedData"},"category":"应用缓存","reason":"可重新生成","processes":["Cursor","Electron"]},
     {"id":"app.cursor.extension-downloads","name":"Cursor 扩展安装缓存","kind":"cleanup","modes":["smart","deep"],"target":{"base":"app_support_cache","path":"Cursor/CachedExtensionVSIXs"},"category":"应用缓存","reason":"扩展安装缓存","processes":["Cursor","Electron"]},
     {"id":"app.cursor.code-cache","name":"Cursor 代码缓存","kind":"cleanup","modes":["smart","deep"],"target":{"base":"app_support_cache","path":"Cursor/Code Cache"},"category":"应用缓存","reason":"可重新生成","processes":["Cursor","Electron"]},

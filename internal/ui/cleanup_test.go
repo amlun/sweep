@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"context"
 	"fmt"
 	"image/png"
 	"os"
@@ -258,6 +259,41 @@ func TestCleanupReviewSnapshots(t *testing.T) {
 						t.Fatal(err)
 					}
 				}
+			}
+		}
+	}
+}
+
+func TestCursorCompileCachesStartUnchecked(t *testing.T) {
+	home, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, dir := range []string{"Library/Caches/cursor-compile-cache", "Library/Application Support/Cursor/molten/compile-cache"} {
+		root := filepath.Join(home, dir)
+		if err := os.MkdirAll(root, 0700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(root, "entry"), []byte("cache"), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, mode := range []scan.Mode{scan.Smart, scan.Deep} {
+		a := newApp(home)
+		a.page = page(mode)
+		d := a.pages[a.page]
+		d.scanned = true
+		d.result = scan.Run(t.Context(), scan.Options{
+			Mode: mode, Home: home, Now: time.Now().AddDate(0, 0, 30),
+			Process:  func(context.Context, []string) (bool, bool, error) { return false, true, nil },
+			OpenFile: func(context.Context, string) (bool, bool, error) { return false, true, nil },
+		}, nil)
+		d.selected = make([]bool, len(d.result.Entries))
+		d.filter()
+		v := native.NewTester(a.view, 960, 680)
+		for _, name := range []string{"cursor-compile-cache", "compile-cache"} {
+			if state, ok := v.Access("选择 " + name); !ok || state.Checked || d.count != 0 {
+				t.Fatalf("%s: expected unchecked %s: %+v", mode, name, state)
 			}
 		}
 	}

@@ -60,6 +60,8 @@ Sweep is an open-source macOS cleanup and space-organization tool written in Go 
 
 Ordinary cleanup goes to the system Trash. Permanent delete is only for the Trash page and needs a second confirmation. Sweep asks for Full Disk Access so it can read protected locations; without it, some areas are skipped and noted in the UI.
 
+Daily cleanup and Space organization list each Cursor compile cache as a single item. Sweep checks Cursor, Electron, and open files when scanning `~/Library/Caches/cursor-compile-cache` and `~/Library/Application Support/Cursor/molten/compile-cache` and again before moving them to Trash. All other data under `molten`, including account information and preferences, stays in place.
+
 ## Local logs
 
 Sweep keeps a log of its own work on this Mac: startup, scans, cleanup, and errors. The files are in `~/Library/Logs/Sweep`. In Settings, under General, **Export feedback** saves those logs plus the app version, operating system, architecture, and language into a zip you choose. Sweep does not upload that file.
