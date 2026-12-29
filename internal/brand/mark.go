@@ -1,15 +1,15 @@
 // Package brand shares the lightweight Sweep mark between the UI and app icon.
 package brand
 
-// The mark is a tapered brush sweep on a muted gray-green squircle: a soft
-// green glow sits behind the stroke, a lighter bristle stroke follows it and
-// the sweep throws off a sparkle and fading particles. Everything is vector
+// The mark is a tapered brush sweep on a dark squircle: a soft green glow
+// sits behind the bright stroke, a lighter bristle stroke follows it and the
+// sweep throws off a sparkle and fading particles. Everything is vector
 // (gradients and opacity only, no filters) so it stays crisp from the 22px
 // sidebar lockup up to the 1024px app icon.
 const markDefs = `<defs>
     <linearGradient id="sweep-bg" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#6E7873"/>
-      <stop offset="1" stop-color="#4A534F"/>
+      <stop offset="0" stop-color="#1A2420"/>
+      <stop offset="1" stop-color="#0B100E"/>
     </linearGradient>
     <radialGradient id="sweep-glow" cx="0.40" cy="0.62" r="0.62">
       <stop offset="0" stop-color="#30D158" stop-opacity="0.22"/>
@@ -22,13 +22,13 @@ const markDefs = `<defs>
       <stop offset="1" stop-color="#FFFFFF" stop-opacity="0.04"/>
     </linearGradient>
     <linearGradient id="sweep-stroke" x1="0.22" y1="0.78" x2="0.78" y2="0.26">
-      <stop offset="0" stop-color="#1DB954"/>
-      <stop offset="0.55" stop-color="#34D86A"/>
-      <stop offset="1" stop-color="#D8FFE8"/>
+      <stop offset="0" stop-color="#62FF9C"/>
+      <stop offset="0.55" stop-color="#C8FFDF"/>
+      <stop offset="1" stop-color="#FFFFFF"/>
     </linearGradient>
     <linearGradient id="sweep-bristle" x1="0.3" y1="0.85" x2="0.75" y2="0.45">
-      <stop offset="0" stop-color="#34D86A" stop-opacity="0.8"/>
-      <stop offset="1" stop-color="#B9F6D0" stop-opacity="0.2"/>
+      <stop offset="0" stop-color="#C8FFDF" stop-opacity="0.8"/>
+      <stop offset="1" stop-color="#F4FFF8" stop-opacity="0.85"/>
     </linearGradient>
   </defs>`
 
@@ -37,11 +37,11 @@ const markBody = `<rect x="0" y="0" width="1024" height="1024" rx="228" fill="ur
   <rect x="5" y="5" width="1014" height="1014" rx="223" fill="none" stroke="url(#sweep-rim)" stroke-width="5"/>
   <path d="M 388 820 Q 528 652 748 506 Q 556 676 428 846 A 24 24 0 0 1 388 820 Z" fill="url(#sweep-bristle)"/>
   <path d="M 253 719 Q 410 470 770 300 Q 460 540 327 765 A 44 44 0 0 1 253 719 Z" fill="url(#sweep-stroke)"/>
-  <path d="M 812 168 C 819 226 832 239 890 246 C 832 253 819 266 812 324 C 805 266 792 253 734 246 C 792 239 805 226 812 168 Z" fill="#E9FFF2"/>
-  <circle cx="882" cy="362" r="17" fill="#34D86A" opacity="0.92"/>
-  <circle cx="926" cy="418" r="10" fill="#34D86A" opacity="0.55"/>
-  <circle cx="700" cy="206" r="11" fill="#8AF0B4" opacity="0.7"/>
-  <circle cx="642" cy="164" r="6" fill="#8AF0B4" opacity="0.4"/>`
+  <path d="M 812 168 C 819 226 832 239 890 246 C 832 253 819 266 812 324 C 805 266 792 253 734 246 C 792 239 805 226 812 168 Z" fill="#FFFFFF"/>
+  <circle cx="882" cy="362" r="17" fill="#C8FFDF" opacity="0.92"/>
+  <circle cx="926" cy="418" r="10" fill="#C8FFDF" opacity="0.55"/>
+  <circle cx="700" cy="206" r="11" fill="#C8FFDF" opacity="0.7"/>
+  <circle cx="642" cy="164" r="6" fill="#C8FFDF" opacity="0.4"/>`
 
 // LogoSVG is the shared Sweep artwork in a 1024 by 1024 coordinate space,
 // drawn edge to edge for in-app use.
@@ -67,6 +67,6 @@ const AppIconSVG = `<svg xmlns="http://www.w3.org/2000/svg" width="1024" height=
 // The canvas is filled so dropping alpha cannot turn the corners black.
 const WebIconSVG = `<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
   ` + markDefs + `
-  <rect width="1024" height="1024" fill="#5C6662"/>
+  <rect width="1024" height="1024" fill="#121A16"/>
   ` + markBody + `
 </svg>`
