@@ -177,6 +177,7 @@ var appSupportCacheOwners = map[string][]string{
 	"Code/DawnGraphiteCache":               {"Code", "Electron"},
 	"Code/DawnWebGPUCache":                 {"Code", "Electron"},
 	"Code/logs":                            {"Code", "Electron"},
+	"Cursor/molten/compile-cache":          {"Cursor", "Electron"},
 	"Cursor/Cache":                         {"Cursor", "Electron"},
 	"Cursor/CachedData":                    {"Cursor", "Electron"},
 	"Cursor/CachedExtensionVSIXs":          {"Cursor", "Electron"},
@@ -562,6 +563,9 @@ func validate(r rule) error {
 		if r.Target.Base == "coresimulator_caches" && (r.Category != "开发缓存" || !slices.Equal(r.Processes, []string{"Simulator", "com.apple.CoreSimulator.CoreSimulatorService"})) {
 			return errors.New("simulator caches require the known root and Simulator processes")
 		}
+		if r.Target.Base == "user_caches" && path == "cursor-compile-cache" && !slices.Equal(r.Processes, appSupportCacheOwners["Cursor/molten/compile-cache"]) {
+			return errors.New("Cursor compile cache requires Cursor and Electron processes")
+		}
 		if r.Target.Base == "app_support_cache" {
 			if r.ProfileCache {
 				layout, supported := profileLayouts[path]
@@ -771,6 +775,7 @@ type Cleanup struct {
 	Obsolete                         bool
 	Idle                             bool
 	ProfileCache                     bool
+	WholeCacheDir                    bool
 	WholeProfileLeaf                 bool
 	ProfileLeaves                    []string
 	Installers                       bool
@@ -811,10 +816,14 @@ func (s *Set) Cleanup(home, mode string, userDays int) ([]Cleanup, error) {
 			if r.ProfileCache {
 				layout = profileLayouts[r.Target.Path]
 			}
+			// Only these fixed leaves may be offered as a single compile cache.
+			wholeCache := r.Target.Base == "user_caches" && r.Target.Path == "cursor-compile-cache" ||
+				r.Target.Base == "app_support_cache" && r.Target.Path == "Cursor/molten/compile-cache"
 			out = append(out, Cleanup{
-				ID: r.ID, Name: r.Name, Category: r.Category, Reason: r.Reason, Root: path,
+				WholeCacheDir: wholeCache,
+				ID:            r.ID, Name: r.Name, Category: r.Category, Reason: r.Reason, Root: path,
 				MinAgeDays: max(r.MinAgeDays, userDays), Extensions: slices.Clone(r.Extensions),
-				Processes: slices.Clone(r.Processes), Obsolete: r.Obsolete, Idle: r.Idle || editorChromiumCache(r.Target) || layout.whole, Installers: r.Installers,
+				Processes: slices.Clone(r.Processes), Obsolete: r.Obsolete, Idle: r.Idle || wholeCache || editorChromiumCache(r.Target) || layout.whole, Installers: r.Installers,
 				ProfileCache: r.ProfileCache, WholeProfileLeaf: layout.whole, ProfileLeaves: slices.Clone(layout.leaves),
 				BrowserCache: r.Target.Base == "browser_cache", BrowserProfiles: r.Target.Base == "browser_cache" && r.Target.Path == "Caches/Google/Chrome",
 				ChromiumCache: r.Target.Base == "browser_cache" && r.Target.Path == "Caches/Google/Chrome" || editorChromiumCache(r.Target),

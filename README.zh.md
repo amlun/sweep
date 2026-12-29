@@ -68,6 +68,7 @@ Sweep 会在这台 Mac 上记下自己的工作：启动、扫描、清理和错
 
 ### 清理范围
 
+- 日常清理和空间整理分别列出 Cursor 的两个编译缓存目录 `~/Library/Caches/cursor-compile-cache` 和 `~/Library/Application Support/Cursor/molten/compile-cache`。扫描和移入废纸篓前均检查 Cursor 和 Electron 的运行状态及文件占用。保留 `molten` 下的其他数据，包括账户信息和偏好设置。
 - **应用卸载**按 Bundle ID 精确匹配关联文件。
   - 能归到该应用的关联文件随应用移入废纸篓。
   - 共享数据、符号链接、受保护路径和归属不明的文件会保留。
