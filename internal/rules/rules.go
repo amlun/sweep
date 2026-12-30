@@ -538,7 +538,8 @@ func validate(r rule) error {
 				}
 			}
 		}
-		if r.Idle && r.Category != "下载文件" && r.Category != "日志文件" && !npxCache && !r.Installers && r.Target.Base != "browser_cache" && r.Target.Base != "container_cache" && r.Target.Base != "sandbox_caches" && r.Target.Base != "group_container_cache" {
+		codexBundleCache := r.Target.Base == "user_caches" && path == "com.openai.codex"
+		if r.Idle && r.Category != "下载文件" && r.Category != "日志文件" && !npxCache && !r.Installers && !codexBundleCache && r.Target.Base != "browser_cache" && r.Target.Base != "container_cache" && r.Target.Base != "sandbox_caches" && r.Target.Base != "group_container_cache" {
 			return errors.New("idle file checks are only for incomplete downloads, logs and npx execution caches")
 		}
 		if len(r.Extensions) > 12 || len(r.Extensions) > 0 && r.Target.Base != "downloads" && !r.Installers {
@@ -565,6 +566,9 @@ func validate(r rule) error {
 		}
 		if r.Target.Base == "user_caches" && path == "cursor-compile-cache" && !slices.Equal(r.Processes, appSupportCacheOwners["Cursor/molten/compile-cache"]) {
 			return errors.New("Cursor compile cache requires Cursor and Electron processes")
+		}
+		if r.Target.Base == "user_caches" && path == "com.openai.codex" && (r.Category != "应用缓存" || !r.Idle || !cleanupModes(r.Modes) || !slices.Equal(r.Processes, []string{"codex", "Codex", "ChatGPT"})) {
+			return errors.New("Codex bundle cache requires its exact root, owner processes and open-file checks")
 		}
 		if r.Target.Base == "app_support_cache" {
 			if r.ProfileCache {
@@ -819,11 +823,12 @@ func (s *Set) Cleanup(home, mode string, userDays int) ([]Cleanup, error) {
 			// Only these fixed leaves may be offered as a single compile cache.
 			wholeCache := r.Target.Base == "user_caches" && r.Target.Path == "cursor-compile-cache" ||
 				r.Target.Base == "app_support_cache" && r.Target.Path == "Cursor/molten/compile-cache"
+			codexBundleCache := r.Target.Base == "user_caches" && r.Target.Path == "com.openai.codex"
 			out = append(out, Cleanup{
 				WholeCacheDir: wholeCache,
 				ID:            r.ID, Name: r.Name, Category: r.Category, Reason: r.Reason, Root: path,
 				MinAgeDays: max(r.MinAgeDays, userDays), Extensions: slices.Clone(r.Extensions),
-				Processes: slices.Clone(r.Processes), Obsolete: r.Obsolete, Idle: r.Idle || wholeCache || editorChromiumCache(r.Target) || layout.whole, Installers: r.Installers,
+				Processes: slices.Clone(r.Processes), Obsolete: r.Obsolete, Idle: r.Idle || wholeCache || editorChromiumCache(r.Target) || layout.whole || codexBundleCache, Installers: r.Installers,
 				ProfileCache: r.ProfileCache, WholeProfileLeaf: layout.whole, ProfileLeaves: slices.Clone(layout.leaves),
 				BrowserCache: r.Target.Base == "browser_cache", BrowserProfiles: r.Target.Base == "browser_cache" && r.Target.Path == "Caches/Google/Chrome",
 				ChromiumCache: r.Target.Base == "browser_cache" && r.Target.Path == "Caches/Google/Chrome" || editorChromiumCache(r.Target),

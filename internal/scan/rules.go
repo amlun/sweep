@@ -179,7 +179,7 @@ func scanRuleScopes(ctx context.Context, o Options, r *Result, tick func(int64),
 			continue
 		}
 		var npxHold string
-		if !scope.BrowserCache && !steamHTMLCacheRoot(scope.Root) && len(scope.Processes) > 0 {
+		if !scope.BrowserCache && !steamHTMLCacheRoot(scope.Root) && !codexBundleCacheRoot(scope.Root) && len(scope.Processes) > 0 {
 			if _, err := os.Lstat(scope.Root); errors.Is(err, os.ErrNotExist) {
 				continue
 			}
@@ -228,6 +228,12 @@ func scanRuleScopes(ctx context.Context, o Options, r *Result, tick func(int64),
 		}
 		if steamHTMLCacheRoot(scope.Root) {
 			if err := continueScan(ctx, r, scanSteamHTMLCache(ctx, scope, options, r, tick, add)); err != nil {
+				return err
+			}
+			continue
+		}
+		if codexBundleCacheRoot(scope.Root) {
+			if err := continueScan(ctx, r, scanCodexBundleCache(ctx, scope, options, r, tick, add)); err != nil {
 				return err
 			}
 			continue
@@ -346,6 +352,11 @@ func (p *cleanupPolicy) validate(ctx context.Context, e Entry, snap treeSnapshot
 	}
 	if steamHTMLCacheRoot(p.scope.Root) {
 		if err := validateSteamHTMLCachePath(p.scope, e.Path); err != nil {
+			return err
+		}
+	}
+	if codexBundleCacheRoot(p.scope.Root) {
+		if err := validateCodexBundleCache(ctx, p, e, c); err != nil {
 			return err
 		}
 	}

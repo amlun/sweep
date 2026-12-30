@@ -13,6 +13,9 @@ import (
 
 func TestMain(m *testing.M) {
 	codexDesktopTempDirHook = func(context.Context) string { return "" }
+	codexInstalledAppHook = func(home string) (string, bool) {
+		return readCodexAppVersion(context.Background(), filepath.Join(home, "Applications", "Codex.app"))
+	}
 	os.Exit(m.Run())
 }
 
@@ -386,7 +389,11 @@ func TestLibraryCachesCodexStaysOutOfGenericCleanup(t *testing.T) {
 	writeFile(t, filepath.Join(other, "data"), "ordinary")
 	writeFile(t, filepath.Join(home, "Library/Caches/Codex Something/data"), "spaced")
 	bundle := filepath.Join(home, "Library/Caches/com.openai.codex")
+	fsCache := filepath.Join(bundle, "fsCachedData")
+	cacheDB := filepath.Join(bundle, "Cache.db")
 	sparkle := filepath.Join(bundle, "org.sparkle-project.Sparkle/Installation")
+	writeFile(t, filepath.Join(fsCache, "entry"), "fs-cache")
+	writeFile(t, cacheDB, "cache-db")
 	writeFile(t, filepath.Join(sparkle, "update"), "pending")
 	helperBundle := filepath.Join(home, "Library/Caches/com.openai.codex.helper")
 	chat := filepath.Join(home, "Library/Caches/com.openai.chat")
@@ -403,9 +410,20 @@ func TestLibraryCachesCodexStaysOutOfGenericCleanup(t *testing.T) {
 			if e.Path == codex || e.Path == inside || strings.HasPrefix(e.Path, codex+string(filepath.Separator)) {
 				t.Fatalf("%s offered Codex cache: %+v", mode, e)
 			}
-			if e.Path == bundle || e.Path == sparkle || strings.HasPrefix(e.Path, bundle+string(filepath.Separator)) {
-				t.Fatalf("%s offered Codex bundle cache or Sparkle staging: %+v", mode, e)
+			if e.Path == bundle {
+				t.Fatalf("%s offered Codex bundle cache root: %+v", mode, e)
 			}
+			if e.Path == sparkle || strings.HasPrefix(e.Path, sparkle+string(filepath.Separator)) {
+				if e.Removable {
+					t.Fatalf("%s offered pending Sparkle staging: %+v", mode, e)
+				}
+			}
+		}
+		if e, ok := found[fsCache]; !ok || e.RuleID != "codex.bundle-cache" {
+			t.Fatalf("%s did not list Codex fsCachedData: %+v", mode, found[fsCache])
+		}
+		if e, ok := found[cacheDB]; !ok || e.RuleID != "codex.bundle-cache" {
+			t.Fatalf("%s did not list Codex Cache.db: %+v", mode, found[cacheDB])
 		}
 		if _, ok := found[helper]; !ok {
 			t.Fatalf("%s skipped sibling CodexHelper: %+v", mode, found)
