@@ -882,6 +882,8 @@
   "rule.browser.vivaldi-support.name": "Vivaldi cache",
   "rule.codex.preserve-cache.name": "Codex desktop cache protection",
   "rule.codex.preserve-cache.reason": "Not treated as a generic cache",
+  "rule.codex.preserve-bundle-cache.name": "Codex desktop app cache protection",
+  "rule.codex.preserve-bundle-cache.reason": "Not treated as a generic cache",
   "rule.feishu.preserve-security.name": "Feishu device key",
   "rule.feishu.preserve-security.reason": "Device key, kept",
   "rule.lark.preserve-security.name": "Lark device key",

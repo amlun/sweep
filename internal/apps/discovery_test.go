@@ -204,3 +204,26 @@ func TestExecuteCancellationCountsRemainingTargetsAcrossGroups(t *testing.T) {
 		t.Fatalf("remaining targets lost after cancellation: %+v", out)
 	}
 }
+
+func TestCodexBundleCacheRemainsAvailableToUninstall(t *testing.T) {
+	home, root, _ := fixture(t)
+	app := fixtureApp(t, root, "Codex", "com.openai.codex")
+	cache := filepath.Join(home, "Library/Caches/com.openai.codex")
+	writeFixture(t, filepath.Join(cache, "org.sparkle-project.Sparkle/Installation/update"), "pending")
+	plan, err := prepare(context.Background(), home, []scan.Entry{app}, []string{root})
+	if err != nil {
+		t.Fatal(err)
+	}
+	found := false
+	for _, target := range plan.Groups[0].Targets {
+		if target.Entry.Path == cache {
+			found = true
+			if target.Protected {
+				t.Fatalf("uninstall blocked Codex bundle cache: %+v", target)
+			}
+		}
+	}
+	if !found {
+		t.Fatalf("uninstall did not associate Codex bundle cache: %+v", plan.Groups[0].Targets)
+	}
+}

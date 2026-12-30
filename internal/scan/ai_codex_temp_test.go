@@ -385,7 +385,13 @@ func TestLibraryCachesCodexStaysOutOfGenericCleanup(t *testing.T) {
 	writeFile(t, filepath.Join(helper, "data"), "helper")
 	writeFile(t, filepath.Join(other, "data"), "ordinary")
 	writeFile(t, filepath.Join(home, "Library/Caches/Codex Something/data"), "spaced")
-	writeFile(t, filepath.Join(home, "Library/Caches/com.openai.codex/data"), "bundle")
+	bundle := filepath.Join(home, "Library/Caches/com.openai.codex")
+	sparkle := filepath.Join(bundle, "org.sparkle-project.Sparkle/Installation")
+	writeFile(t, filepath.Join(sparkle, "update"), "pending")
+	helperBundle := filepath.Join(home, "Library/Caches/com.openai.codex.helper")
+	chat := filepath.Join(home, "Library/Caches/com.openai.chat")
+	writeFile(t, filepath.Join(helperBundle, "data"), "helper-bundle")
+	writeFile(t, filepath.Join(chat, "data"), "chat")
 	ageTree(t, filepath.Join(home, "Library/Caches"))
 	opts := Options{Mode: Smart, Home: home, Process: idleOwners, OpenFile: func(context.Context, string) (bool, bool, error) { return false, true, nil },
 		RunningBundles: func(context.Context) (map[string]struct{}, bool, error) { return nil, true, nil }}
@@ -397,6 +403,9 @@ func TestLibraryCachesCodexStaysOutOfGenericCleanup(t *testing.T) {
 			if e.Path == codex || e.Path == inside || strings.HasPrefix(e.Path, codex+string(filepath.Separator)) {
 				t.Fatalf("%s offered Codex cache: %+v", mode, e)
 			}
+			if e.Path == bundle || e.Path == sparkle || strings.HasPrefix(e.Path, bundle+string(filepath.Separator)) {
+				t.Fatalf("%s offered Codex bundle cache or Sparkle staging: %+v", mode, e)
+			}
 		}
 		if _, ok := found[helper]; !ok {
 			t.Fatalf("%s skipped sibling CodexHelper: %+v", mode, found)
@@ -407,8 +416,11 @@ func TestLibraryCachesCodexStaysOutOfGenericCleanup(t *testing.T) {
 		if _, ok := found[filepath.Join(home, "Library/Caches/Codex Something")]; !ok {
 			t.Fatalf("%s treated Codex Something as Codex: %+v", mode, found)
 		}
-		if _, ok := found[filepath.Join(home, "Library/Caches/com.openai.codex")]; !ok {
-			t.Fatalf("%s treated com.openai.codex as Codex: %+v", mode, found)
+		if _, ok := found[helperBundle]; !ok {
+			t.Fatalf("%s skipped sibling com.openai.codex.helper: %+v", mode, found)
+		}
+		if _, ok := found[chat]; !ok {
+			t.Fatalf("%s skipped sibling com.openai.chat: %+v", mode, found)
 		}
 	}
 }

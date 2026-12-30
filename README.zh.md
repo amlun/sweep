@@ -90,6 +90,7 @@ Sweep 会在这台 Mac 上记下自己的工作：启动、扫描、清理和错
   - 请改用 [uv 官方缓存命令](https://docs.astral.sh/uv/concepts/cache/#cache-safety)。
 - **Codex 桌面版缓存**不作为通用用户缓存清理。
   - 日常清理和空间整理会跳过 `~/Library/Caches/Codex` 及其子路径。
+  - 日常清理和空间整理也会跳过 `~/Library/Caches/com.openai.codex` 及其子路径，包括 Sparkle 更新暂存。卸载仍可按 Bundle ID 关联该应用缓存。
   - 仅“AI 与开发”列出已核对的 `Cache` 和 `Code Cache` 叶目录。叶目录及其父路径不能是符号链接。Cookie、Local Storage、IndexedDB、会话、偏好设置和 `~/Library/Application Support/Codex` 保留。
 
 清理缓存或卸载应用前，请先退出相关应用。

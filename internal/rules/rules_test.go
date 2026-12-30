@@ -16,7 +16,7 @@ func TestBuiltinPreservesSensitiveCachesAndPersonalDefaults(t *testing.T) {
 		items, err := set.Protected("/Users/demo", mode)
 		want := 9
 		if mode != "uninstall" {
-			want = 12
+			want = 13
 		}
 		if err != nil || len(items) != want {
 			t.Fatalf("missing sensitive cache protection in %s: %+v %v", mode, items, err)
@@ -750,6 +750,7 @@ func TestBuiltinMoleAlignedPythonCachesHaveOwnerGuardsAndKeepVirtualenvs(t *test
 			"/Users/demo/Library/Caches/pypoetry/virtualenvs",
 			"/Users/demo/.cache/pypoetry/virtualenvs",
 			"/Users/demo/Library/Caches/Codex",
+			"/Users/demo/Library/Caches/com.openai.codex",
 		} {
 			if !paths[path] {
 				t.Fatalf("%s does not preserve %s", mode, path)
@@ -758,11 +759,21 @@ func TestBuiltinMoleAlignedPythonCachesHaveOwnerGuardsAndKeepVirtualenvs(t *test
 		for _, path := range []string{
 			"/Users/demo/Library/Caches/CodexHelper",
 			"/Users/demo/Library/Caches/Codex Something",
-			"/Users/demo/Library/Caches/com.openai.codex",
+			"/Users/demo/Library/Caches/com.openai.codex.helper",
+			"/Users/demo/Library/Caches/com.openai.chat",
 		} {
 			if paths[path] {
 				t.Fatalf("%s preserved unrelated cache %s", mode, path)
 			}
+		}
+	}
+	uninstall, err := set.Protected("/Users/demo", "uninstall")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, item := range uninstall {
+		if item.Path == "/Users/demo/Library/Caches/com.openai.codex" || item.Path == "/Users/demo/Library/Caches/Codex" {
+			t.Fatalf("uninstall preserved Codex cache %s", item.Path)
 		}
 	}
 }
