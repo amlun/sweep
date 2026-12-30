@@ -437,7 +437,7 @@ func TestRuleResolutionIsImmutableAndBounded(t *testing.T) {
 		t.Fatal(err)
 	}
 	items, err := set.Cleanup("/Users/demo", "deep", 30)
-	if err != nil || len(items) != 260 {
+	if err != nil || len(items) != 261 {
 		t.Fatalf("unexpected cleanup rules: %+v %v", items, err)
 	}
 	roots := map[string]bool{}
@@ -759,10 +759,40 @@ func TestBuiltinMoleAlignedPythonCachesHaveOwnerGuardsAndKeepVirtualenvs(t *test
 			"/Users/demo/Library/Caches/CodexHelper",
 			"/Users/demo/Library/Caches/Codex Something",
 			"/Users/demo/Library/Caches/com.openai.codex",
+			"/Users/demo/Library/Caches/com.openai.codex.helper",
+			"/Users/demo/Library/Caches/com.openai.chat",
 		} {
 			if paths[path] {
 				t.Fatalf("%s preserved unrelated cache %s", mode, path)
 			}
+		}
+	}
+	uninstall, err := set.Protected("/Users/demo", "uninstall")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, item := range uninstall {
+		if item.Path == "/Users/demo/Library/Caches/com.openai.codex" || item.Path == "/Users/demo/Library/Caches/Codex" {
+			t.Fatalf("uninstall preserved Codex cache %s", item.Path)
+		}
+	}
+	for _, mode := range []string{"smart", "deep"} {
+		scopes, err := set.Cleanup("/Users/demo", mode, 7)
+		if err != nil {
+			t.Fatal(err)
+		}
+		found := false
+		for _, scope := range scopes {
+			if scope.Root != "/Users/demo/Library/Caches/com.openai.codex" {
+				continue
+			}
+			found = true
+			if scope.ID != "codex.bundle-cache" || !scope.Idle || !slices.Equal(scope.Processes, []string{"codex", "Codex", "ChatGPT"}) {
+				t.Fatalf("%s Codex bundle cache lost owner or open-file checks: %+v", mode, scope)
+			}
+		}
+		if !found {
+			t.Fatalf("%s missing Codex bundle cache cleanup scope", mode)
 		}
 	}
 }

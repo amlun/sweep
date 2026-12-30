@@ -60,6 +60,9 @@ func Recycle(ctx context.Context, entries []Entry, trash func(string) error) Rec
 		if err == nil {
 			err = trash(e.Path)
 		}
+		if err == nil {
+			err = trashCodexBundleCompanions(e, trash, &report)
+		}
 		if err != nil {
 			report.Failed = append(report.Failed, fmt.Sprintf("%s：%v", e.Path, err))
 			continue

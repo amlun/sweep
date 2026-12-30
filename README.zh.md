@@ -88,8 +88,10 @@ Sweep 会在这台 Mac 上记下自己的工作：启动、扫描、清理和错
 - **uv 缓存**由 uv 自己管理。
   - Sweep 会保护 `~/.cache/uv` 和 `~/Library/Caches/uv`。
   - 请改用 [uv 官方缓存命令](https://docs.astral.sh/uv/concepts/cache/#cache-safety)。
-- **Codex 桌面版缓存**不作为通用用户缓存清理。
+- **Codex 桌面版缓存**按目录分开处理。
   - 日常清理和空间整理会跳过 `~/Library/Caches/Codex` 及其子路径。
+  - 日常清理和空间整理不把 `~/Library/Caches/com.openai.codex` 整项目录列出，只列出 `fsCachedData`，以及 `Cache.db` 连同其 wal/shm 文件，并检查是否占用。
+  - Sparkle 待安装更新，以及正在下载或安装的暂存会保留。已安装或失败后留下的更新文件，仅在 Codex 和 Sparkle 更新程序都未运行、文件未打开时列出。无法判断是待安装还是残留时保留。卸载仍可按 Bundle ID 关联该应用缓存。
   - 仅“AI 与开发”列出已核对的 `Cache` 和 `Code Cache` 叶目录。叶目录及其父路径不能是符号链接。Cookie、Local Storage、IndexedDB、会话、偏好设置和 `~/Library/Application Support/Codex` 保留。
 
 清理缓存或卸载应用前，请先退出相关应用。

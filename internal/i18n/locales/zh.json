@@ -882,6 +882,8 @@
   "rule.browser.vivaldi-support.name": "Vivaldi 缓存",
   "rule.codex.preserve-cache.name": "Codex 桌面版缓存保护",
   "rule.codex.preserve-cache.reason": "不作为通用缓存",
+  "rule.codex.bundle-cache.name": "Codex 桌面版缓存",
+  "rule.codex.bundle-cache.reason": "可重新生成",
   "rule.feishu.preserve-security.name": "飞书设备密钥",
   "rule.feishu.preserve-security.reason": "设备密钥，保留",
   "rule.lark.preserve-security.name": "Lark 设备密钥",
